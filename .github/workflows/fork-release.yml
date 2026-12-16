@@ -109,7 +109,8 @@ jobs:
 
   macos:
     needs: [meta, server]
-    runs-on: macos-15
+    # Standard Intel runner, still producing and checking both architectures.
+    runs-on: macos-15-intel
     timeout-minutes: 75
     env:
       BIN_DIR: apps/desktop/src-tauri/binaries
