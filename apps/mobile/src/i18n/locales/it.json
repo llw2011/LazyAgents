@@ -1,0 +1,192 @@
+{
+  "common": {
+    "back": "Indietro",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "continue": "Continua",
+    "done": "Fatto",
+    "retry": "Riprova",
+    "openSettings": "Apri Impostazioni",
+    "loading": "Caricamento",
+    "or": "oppure"
+  },
+  "auth": {
+    "skyLabel": "Cielo con agenti",
+    "social": {
+      "failed": "Non è stato possibile farti accedere ora. Riprova.",
+      "unfinished": "L'accesso non è stato completato. Riprova o usa la tua email."
+    },
+    "errors": {
+      "network": "Nessuna connessione. Controlla internet e riprova.",
+      "generic": "Qualcosa è andato storto. Riprova.",
+      "offlineRetry": "Niente internet al momento. Continuo appena torna."
+    },
+    "flow": {
+      "email": "Qual è la tua email?",
+      "emailLead": "Per accedere o creare il tuo account.",
+      "emailUp": "Crea il tuo account",
+      "emailUpLead": "Inizia con la tua email.",
+      "signUp": "Piacere di conoscerti. Come ti chiama il team?"
+    },
+    "cover": {
+      "title": "Lavora con gli agenti",
+      "lead": "Persone e agenti di IA, al lavoro insieme.",
+      "email": "Accedi con l'email"
+    },
+    "server": {
+      "line": "Server: {{host}} ·",
+      "change": "Cambia",
+      "title": "Dov'è il tuo LazyAgents?",
+      "subtitle": "L'indirizzo che apri nel browser.",
+      "label": "Indirizzo del server",
+      "placeholder": "agentes.example.com",
+      "use": "Usa questo server",
+      "checking": "Verifica in corso…",
+      "scan": "Scansiona il codice QR",
+      "backTo": "Torna a {{host}}",
+      "footChange": "Cambia",
+      "footChoose": "Server e lingua",
+      "footServer": "Un altro server",
+      "footLanguage": "Lingua",
+      "footOn": "Accesso su {{host}}",
+      "footSwitch": "Cambia",
+      "menuCloud": "agentes.chat",
+      "menuTitle": "Dov'è il tuo spazio di lavoro?",
+      "menuCloudRow": "agentes.chat Cloud",
+      "menuOwn": "Il mio server",
+      "menuOwnSub": "Scrivi il suo indirizzo",
+      "menuGet": "Avere un server tuo",
+      "menuGetSub": "Sul tuo computer o su un server",
+      "now": "Ora su {{host}}",
+      "invalid": "Controlla l'indirizzo, qualcosa come agentes.example.com.",
+      "unreachable": "Non riusciamo a raggiungere {{host}}. Controlla l'indirizzo e la connessione, poi riprova.",
+      "unreachableTailscale": "Non riusciamo a raggiungere {{host}}. È su Tailscale: apri l'app di Tailscale, collegati e riprova. Sei già collegato? Il computer del server potrebbe essere in stop o con l'app chiusa.",
+      "certificate": "Il certificato di {{host}} non è valido. Parlane con chi gestisce il server.",
+      "notAgentes": "{{host}} non è un server LazyAgents. Controlla l'indirizzo.",
+      "serverTooOld": "{{host}} ha bisogno di un aggiornamento per funzionare con questa app.",
+      "appTooOld": "Aggiorna l'app agentes per usare {{host}}.",
+      "down": {
+        "line": "{{host}} non ha risposto.",
+        "text": "Potrebbe essere offline o fuori dalla tua rete. L'app si apre da sola appena torna disponibile.",
+        "tryNow": "Riprova ora",
+        "switchServer": "Cambia server",
+        "retryIn_one": "riprova tra {{count}} s",
+        "retryIn_other": "riprova tra {{count}} s"
+      }
+    },
+    "connect": {
+      "title": "Connettersi a questo server?",
+      "titleSignIn": "Accedere con l'account del computer?",
+      "on": "Server: {{host}}",
+      "leave": "Verrai disconnesso dall'account attuale su questo telefono.",
+      "confirm": "Connetti",
+      "notNow": "Non ora",
+      "checking": "Verifica del server…",
+      "notALink": "Questo link non proviene da un server LazyAgents.",
+      "tokenFailed": "Il codice è scaduto o è già stato usato. Accedi con la tua email o mostra un nuovo codice sul computer.",
+      "signInSlow": "L'accesso sta richiedendo più del previsto. Accedi con la tua email o mostra un nuovo codice sul computer."
+    },
+    "scan": {
+      "hint": "Inquadra il codice QR sul computer",
+      "typeAddress": "Scrivi l'indirizzo",
+      "notOurs": "Questo codice QR non proviene da un server LazyAgents.",
+      "cameraTitle": "Usa la fotocamera",
+      "cameraText": "Serve solo a leggere il codice QR.",
+      "allow": "Consenti la fotocamera",
+      "settings": "Apri Impostazioni"
+    }
+  },
+  "org": {
+    "noneTitle": "Non sei ancora in uno spazio di lavoro",
+    "noneSubtitle": "Chiedi un invito a qualcuno del tuo team o crea lo spazio di lavoro sul sito.",
+    "openSite": "Apri il sito",
+    "signOut": "Esci"
+  },
+  "account": {
+    "deleteFailed": "Non è stato possibile eliminare il tuo account ora. Riprova.",
+    "deleted": "Il tuo account sparisce per sempre il {{date}}. Accedi prima di allora per ripristinarlo.",
+    "signedOut": "Sei uscito."
+  },
+  "theme": {
+    "system": "Come il telefono",
+    "light": "Chiaro",
+    "dark": "Scuro"
+  },
+  "push": {
+    "channel": "Avvisi",
+    "channelDescription": "Cosa ti aspetta, menzioni e conversazioni.",
+    "offer": {
+      "line": "Vuoi sapere quando {{name}} finisce?",
+      "action": "Avvisami"
+    },
+    "ask": {
+      "title": "Sappi quando un agente ha bisogno di te",
+      "text": "Lavorano mentre fai altro. Ti avvisiamo quando serve il tuo ok, quando finiscono quello che hai chiesto o quando ti chiamano.",
+      "on": "Attiva le notifiche",
+      "later": "Non ora",
+      "done": "Notifiche attive",
+      "failed": "Impossibile attivare le notifiche su questo telefono.",
+      "someone": "Un agente",
+      "examples": "Esempi di notifiche",
+      "now": "ora",
+      "minutes": "{{n}} min",
+      "approval": {
+        "title": "{{name}} ha bisogno del tuo ok",
+        "body": "Posso procedere con quello che hai chiesto?"
+      },
+      "finished": {
+        "title": "{{name}} ha finito",
+        "body": "Quello che hai chiesto è pronto."
+      },
+      "mention": {
+        "title": "{{name}} ti ha chiamato",
+        "body": "Puoi dare un'occhiata quando hai un minuto?"
+      }
+    }
+  },
+  "a11y": {
+    "agent": "{{name}}, agente",
+    "agentWorking": "{{name}}, agente, al lavoro",
+    "agentPlain": "Agente",
+    "person": "{{name}}",
+    "loading": "Caricamento",
+    "grabber": "Trascina giù per chiudere",
+    "closeSheet": "Chiudi",
+    "send": "Invia",
+    "attach": "Allega e altro",
+    "hold": "Tieni premuto per confermare",
+    "clearSearch": "Cancella la ricerca"
+  },
+  "composer": {
+    "placeholder": "Scrivi un messaggio",
+    "join": "Aggiungi all'attività in corso",
+    "now": "Interrompi e invia",
+    "choice": "Come inviare mentre l'agente lavora",
+    "holdToStop": "Tieni premuto per interrompere e inviare"
+  },
+  "search": {
+    "placeholder": "Cerca"
+  },
+  "picker": {
+    "none": "Nessun risultato per “{{text}}”."
+  },
+  "updates": {
+    "appVersion": "Versione dell’app",
+    "revision": "Aggiornamento dell’app",
+    "embedded": "Incluso nel pacchetto di installazione",
+    "remote": "È in uso l’aggiornamento scaricato",
+    "check": "Cerca aggiornamenti",
+    "restart": "Riavvia per aggiornare",
+    "restartBody": "L’app si chiuderà e riaprirà. Account e impostazioni resteranno salvati. Completa prima i messaggi non inviati.",
+    "idle": "Gli aggiornamenti vengono scaricati all’avvio e applicati al riavvio successivo.",
+    "checking": "Ricerca aggiornamenti…",
+    "downloading": "Download e verifica dell’aggiornamento…",
+    "current": "Non è disponibile un aggiornamento compatibile più recente.",
+    "failed": "Aggiornamento non completato. La versione attuale resta disponibile. Controlla la connessione e riprova.",
+    "ready": "Aggiornamento scaricato. Riavvia quando vuoi.",
+    "disabled": "Gli aggiornamenti non sono attivi in questa versione.",
+    "base": "Questa versione aggiunge aggiornamenti firmati e ricerca manuale.",
+    "first": "Primo aggiornamento: qui puoi consultarne lo stato e le note.",
+    "recovered": "L’app ha usato una versione salvata dopo un problema di aggiornamento."
+  }
+}

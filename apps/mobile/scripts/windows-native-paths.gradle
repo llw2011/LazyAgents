@@ -1,0 +1,10 @@
+// Bun's isolated dependencies make native build paths too long on Windows. Keep CMake's generated files
+// in the repository's ignored .data folder; source and dependency files stay where they are.
+// Pass with: gradlew.bat --init-script ../scripts/windows-native-paths.gradle ...
+gradle.beforeProject { project ->
+    project.plugins.withId('com.android.base') {
+        def android = project.extensions.getByName('android')
+        android.externalNativeBuild.cmake.buildStagingDirectory =
+            new File(gradle.rootProject.projectDir, "../../../.data/android-cxx/${project.name}")
+    }
+}

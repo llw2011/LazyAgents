@@ -1,0 +1,35 @@
+{
+  "name": "@lazyagents/setup",
+  "private": true,
+  "version": "0.1.1",
+  "description": "Sets up a self-hosted LazyAgents with Docker: private HTTPS on your Tailscale network by default, a public domain, or this machine only.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "lazyagents-setup": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/llw2011/LazyAgents.git",
+    "directory": "packages/setup"
+  },
+  "homepage": "https://github.com/llw2011/LazyAgents",
+  "bugs": {
+    "url": "https://github.com/llw2011/LazyAgents/issues"
+  },
+  "engines": {
+    "node": ">=18.3"
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --target=node --external uqr --outfile dist/index.js --banner '#!/usr/bin/env node'",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "uqr": "0.1.3"
+  }
+}
