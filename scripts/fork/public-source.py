@@ -95,7 +95,13 @@ def stage(folder, tree, release):
 
 
 def scan(folder):
-    subprocess.run(["docker", "run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}",
+    if os.name == "nt":
+        runner = ["wsl.exe", "--exec"]
+        folder = subprocess.check_output([*runner, "wslpath", "-a", folder.as_posix()], text=True).strip()
+        user = subprocess.check_output([*runner, "id", "-u"], text=True).strip()
+    else:
+        runner, user = [], f"{os.getuid()}:{os.getgid()}"
+    subprocess.run([*runner, "docker", "run", "--rm", "--user", user,
                     "--network=none", "--read-only", "--cap-drop=ALL",
                     "--security-opt=no-new-privileges", "-e", "GOMAXPROCS=2", "-v", f"{folder}:/src:ro",
                     IMAGE, "dir", "--no-banner", "--no-color", "--redact", "--config",

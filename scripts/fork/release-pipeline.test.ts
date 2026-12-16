@@ -1,8 +1,9 @@
 ﻿import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { checkedPaths, releaseFiles, sameFiles } from "./release-assets";
+import { checkCandidate, checkedPaths, releaseFiles, sameFiles, verifyUploaded } from "./release-assets";
 
 const root = resolve(import.meta.dir, "../..");
 const script = "apps/desktop/scripts/macos-sidecars.sh";
@@ -11,7 +12,8 @@ type Job = { steps: Step[]; if?: string };
 
 function workflow(file: string) {
   return Bun.YAML.parse(readFileSync(join(root, ".github/workflows", file), "utf8")) as {
-    on: { push: { branches: string[] } };
+    on: Record<string, unknown>;
+    permissions: Record<string, string>;
     jobs: Record<string, Job>;
   };
 }
@@ -24,33 +26,78 @@ test("both Mac builds prepare and verify sidecars through the same entry point",
   }
 });
 
-test("candidate builds exercise signing and use only the desktop-server artifact; publishing requires a tag", () => {
-  const { on, jobs } = workflow("fork-release.yml");
-  expect(on.push.branches).toContain("release-check");
-  if (!jobs.server || !jobs.macos || !jobs.publish) throw new Error("Missing release job");
+test("only the private signer has secrets and only the explicit public publisher can write", () => {
+  for (const file of ["fork-release.yml", "fork-sign.yml", "fork-publish.yml"]) {
+    const yaml = readFileSync(join(root, ".github/workflows", file), "utf8");
+    const { on, permissions } = workflow(file);
+    expect(Object.keys(on)).toEqual(["workflow_dispatch"]);
+    expect(permissions.contents).toBe(file === "fork-publish.yml" ? "write" : "read");
+    expect(yaml).toContain("github.ref == 'refs/heads/main'");
+    expect(yaml).toContain("github.actor == github.repository_owner");
+    if (file === "fork-sign.yml") {
+      expect(yaml).toContain("visibility == 'private'");
+      expect(yaml).toContain("secrets.TAURI_SIGNING_PRIVATE_KEY");
+      expect(yaml.indexOf("candidate.py")).toBeLessThan(yaml.indexOf("tauri signer sign"));
+    } else {
+      expect(yaml).toContain("visibility == 'public'");
+      expect(yaml).not.toMatch(/secrets\.|TAURI_SIGNING/);
+    }
+    if (file !== "fork-release.yml") {
+      expect(yaml).toContain("candidate.py");
+      expect(yaml).toContain("minisign-verify.ts");
+    }
+  }
+  const { jobs } = workflow("fork-release.yml");
+  if (!jobs.server || !jobs.macos || jobs.publish) throw new Error("Unexpected release job");
   const steps = [...jobs.server.steps, ...jobs.macos.steps];
   expect(steps.filter((s) => s.uses?.startsWith("actions/upload-artifact@")).map((s) => s.with?.name)).toEqual([
-    "desktop-server",
+    `unsigned-server-\${{ github.run_attempt }}`,
+    `desktop-server-\${{ github.run_attempt }}`,
+    `unsigned-macos-\${{ github.run_attempt }}`,
   ]);
-  const writes = steps.filter((s) => /gh release (upload|create|edit)/.test(s.run ?? ""));
-  expect(writes).toHaveLength(2);
-  for (const step of writes) expect(step.if).toBe("github.ref_type == 'tag'");
-  expect(jobs.publish.if).toBe("github.ref_type == 'tag'");
-  for (const job of [jobs.server, jobs.macos]) {
-    expect(job.steps.some((s) => !s.if && s.run?.includes("minisign-verify.ts"))).toBe(true);
-  }
+  expect(steps.filter((s) => /gh release (upload|create|edit)/.test(s.run ?? ""))).toHaveLength(0);
 });
 
 test("only a scanned public source can build and only allowlisted assets can ship", () => {
   const { jobs } = workflow("fork-release.yml");
   expect(jobs.meta?.if).toContain("github.repository == 'llw2011/LazyAgents'");
-  expect(jobs.meta?.if).toContain("github.event.repository.visibility == 'public'");
   const yaml = readFileSync(join(root, ".github/workflows/fork-release.yml"), "utf8");
-  expect(yaml).not.toMatch(/git log|out\/\*|--generate-notes|--notes-file .*git/);
-  expect(yaml).toContain("python3 scripts/fork/public-source.py --release");
-  expect(yaml).toContain("raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/NOTICE");
-  for (const group of ["server", "macos", "draft"]) expect(yaml).toContain(`release-assets.ts ${group} `);
-  expect(yaml.match(/gh release upload "\$TAG" "\$@"/g)).toHaveLength(2);
+  expect(yaml).toContain("scripts/fork/public-source.py --release");
+  const publish = readFileSync(join(root, ".github/workflows/fork-publish.yml"), "utf8");
+  expect(publish).toContain("raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/NOTICE");
+  expect(publish).not.toMatch(/git log|out\/\*|--generate-notes/);
+  for (const group of ["server", "macos", "uploaded"]) expect(publish).toContain(`release-assets.ts ${group} `);
+  expect(publish.lastIndexOf("minisign-verify.ts")).toBeLessThan(publish.indexOf("git/refs"));
+  expect(publish.indexOf("release-assets.ts uploaded")).toBeLessThan(publish.indexOf("--draft=false"));
+  expect(publish.indexOf("--draft=false")).toBeLessThan(publish.indexOf("upload desktop-latest"));
+});
+
+test("reject candidate corruption and a draft containing different bytes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lazyagents-candidate-"));
+  try {
+    const version = "1.2.3";
+    const digest = createHash("sha256").update("fixture").digest("hex");
+    const assets = [];
+    for (const [group, names] of Object.entries(releaseFiles(version))) {
+      mkdirSync(join(dir, group));
+      for (const name of names) {
+        writeFileSync(join(dir, group, name), "fixture");
+        assets.push({ name, digest: `sha256:${digest}`, size: 7, state: "uploaded" });
+      }
+    }
+    verifyUploaded(dir, version, assets);
+    const mac = join(dir, "macos");
+    const name = "lazyagents_1.2.3_universal.dmg";
+    writeFileSync(join(mac, name), "changed");
+    expect(() => verifyUploaded(dir, version, assets)).toThrow();
+    rmSync(join(mac, "lazyagents_1.2.3_universal.app.tar.gz.sig"));
+    writeFileSync(join(mac, `${name}.sha256`), `${digest}  ${name}\n`);
+    expect(() => checkCandidate(mac, version, "macos")).toThrow();
+    writeFileSync(join(mac, name), "fixture");
+    expect(checkCandidate(mac, version, "macos")).toHaveLength(3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("reject extra, missing, empty and linked release files, including files left on a draft", () => {
@@ -90,8 +137,8 @@ test("every native release must boot the packaged server before signing or uploa
   expect(check).toBeGreaterThan(build);
   expect(steps[check]).not.toHaveProperty("if");
   expect(steps[check]).not.toHaveProperty("continue-on-error");
-  expect(steps.findIndex((s) => s.run?.includes("tauri signer sign"))).toBeGreaterThan(check);
-  expect(steps.findIndex((s) => s.run?.includes("gh release upload"))).toBeGreaterThan(check);
+  expect(steps.findIndex((s) => s.run?.includes("release-assets.ts unsigned-server"))).toBeGreaterThan(check);
+  expect(steps.findIndex((s) => s.uses?.includes("upload-artifact"))).toBeGreaterThan(check);
 });
 
 test.skipIf(process.platform !== "linux")(

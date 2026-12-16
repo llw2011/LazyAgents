@@ -1,7 +1,8 @@
 /** The public release contains exactly these files. Never pass a directory or glob to gh. */
+import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { packageName, TARGETS, type Target } from "../native-package";
+import { type NativeManifest, packageName, TARGETS, type Target } from "../native-package";
 import { compareVersions } from "./semver";
 
 export const repository = "llw2011/LazyAgents";
@@ -52,18 +53,67 @@ export function checkedPaths(dir: string, expected: string[]) {
   });
 }
 
+export function verifyUploaded(
+  dir: string,
+  version: string,
+  assets: { name: string; digest: string; size: number; state: string }[],
+) {
+  const { server, macos } = releaseFiles(version);
+  sameFiles(
+    assets.map((asset) => asset.name),
+    [...server, ...macos],
+  );
+  for (const { name, digest, size, state } of assets) {
+    const data = readFileSync(join(dir, server.includes(name) ? "server" : "macos", name));
+    if (
+      state !== "uploaded" ||
+      size !== data.length ||
+      digest !== `sha256:${createHash("sha256").update(data).digest("hex")}`
+    ) {
+      throw new Error("Uploaded release asset differs from the verified candidate");
+    }
+  }
+}
+
+export function checkCandidate(dir: string, version: string, group: "server" | "macos") {
+  const expected = releaseFiles(version)[group].filter((name) => !name.endsWith(".sig"));
+  const paths = checkedPaths(dir, expected);
+  const read = (name: string) => readFileSync(join(dir, name));
+  const checksum = (name: string) => {
+    const data = read(name);
+    const sha256 = createHash("sha256").update(data).digest("hex");
+    if (read(`${name}.sha256`).toString().trim() !== `${sha256}  ${name}`) throw new Error("Invalid checksum");
+    return { sha256, size: data.length };
+  };
+  if (group === "server") {
+    const manifest = JSON.parse(read("native.json").toString()) as NativeManifest;
+    if (manifest.version !== version) throw new Error("Wrong manifest version");
+    sameFiles(Object.keys(manifest.files), Object.keys(TARGETS));
+    for (const target of Object.keys(TARGETS) as Target[]) {
+      const name = packageName(version, target);
+      const { size, sha256 } = checksum(name);
+      const file = manifest.files[target];
+      if (file?.name !== name || file.size !== size || file.sha256 !== sha256) throw new Error("Wrong native package");
+    }
+    for (const file of ["install.sh", "docker-compose.yml", "update-native.sh"]) {
+      const src = file === "update-native.sh" ? `scripts/fork/${file}` : file;
+      if (!read(file).equals(readFileSync(join(import.meta.dir, "../..", src)))) throw new Error("Wrong installer");
+    }
+  } else {
+    checksum(`lazyagents_${version}_universal.dmg`);
+  }
+  return paths;
+}
+
 if (import.meta.main) {
   const [mode, version, path] = process.argv.slice(2);
   if (!version || !path) throw new Error("Expected a release group, version and path");
   const files = releaseFiles(version);
-  if (mode === "draft") {
-    const draft = JSON.parse(readFileSync(path, "utf8"));
-    if (draft.isDraft !== true) throw new Error("Release already public");
-    sameFiles(
-      draft.assets.map((asset: { name: string }) => asset.name),
-      [...files.server, ...files.macos],
-    );
+  if (mode === "uploaded") {
+    verifyUploaded(".", version, JSON.parse(readFileSync(path, "utf8")).assets);
     console.log(releaseNotes(version));
+  } else if (mode === "unsigned-macos" || mode === "unsigned-server") {
+    checkCandidate(path, version, mode === "unsigned-macos" ? "macos" : "server");
   } else if (mode === "macos" || mode === "server") {
     console.log(checkedPaths(path, files[mode]).join("\n"));
   } else {

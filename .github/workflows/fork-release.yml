@@ -1,36 +1,28 @@
 name: Fork release
-
-# LazyAgents' release (this fork, https://github.com/llw2011/LazyAgents), from a `v<version>` tag pushed by hand
-# (`v0.0.1-beta.1`: a prerelease version makes a GitHub prerelease, and still updates desktop-latest):
-#   - the native server packages (lazyagents-native-<v>-<os>-<arch>.tar.gz) and native.json, signed with this fork's
-#     updater key (native.json.sig), which scripts/fork/update-native.sh checks before it changes anything;
-#   - the macOS desktop app, universal (Apple Silicon and Intel), with the server's files inside for "Run on this
-#     Mac": lazyagents_<v>_universal.dmg (+ .sha256) and the updater bundle lazyagents_<v>_universal.app.tar.gz
-#     (+ .sig);
-#   - a GitHub Release `v<v>` with all of them, and latest.json (the updater's static file) on the fixed
-#     prerelease `desktop-latest`, where the app looks for updates (apps/desktop/src-tauri/src/ota.rs).
-# Only public, anonymous downloads. Never pass a release credential to a client build.
-# The app is ad-hoc signed unless the optional MACOS_CERTIFICATE / MACOS_CERTIFICATE_PASSWORD /
-# MACOS_SIGNING_IDENTITY secrets hold a stable (e.g. self-signed) code-signing identity, which keeps macOS's
-# privacy permissions (TCC) across updates. No notarization. The tag's version becomes the app's and the
-# server's version for this build (nothing is committed back).
-#
-# Secrets for signing only: TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD.
+run-name: Build LazyAgents ${{ inputs.version }}
 on:
-  push:
-    branches: ["release-check"]
-    tags: ["v*"]
-
-concurrency:
-  group: fork-release-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_dispatch:
+    inputs:
+      source:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: public-build-${{ github.sha }}
+  cancel-in-progress: false
+
 jobs:
   meta:
-    if: github.repository == 'llw2011/LazyAgents' && github.event.repository.visibility == 'public'
+    if: >-
+      github.repository == 'llw2011/LazyAgents' && github.event.repository.visibility == 'public' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner && inputs.source == github.sha
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
@@ -39,34 +31,20 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Check source export safeguards
-        run: python3 scripts/fork/test_public_source.py
-      - name: Check public source before building or signing
-        run: python3 scripts/fork/public-source.py --release
-      - name: Check the committed release version
-        id: v
-        shell: bash
+      - run: python3 -B scripts/fork/test_public_source.py
+      - run: python3 -B scripts/fork/test_publish.py
+      - run: python3 -B scripts/fork/public-source.py --release
+      - id: v
         env:
-          TAG: ${{ github.ref_name }}
+          EXPECTED: ${{ inputs.version }}
         run: |
           VERSION=$(jq -er .version apps/server/package.json)
-          if [[ "$GITHUB_REF_TYPE" == tag && "$TAG" != "v$VERSION" ]]; then
-            echo "::error::Tag and committed version differ"
-            exit 1
-          fi
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Tag $TAG is not v<major>.<minor>.<patch>"
-            exit 1
-          fi
-          # Check anonymous source access before any job can write.
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            curl -qfsS --max-time 30 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/NOTICE" | cmp - NOTICE
-          fi
+          test "$VERSION" = "$EXPECTED"
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
+          curl -qfsS --max-time 30 "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/NOTICE" | cmp - NOTICE
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   server:
-    permissions:
-      contents: write
     needs: meta
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -97,22 +75,6 @@ jobs:
       - name: Start the packaged server and check its database
         run: bun scripts/fork/check-native.ts "$RUNNER_TEMP/native" "$VERSION"
 
-      - name: Sign native.json
-        working-directory: apps/desktop
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY is missing"
-            exit 1
-          fi
-          bun run tauri signer sign "$RUNNER_TEMP/native/native.json"
-          test -s "$RUNNER_TEMP/native/native.json.sig"
-          # The signature must check with the key built into this fork (update-native.sh does the same).
-          PUBKEY=$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)
-          bun ../../scripts/fork/minisign-verify.ts "$PUBKEY" "$RUNNER_TEMP/native/native.json" "$RUNNER_TEMP/native/native.json.sig"
-
       - name: Collect
         shell: bash
         run: |
@@ -120,7 +82,7 @@ jobs:
           for target in darwin-arm64 darwin-x64 linux-arm64 linux-x64; do
             cp "$RUNNER_TEMP/native/lazyagents-native-$VERSION-$target.tar.gz" out/
           done
-          cp "$RUNNER_TEMP"/native/native.json "$RUNNER_TEMP"/native/native.json.sig out/
+          cp "$RUNNER_TEMP"/native/native.json out/
           cp install.sh docker-compose.yml scripts/fork/update-native.sh out/
           (cd out && for f in lazyagents-native-*.tar.gz; do shasum -a 256 "$f" > "$f.sha256"; done)
           cp -R "$RUNNER_TEMP/native/lazyagents/$VERSION/server" "$RUNNER_TEMP/native/lazyagents/$VERSION/web" desktop-server/
@@ -129,33 +91,23 @@ jobs:
           test -s desktop-server/server/native.js
           test -s desktop-server/web/index.html
 
-      - name: Check server release files
-        run: bun scripts/fork/release-assets.ts server "$VERSION" out > "$RUNNER_TEMP/assets.list"
-
-      - name: Stage server assets on the draft release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --draft --title "LazyAgents $VERSION" --notes ""
-          fi
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          set --
-          while IFS= read -r file; do set -- "$@" "$file"; done < "$RUNNER_TEMP/assets.list"
-          gh release upload "$TAG" "$@" --clobber
-
+      - name: Check unsigned server assets
+        run: bun scripts/fork/release-assets.ts unsigned-server "$VERSION" out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-server-${{ github.run_attempt }}
+          path: out
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: desktop-server
+          name: desktop-server-${{ github.run_attempt }}
           path: desktop-server
           if-no-files-found: error
           retention-days: 1
 
   macos:
-    permissions:
-      contents: write
     needs: [meta, server]
     runs-on: macos-15
     timeout-minutes: 75
@@ -181,52 +133,12 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      # The tag's version, for this build only: the updater compares it with the installed app's.
-      - name: Set the app version
-        shell: bash
-        run: |
-          CURRENT=$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)
-          for f in apps/desktop/src-tauri/tauri.conf.json apps/desktop/package.json; do
-            perl -0pi -e "s/\"version\": \"\Q$CURRENT\E\"/\"version\": \"$VERSION\"/" "$f"
-          done
-          perl -0pi -e "s/^version = \"\Q$CURRENT\E\"/version = \"$VERSION\"/m" apps/desktop/src-tauri/Cargo.toml
-          test "$(jq -r .version apps/desktop/src-tauri/tauri.conf.json)" = "$VERSION"
-          if [ "$CURRENT" != "$VERSION" ]; then
-            echo "::warning::The tag says $VERSION, the committed version is $CURRENT: bump tauri.conf.json, apps/desktop/package.json, Cargo.toml and apps/server/package.json together"
-          fi
-          # CFBundleVersion: numbers only (a prerelease such as 0.0.1-beta.1 stays in CFBundleShortVersionString, the
-          # version the app and its updater read); this workflow's run number always grows.
-          jq --arg b "$GITHUB_RUN_NUMBER" '.bundle.macOS.bundleVersion = $b' apps/desktop/src-tauri/tauri.conf.json > "$RUNNER_TEMP/tauri.conf.json"
-          mv "$RUNNER_TEMP/tauri.conf.json" apps/desktop/src-tauri/tauri.conf.json
-
-      # Optional stable signing identity (a self-signed certificate is enough to keep TCC grants across updates).
-      - name: Signing
-        id: signing
-        shell: bash
-        env:
-          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "::error::Secret TAURI_SIGNING_PRIVATE_KEY is missing"
-            exit 1
-          fi
-          if [ -n "$MACOS_CERTIFICATE" ] && [ -n "$MACOS_SIGNING_IDENTITY" ]; then
-            echo "identity=true" >> "$GITHUB_OUTPUT"
-            echo "::notice::Signed with the identity in MACOS_SIGNING_IDENTITY (not notarized)"
-          else
-            echo "identity=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Ad-hoc signed: macOS may ask again for permissions after an update"
-          fi
-
       - name: Prepare universal Mac sidecars
         run: bash apps/desktop/scripts/macos-sidecars.sh prepare
 
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: desktop-server
+          name: desktop-server-${{ github.run_attempt }}
           path: apps/desktop/src-tauri/native
 
       - name: Icons and the .dmg's background
@@ -236,127 +148,31 @@ jobs:
           bun run tauri icon app-icon.png
           bun scripts/dmg-art.ts
 
-      - name: Clear older bundles
-        run: rm -rf apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
-
-      - name: Build the app (universal, stable identity)
-        if: ${{ steps.signing.outputs.identity == 'true' }}
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          tauriScript: bun run tauri
-          args: >-
-            --target universal-apple-darwin --config src-tauri/tauri.native.conf.json
-            --config src-tauri/tauri.adhoc.conf.json
-
-      - name: Build the app (universal, ad-hoc signed)
-        if: ${{ steps.signing.outputs.identity != 'true' }}
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: apps/desktop
-          tauriScript: bun run tauri
-          args: >-
-            --target universal-apple-darwin --config src-tauri/tauri.native.conf.json
-            --config src-tauri/tauri.adhoc.conf.json
-
-      - name: Check the app
-        shell: bash
+      - name: Build universal app without update credentials
+        working-directory: apps/desktop
         run: |
-          APP=$(ls -d apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)
-          bash apps/desktop/scripts/macos-sidecars.sh verify "$APP"
-
-      - name: Name the files
-        shell: bash
+          jq --arg b "$GITHUB_RUN_NUMBER" '.bundle.macOS.bundleVersion = $b | .bundle.createUpdaterArtifacts = false' \
+            src-tauri/tauri.conf.json > "$RUNNER_TEMP/tauri.conf.json"
+          mv "$RUNNER_TEMP/tauri.conf.json" src-tauri/tauri.conf.json
+          bun run tauri build --target universal-apple-darwin --config src-tauri/tauri.native.conf.json --config src-tauri/tauri.adhoc.conf.json
+      - name: Check the app and package it for detached signing
         run: |
           BUNDLE=apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
-          SRC=$(ls "$BUNDLE"/dmg/*.dmg | head -1)
-          TGZ=$(ls "$BUNDLE"/macos/*.app.tar.gz | head -1)
-          if [ -z "$SRC" ] || [ -z "$TGZ" ] || [ ! -s "$TGZ.sig" ]; then
-            echo "::error::Missing the .dmg or the signed updater bundle"
-            exit 1
-          fi
+          apps=("$BUNDLE"/macos/*.app)
+          dmgs=("$BUNDLE"/dmg/*.dmg)
+          test "${#apps[@]}" = 1 && test "${#dmgs[@]}" = 1 || exit 1
+          APP="${apps[0]}"
+          bash apps/desktop/scripts/macos-sidecars.sh verify "$APP"
           mkdir out
-          cp "$SRC" "out/lazyagents_${VERSION}_universal.dmg"
-          (cd out && shasum -a 256 "lazyagents_${VERSION}_universal.dmg" > "lazyagents_${VERSION}_universal.dmg.sha256")
-          cp "$TGZ" "out/lazyagents_${VERSION}_universal.app.tar.gz"
-          cp "$TGZ.sig" "out/lazyagents_${VERSION}_universal.app.tar.gz.sig"
-
-      - name: Verify the desktop updater signature
-        run: |
-          PUBKEY=$(jq -r .plugins.updater.pubkey apps/desktop/src-tauri/tauri.conf.json)
-          BUNDLE="out/lazyagents_${VERSION}_universal.app.tar.gz"
-          bun scripts/fork/minisign-verify.ts "$PUBKEY" "$BUNDLE" "$BUNDLE.sig"
-      - name: Check macos release files
-        run: bun scripts/fork/release-assets.ts macos "$VERSION" out > "$RUNNER_TEMP/assets.list"
-
-      - name: Stage macos assets on the draft release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          set --
-          while IFS= read -r file; do set -- "$@" "$file"; done < "$RUNNER_TEMP/assets.list"
-          gh release upload "$TAG" "$@" --clobber
-
-  publish:
-    if: github.ref_type == 'tag'
-    needs: [meta, server, macos]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      VERSION: ${{ needs.meta.outputs.version }}
-      TAG: ${{ github.ref_name }}
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+          BASE="lazyagents_${VERSION}_universal"
+          cp "${dmgs[0]}" "out/$BASE.dmg"
+          (cd out && shasum -a 256 "$BASE.dmg" > "$BASE.dmg.sha256")
+          COPYFILE_DISABLE=1 tar -czf "out/$BASE.app.tar.gz" -C "$BUNDLE/macos" "$(basename "$APP")"
+          bun scripts/fork/release-assets.ts unsigned-macos "$VERSION" out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          persist-credentials: false
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-
-      - name: The release
-        shell: bash
-        run: |
-          # A prerelease version (0.0.1-beta.1) makes a GitHub prerelease; desktop-latest follows it all the same (beta is
-          # the channel for now).
-          PRE=()
-          case "$VERSION" in *-*) PRE=(--prerelease) ;; esac
-          # Only the two successful upload jobs can reach this step. Compare the signed
-          # manifest to the uploaded assets before opening the update to clients.
-          gh release view "$TAG" --json isDraft,assets > "$RUNNER_TEMP/assets.json"
-          bun scripts/fork/release-assets.ts draft "$VERSION" "$RUNNER_TEMP/assets.json" > "$RUNNER_TEMP/notes.md"
-          NAME="lazyagents_${VERSION}_universal.app.tar.gz"
-          gh release download "$TAG" --dir out -p native.json -p native.json.sig -p "$NAME" -p "$NAME.sig"
-          PUBKEY=$(jq -r .plugins.updater.pubkey apps/desktop/src-tauri/tauri.conf.json)
-          bun scripts/fork/minisign-verify.ts "$PUBKEY" out/native.json out/native.json.sig
-          bun scripts/fork/minisign-verify.ts "$PUBKEY" "out/$NAME" "out/$NAME.sig"
-          jq -e --arg v "$VERSION" --slurpfile uploaded "$RUNNER_TEMP/assets.json" '
-            .version == $v and (.files | length == 4) and
-            all(.files[]; . as $f | any($uploaded[0].assets[];
-              .name == $f.name and .digest == ("sha256:" + $f.sha256)))
-          ' out/native.json
-          bun scripts/fork/latest-json.ts --version "$VERSION" --sig "out/$NAME.sig" --out "$RUNNER_TEMP/latest.json"
-          gh release edit "$TAG" --draft=false "${PRE[@]}" --title "LazyAgents $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
-
-      - name: latest.json on desktop-latest
-        shell: bash
-        run: |
-          gh release view desktop-latest > /dev/null 2>&1 ||
-            gh release create desktop-latest --target "$GITHUB_SHA" --prerelease --title "Desktop updates (latest.json)" \
-              --notes "The desktop app's update check reads latest.json here. Downloads are on the version releases."
-          gh release upload desktop-latest "$RUNNER_TEMP/latest.json" --clobber
+          name: unsigned-macos-${{ github.run_attempt }}
+          path: out
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

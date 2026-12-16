@@ -318,6 +318,8 @@ describe("fork guard: public distribution", () => {
       "apps/desktop/src-tauri/build.rs",
       "apps/server/src/routes/app/server-updates.ts",
       ".github/workflows/fork-release.yml",
+      ".github/workflows/fork-sign.yml",
+      ".github/workflows/fork-publish.yml",
       "scripts/fork/update-native.sh",
     ]) {
       expect(read(file)).not.toMatch(/LAZYAGENTS_OTA_TOKEN|OTA_READ_TOKEN|ota-token/);
@@ -391,11 +393,11 @@ describe("semver order (update-native.sh picks the newest release, prereleases i
     expect(script).toContain('semver.ts" compare "$NEW" "$CURRENT"');
   });
 
-  test("fork-release.yml makes a prerelease for a -beta tag and keeps CFBundleVersion numeric", () => {
-    const workflow = read(".github/workflows/fork-release.yml");
+  test("the publisher marks betas as prereleases and the builder keeps CFBundleVersion numeric", () => {
+    const workflow = read(".github/workflows/fork-publish.yml");
     expect(workflow).toContain('case "$VERSION" in *-*) PRE=(--prerelease) ;; esac');
-    expect(workflow).toContain(".bundle.macOS.bundleVersion = $b");
-    expect(workflow).toContain('tags: ["v*"]');
+    expect(read(".github/workflows/fork-release.yml")).toContain(".bundle.macOS.bundleVersion = $b");
+    expect(workflow).toContain("TAG=v$VERSION");
   });
 });
 

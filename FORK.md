@@ -29,7 +29,7 @@ requires ("Based on agentes.chat by AGENTESCHAT, LLC") and add that LazyAgents i
 - **Versions start again at 0.0.1, in betas first** (`0.0.1-beta.1`, `0.0.1-beta.2`, … then `0.0.1`): one version for
   the desktop app and the server, committed in `tauri.conf.json`, `apps/desktop/package.json`, `Cargo.toml` and
   `apps/server/package.json` (the fork guard keeps them equal) and matching the release tag `v<version>`, which
-  `fork-release.yml` stamps into the builds. Versions compare by semver: `0.0.1-beta.2` is newer than `0.0.1-beta.1`,
+  the publisher creates only after verifying both signatures. Versions compare by semver: `0.0.1-beta.2` is newer than `0.0.1-beta.1`,
   and `0.0.1` newer than any of its betas. The updater compares LazyAgents versions only.
 
 - **No telemetry.** The usage report and everything that sent it is removed.
@@ -55,10 +55,10 @@ requires ("Based on agentes.chat by AGENTESCHAT, LLC") and add that LazyAgents i
   Cloud calls to action and the upstream contact addresses. Security reports, conduct and support now go to this
   fork.
 - **Fork tooling.** It lives in `scripts/fork/`: `update-native.sh`, `sync-upstream.sh`, a minisign verifier and the
-  guard test `fork-guard.test.ts`. The release workflow is `.github/workflows/fork-release.yml`. The upstream
+  guard test `fork-guard.test.ts`. The build, signing and publication workflows are in `.github/workflows/fork-*.yml`. The upstream
   release workflows only run in `agentes-chat/agentes-chat`.
 
-The git history has each change.
+Public commits group reviewed snapshots. Private history and local reports stay outside this repository.
 
 ## What still reaches outside
 
@@ -81,37 +81,17 @@ Each of these is either a choice the user makes or a third party the feature nee
 
 ## Releases and updates
 
-Start from a reviewed [public source export](PUBLIC_RELEASE.md) in the public repository.
-Set the intended version once. Push the candidate commit to the fork's `release-check` branch
-(`git push origin HEAD:refs/heads/release-check`). The Fork release run builds and verifies the
-signed native server and universal macOS updater. Fix a failed check on the same branch and version.
-Both runs start the Linux x64 archive with its bundled Bun and an empty data folder before signing.
-The packaged server must report the expected version and a healthy database at `/api/health`.
+The [release guide](PUBLIC_RELEASE.md) describes the maintainer commands. Each step is manual.
+The private main branch receives reviewed changes first. Its scanned source snapshot becomes a commit on
+public main. The public build boots the packaged Linux server, checks its database and verifies the universal
+Mac app. The private signer checks the source tree and the public run before signing the app bundle and
+`native.json`. The public publisher verifies both signatures and checks all 17 uploaded files before opening
+the version release. The last step updates `latest.json` on the `desktop-latest` prerelease.
 
-After a successful run, tag that tested commit `v<version>` and push the tag to publish.
-The tag must match the committed server version. Both desktop workflows use
-`apps/desktop/scripts/macos-sidecars.sh` for preparing and verifying the bundled executables.
-A prerelease version (`-beta.N`) makes a GitHub prerelease; it still updates `desktop-latest`, since beta is the only
-channel for now, and `update-native.sh` takes the newest release, prereleases included.
-`fork-release.yml` then builds and publishes:
-
-- the macOS desktop app (universal `.dmg`, plus the signed `.app.tar.gz` for the updater) and `latest.json` on the
-  `desktop-latest` prerelease
-- the native server packages (`lazyagents-native-<version>-<os>-<arch>.tar.gz`), with `native.json` signed by the
-  same key
-- `install.sh`, `docker-compose.yml` and `update-native.sh`
-
-Repository secrets:
-
-- `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (required): the update signing key.
-  Keep an offline backup. Losing it means every Mac has to reinstall by hand.
-- `MACOS_CERTIFICATE` (base64 `.p12`), `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` (optional): a
-  stable codesign identity.
-  - With them, macOS keeps the app's permissions (Keychain, screen recording) across updates.
-  - Without them, the app is signed ad hoc.
-  - A self-signed "Code Signing" certificate made in Keychain Access works for this. Export it as `.p12`, then
-    run `base64 -i cert.p12 | gh secret set MACOS_CERTIFICATE`. The identity is the certificate's name.
-  - It isn't notarized, so the first open still needs right-click → Open.
+The beta channel includes prereleases. The native packages cover macOS and Linux on x64 and ARM64.
+The desktop release includes a universal Mac DMG and updater bundle. The app is ad hoc signed and
+not notarized. macOS may ask for permission again after an update. The OTA signature is separate.
+Keep an offline backup of the updater key. Losing it requires a fresh installation on each Mac.
 
 ### Public updates
 

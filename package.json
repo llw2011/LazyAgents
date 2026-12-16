@@ -11,6 +11,8 @@
     "start": "bun run --filter '@agenteschat/server' start",
     "build": "bun run --filter '@agenteschat/web' build && bun run --filter '@agenteschat/server' build",
     "test": "bun test",
+    "publish:source": "python scripts/fork/publish.py source",
+    "publish:ota": "python scripts/fork/publish.py ota",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
