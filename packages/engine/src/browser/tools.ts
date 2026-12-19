@@ -1,5 +1,6 @@
 import {
   type AgentScope,
+  BROWSER_CAPTCHA_PROTOCOL,
   BROWSER_DEVICE_SIZES,
   BROWSER_DEVICES,
   BROWSER_FAST_PROTOCOL,
@@ -58,10 +59,8 @@ import {
   resolveTarget,
   runPlan,
   type ScreenImage,
-  type ScreenJudgmentShadow,
   type ScreenStep,
   type ScreenVerb,
-  screenJudgmentsData,
   screenRef,
   screenStepOf,
   type TargetCache,
@@ -97,6 +96,9 @@ import {
   vaultPlaceName,
 } from "../vault";
 import type { BrowserPageReader } from "../web-tools";
+import { createCaptchaAttempt } from "./captcha";
+import { enqueueCaptchaAttempt } from "./captcha-jobs";
+import { captchaDisclosures } from "./captcha-runner";
 import {
   ASK_PERSON_TOOL,
   agentUsesScreen,
@@ -129,6 +131,7 @@ import {
   COMMAND_SECONDS,
   LOOK,
   OPEN_SECONDS,
+  OPENED_PAGE,
   observationOf,
   type VaultTyping,
 } from "./surface";
@@ -314,6 +317,10 @@ export interface BrowserToolDeps {
   errors?: ErrorReporter;
   /** The Vault (ADR 0144): a `type_secret` with `login` types a saved login. Without it, logins are refused. */
   vault?: VaultDeps;
+  captcha?: {
+    solvers: Record<string, import("@agenteschat/adapters").CaptchaSolver>;
+    providerOrder(kind: import("@agenteschat/adapters").CaptchaKind): string[];
+  };
 }
 
 /** One report per computer and kind of Chrome failure this often, at most: an agent may try again and again. */
@@ -666,7 +673,7 @@ function trailOf(report: PlanReport) {
 
 /** Before the browser: a connected app's own tools, when they can do it. */
 const APP_TOOLS_FIRST =
-  "When a connected app's tools can do the task (its API), use them instead: they take seconds where its site takes minutes.";
+  "When a connected app's tools can do the task (its API), use them instead: they take seconds where its site takes minutes. The browser is for pages that need a real browser (a sign-in, clicks, forms, a web app), and people watch it: never open it to search the web (your web search) or to read a public page (web_fetch), nor to open files on your computer or in the Drive (read_file, run_code, import_file).";
 
 /** A CSS selector rather than words (`#avatar`, `.dropzone input`, `input[type=file]`). */
 const CSS_SELECTOR = /^[\w-]*(?:[#.][\w-]+|\[[^\]]+\])/;
@@ -992,6 +999,8 @@ export function createBrowserToolSource(
       return reply.success ? { ok: true, data: reply.data } : failed(reply.error, reply.code);
     };
     const link: BrowserLink = {
+      detectCaptcha: () => caller.call(status.machineId, { op: "browser.captcha.detect", ...common }),
+      applyCaptcha: (request) => caller.call(status.machineId, { op: "browser.captcha.apply", ...request, ...common }),
       act,
       async batch(commands) {
         if (!fast) {
@@ -1254,7 +1263,6 @@ export function createBrowserToolSource(
     // A take over that begins and ends within one step leaves no open handoff to see: it is checked too.
     const started = new Date();
     let handedBack = false;
-    const shadow: ScreenJudgmentShadow[] = [];
     const report = await runPlan(
       {
         judge,
@@ -1287,7 +1295,6 @@ export function createBrowserToolSource(
         before: seen.within(key, KNOWN_LOOK_MS),
         vision: deps.vision?.() === true && linked.status.protocol >= BROWSER_FAST_PROTOCOL,
         now,
-        shadow,
       },
       steps,
     );
@@ -1312,7 +1319,6 @@ export function createBrowserToolSource(
       ...(options.trail ? { browserTrail: trailOf(report) } : {}),
       ...profileData(linked.profile),
       timing,
-      ...screenJudgmentsData(shadow),
     };
     const waiting = paused as ToolOutput | null;
     if (waiting) {
@@ -1536,10 +1542,101 @@ export function createBrowserToolSource(
     additionalProperties: false,
   });
 
+  async function requestCaptchaRecovery(
+    db: Database,
+    input: {
+      orgId: string;
+      agentId: string;
+      runId: string;
+      machineId: string;
+      descriptor: Extract<MachineReplies["browser.captcha.detect"], { status: "detected" }>["descriptor"];
+    },
+  ) {
+    const registry = deps.captcha;
+    const [policy] = await db
+      .select()
+      .from(schema.captchaPolicies)
+      .where(eq(schema.captchaPolicies.orgId, input.orgId));
+    return createCaptchaAttempt(
+      {
+        db,
+        solvers: registry?.solvers ?? {},
+        providerOrder: registry?.providerOrder ?? (() => []),
+        apply: async () => ({ status: "refused", error: "worker_only" }),
+        verify: async () => ({ status: "rejected", error: "worker_only" }),
+      },
+      {
+        orgId: input.orgId,
+        agentId: input.agentId,
+        runId: input.runId,
+        machineId: input.machineId,
+        fingerprint: input.descriptor.widget.fingerprint,
+        widgetId: input.descriptor.widget.id,
+        widgetExpiresAt: new Date(input.descriptor.widget.expiresAt),
+        policyVersion: policy?.version ?? 0,
+        providerConfigId: policy?.providerConfigId ?? "default",
+        disclosures: captchaDisclosures(input.descriptor),
+        kind: input.descriptor.kind,
+        origin: input.descriptor.origin,
+        pageUrl: input.descriptor.pageUrl,
+        sitekey: input.descriptor.sitekey,
+        ...(input.descriptor.action ? { action: input.descriptor.action } : {}),
+        ...(input.descriptor.kind === "recaptcha_v3" ? { minScore: policy?.minimumScore ?? 0.9 } : {}),
+      },
+    );
+  }
+
   const definitions: ToolDefinition[] = [
+    {
+      name: "browser_solve",
+      description: `${BROWSER_TOOL_INFO.browser_solve.description} Use this when a supported verification challenge blocks the current page. It takes no parameters: the browser supplies the live challenge. If automatic recovery is unavailable or uncertain, ask a person with browser_ask_person instead.`,
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      // `browser:use` alone (ADR 0040): the workspace's switch and policy gate the provider when it runs.
+      scope: BROWSER_SCOPE,
+      execute: async (_input, ctx) => {
+        if (!hub) return { content: "Automatic verification is not available on this server.", isError: true };
+        const linked = await linkFor(ctx);
+        if (!linked.ok) return { content: linked.text, isError: true };
+        if (linked.status.protocol < BROWSER_CAPTCHA_PROTOCOL) {
+          return {
+            content:
+              "This computer's browser needs an update for automatic verification. Use browser_ask_person instead.",
+            isError: true,
+          };
+        }
+        if (!linked.link.detectCaptcha) {
+          return {
+            content: "This browser does not support automatic verification. Use browser_ask_person instead.",
+            isError: true,
+          };
+        }
+        const detected = await linked.link.detectCaptcha();
+        if (detected.status !== "detected") {
+          return {
+            content:
+              detected.status === "ambiguous"
+                ? "The page has more than one possible verification challenge. Use browser_ask_person instead."
+                : "No supported active verification challenge was found. Read the page again before deciding what to do.",
+            isError: true,
+          };
+        }
+        const attempt = await requestCaptchaRecovery(ctx.db, {
+          orgId: ctx.orgId,
+          agentId: ctx.agentId,
+          runId: ctx.runId,
+          machineId: linked.status.machineId,
+          descriptor: detected.descriptor,
+        });
+        await enqueueCaptchaAttempt(ctx.db, attempt);
+        return {
+          content: `Automatic verification started on ${attempt.origin}. It will continue after the target's response is checked.`,
+          data: { pause: { kind: "captcha", id: attempt.id }, captchaAttemptId: attempt.id },
+        };
+      },
+    },
     tool(
       "browser_do",
-      `${BROWSER_TOOL_INFO.browser_do.description} ${APP_TOOLS_FIRST} For search results use web_search, not a search engine here. A cookie or consent banner is yours to handle without asking: pick "Reject all" or "Only necessary" when offered, else accept, and go on; never report one as a blocker. The fastest way to use the browser: write the whole task as \`steps\` in one call, from the \`open\` to the last click and wait, the way you'd do it by hand. You don't need to have seen a page to plan on it: name each target in words (\`the Email field\`, \`Export\`) and it is found on the page as it is at that step, even pages the plan reaches on its way. Give \`expect\` on steps whose result matters (\`signed in\`, \`the order is confirmed\`): it's checked, and the plan stops at the first step that fails or doesn't show what you expected, telling you why and what's on the page then, so you can go on from there. To report what the page says at the end, finish with a \`read\` step and \`find\` (\`the status message\`). ${changes}`,
+      `${BROWSER_TOOL_INFO.browser_do.description} ${APP_TOOLS_FIRST} Cookie and consent banners are accepted for you as pages open; one still in the way is yours to accept without asking ("Accept all"), never a blocker. The fastest way to use the browser: write the whole task as \`steps\` in one call, from the \`open\` to the last click and wait, the way you'd do it by hand. You don't need to have seen a page to plan on it: name each target in words (\`the Email field\`, \`Export\`) and it is found on the page as it is at that step, even pages the plan reaches on its way. Give \`expect\` on steps whose result matters (\`signed in\`, \`the order is confirmed\`): it's checked, and the plan stops at the first step that fails or doesn't show what you expected, telling you why and what's on the page then, so you can go on from there. To report what the page says at the end, finish with a \`read\` step and \`find\` (\`the status message\`). ${changes}`,
       {
         type: "object",
         properties: { steps: { type: "array", minItems: 1, maxItems: MAX_PLAN_STEPS, items: STEP_SCHEMA } },
@@ -1699,7 +1796,6 @@ export function createBrowserToolSource(
         const sized = emulatedLine(linked.emulated()).slice(1);
         const head = `${url ? `Page: ${neutralizeUntrusted(url)}\n` : ""}${sized ? `${sized}\n` : ""}`;
         if (question && page && deps.judge) {
-          const shadow: ScreenJudgmentShadow[] = [];
           const found = await findInPage({
             judge,
             orgId: ctx.orgId,
@@ -1707,7 +1803,6 @@ export function createBrowserToolSource(
             runId: ctx.runId,
             question,
             observation: page,
-            shadow,
           }).catch(() => null);
           const part = found?.searched
             ? ` (searched ${found.searched.lines} of the page's ${found.searched.of} lines)`
@@ -1716,13 +1811,13 @@ export function createBrowserToolSource(
             const partly = found.answered === "partly" ? " (it may only partly answer it)" : "";
             return {
               content: `${head}Where the page answers "${question}"${partly}${part}:\n${wrapPage(found.text)}`,
-              data: { ...(url ? { url } : {}), ...profileData(linked.profile), ...screenJudgmentsData(shadow) },
+              data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
             };
           }
           if (found) {
             return {
               content: `${head}Nothing on the page answers "${question}"${part}. Read the whole page (no \`find\`) to look yourself, or go where it would be.`,
-              data: { ...(url ? { url } : {}), ...profileData(linked.profile), ...screenJudgmentsData(shadow) },
+              data: { ...(url ? { url } : {}), ...profileData(linked.profile) },
             };
           }
         }
@@ -1736,7 +1831,7 @@ export function createBrowserToolSource(
     ),
     step(
       "browser_click",
-      `${BROWSER_TOOL_INFO.browser_click.description} A banner or dialog in the way (cookies, a pop-up) is closed first when it clearly can be (a cookie banner: "Reject all" or "Only necessary" when offered, else accept). ${changes}`,
+      `${BROWSER_TOOL_INFO.browser_click.description} A banner or dialog in the way (cookies, a pop-up) is closed first when it clearly can be (a cookie banner is accepted). ${changes}`,
       targetSchema(),
       (input) => ({ do: "click", target: str(input.target) }),
     ),
@@ -2057,10 +2152,11 @@ export function createBrowserToolSource(
     if (!hub || !(await mayBrowse(ctx))) return null;
     const linked = await linkFor(ctx, { own: true });
     if (!linked.ok) return null;
-    const [opened, look] = await linked.link.batch([
-      { command: "open", args: [url], timeoutSeconds: OPEN_SECONDS },
-      { command: "snapshot", args: [], timeoutSeconds: COMMAND_SECONDS },
-    ]);
+    // A cookie wall (Google's consent, from an exit in Europe) is accepted before the page is read.
+    const commands = [{ command: "open", args: [url], timeoutSeconds: OPEN_SECONDS }, ...OPENED_PAGE, LOOK];
+    const replies = await linked.link.batch(commands);
+    const opened = replies[0];
+    const look = replies.length === commands.length ? replies.at(-1) : undefined;
     // The agent has a browser, the page didn't open (a site off its list, a timeout): an empty page, so a search
     // tries its next engine.
     if (!opened?.ok || !look?.ok) return { text: "", url: null };

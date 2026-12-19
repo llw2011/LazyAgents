@@ -58,7 +58,7 @@ import { chooseAction } from "../settings/parts";
 import { successHaptic } from "../shared/parts";
 import { usePersonPhoto } from "../shared/photo";
 import { SheetHostProvider } from "../shared/SheetHost";
-import { AskMarks, useAskSheet } from "./AskSheet";
+import { useAskSheet } from "./AskSheet";
 import { type AgentApp, useAgentApps, useAppsState, useConnectMailbox } from "./agent-apps";
 import { ConfirmEmailScreen, sendConfirmationLink } from "./ConfirmEmail";
 import {
@@ -72,7 +72,7 @@ import {
   updateOnboarding,
   useOnboardingDraft,
 } from "./draft";
-import { appsLine, orgNameFromEmail, phoneTimezone, stepFailedText, workspaceAnswer, zoneLabel } from "./logic";
+import { appsLine, orgNameFromEmail, phoneTimezone, stepFailedText, stepProgress, workspaceAnswer, zoneLabel } from "./logic";
 import {
   AgentScreen,
   AreaScreen,
@@ -81,7 +81,6 @@ import {
   PlanScreen,
   PurposeScreen,
   planWords,
-  stepProgress,
 } from "./screens";
 import type { StepAgent } from "./steps";
 
@@ -758,7 +757,6 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
           onArea={startArea}
           onOther={startCustom}
           busy={pending}
-          askMarks={<AskMarks />}
         >
           {barScreen}
           {failedLine}

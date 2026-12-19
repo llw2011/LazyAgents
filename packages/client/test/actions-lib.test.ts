@@ -242,6 +242,17 @@ describe("receipts in rows, one line each", () => {
           .join("")
       : null;
 
+  test("the chat shows which audience was chosen, including in grouped skill receipts", () => {
+    const receipt = (name: string, scope: string, kind: AgentAction["kind"] = "skill.created") =>
+      action({ id: name, kind, target: { type: "skill", id: name, title: name }, params: { name, scope } });
+    const rows = receiptRows([receipt("a", "team"), receipt("b", "team"), receipt("c", "personal")], pt);
+    expect(rows.map((r) => words(r))).toEqual(["Criei as skills [a] e [b] para o time", "Criei a skill pessoal [c]"]);
+    const change = (scope: string) => receiptRows([receipt("weekly", scope, "skill.scope_changed")], en)[0];
+    expect(words(change("team"), en)).toBe("Shared [weekly] with the team");
+    expect(words(change("personal"), en)).toBe("Made [weekly] personal");
+    expect(actionTextValues(action({ kind: "skill.created", params: { asked: true } }), pt).context).toBe("asked");
+  });
+
   test("tasks made together are one row, each number opening its own; another kind keeps its row, in order", () => {
     const rows = receiptRows([task(58), memory("m1", "o deploy é às 18h"), task(59), task(60)], pt);
     expect(rows.map((r) => words(r))).toEqual([
@@ -446,6 +457,18 @@ describe("receipts in rows, one line each", () => {
     expect(words(rows[0], en)).toBe("Deleted the files [Plano.pdf] and [Logo.png]");
     expect(words(receiptRows([file("f1", "delete", "Plano.pdf")], pt)[0])).toBe("Apaguei o arquivo [Plano.pdf]");
     expect(receiptRows([file("f1", "rename"), file("f2", "rename")], pt).map((r) => r.refs)).toEqual([null, null]);
+  });
+
+  test("a file an agent shared here is a row of its own, in each language", () => {
+    const shared = action({
+      kind: "workspace.changed",
+      target: { type: "workspace", id: "f1", title: "precos.html" },
+      params: { action: "drive_file", title: "precos.html", variant: "share" },
+    });
+    const [row] = receiptRows([shared, { ...shared, id: "a2" }], pt);
+    expect(row?.refs).toBeNull();
+    expect(words(row)).toBe("Compartilhei o arquivo [precos.html] aqui");
+    expect(words(row, en)).toBe("Shared the file [precos.html] here");
   });
 
   test("an Undo the Drive refuses says who may, never 'try again'", () => {

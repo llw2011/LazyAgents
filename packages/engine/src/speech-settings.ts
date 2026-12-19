@@ -125,12 +125,16 @@ export function createSpeechSettings(deps: {
     refresh().catch(() => {});
     const own = saved?.engine ?? null;
     const here = deps.local?.engine() ?? null;
-    const first = [here, own].filter((e): e is SpeechEngine => e !== null);
-    // The owner's own choices first, the helper on this computer before a key; the environment's `local` steps aside
-    // for the helper's.
-    return first.length
-      ? [...first, ...deps.envEngines.filter((e) => !first.some((f) => f.id === e.id))]
-      : deps.envEngines;
+    // Priority: explicit saved setting in UI > explicit env engines (e.g. LOCAL_SPEECH_URL) > built-in local helper.
+    const result: SpeechEngine[] = [];
+    if (own) result.push(own);
+    for (const e of deps.envEngines) {
+      if (!result.some((f) => f.id === e.id)) result.push(e);
+    }
+    if (here && !result.some((f) => f.id === here.id)) {
+      result.push(here);
+    }
+    return result;
   };
   const snapshot = (): SpeechKeyView => ({
     provider: saved?.provider ?? null,

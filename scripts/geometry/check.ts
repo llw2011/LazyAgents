@@ -95,15 +95,6 @@ export function edgesOf(html: string) {
   return edges;
 }
 
-type Media = { query: string; matches: boolean };
-export function readCapture(raw: string): { screen: string; media?: Media[]; html: string } {
-  if (!raw.startsWith("<!--")) return { screen: "", html: raw };
-  const cut = raw.indexOf("-->");
-  if (cut < 0) throw new Error("Incomplete geometry capture");
-  const header = JSON.parse(raw.slice(4, cut));
-  return { ...header, html: raw.slice(cut + 3) };
-}
-
 /**
  * Fewer screens that still show every parent and child pair: the tests pass through thousands of near copies of a page.
  * By name, a hash of the screen's shape, so the same screens always pick the same ones.
@@ -114,9 +105,7 @@ export function coverage(names: string[], read: (name: string) => string) {
   const known = new Set<string>();
   return [...names].sort().filter((name) => {
     const before = known.size;
-    const { html, media } = readCapture(read(name));
-    const branch = JSON.stringify(media ?? []);
-    for (const edge of edgesOf(html)) known.add(branch + edge);
+    for (const edge of edgesOf(read(name))) known.add(edge);
     return known.size > before;
   });
 }
@@ -181,7 +170,6 @@ export function cssSheets(order: "app" | "reverse" = "app") {
   const main = readFileSync(join(WEB, "src/styles.css"), "utf8");
   const inMain = (file: string) => main.includes(`"./${file.replace(/^src\//, "")}"`);
   const rest = [...new Bun.Glob("src/**/*.css").scanSync(WEB)]
-    .map((file) => file.replaceAll("\\", "/"))
     .filter((f) => f !== "src/styles.css" && !inMain(f))
     .sort();
   return order === "app" ? ["src/styles.css", ...rest] : [...rest.reverse(), "src/styles.css"];
@@ -265,67 +253,47 @@ export async function launch(bin: string, profile: string, touch = false) {
     ],
     { stderr: "pipe", stdout: "ignore" },
   );
-  const close = async () => {
-    chrome.kill();
-    await chrome.exited;
-  };
-  try {
-    let log = "";
-    const reader = chrome.stderr.getReader();
-    const decoder = new TextDecoder();
-    let url: string | undefined;
-    while (!url) {
-      const { value, done } = await reader.read();
-      if (done) throw new Error(`Chrome exited: ${log.slice(-500)}`);
-      log += decoder.decode(value);
-      url = log.match(/ws:\/\/\S+/)?.[0];
-    }
-    // Kept draining: a full stderr pipe would block Chrome mid-run (Linux runners log to it freely).
-    void (async () => {
-      while (!(await reader.read()).done);
-    })();
-    const ws = new WebSocket(url);
-    await new Promise((ok, fail) => {
-      ws.onopen = ok;
-      ws.onerror = fail;
-    });
-    let id = 0;
-    const waiting = new Map<number, { ok: (v: never) => void; fail: (e: Error) => void }>();
-    const listeners = new Map<string, ((params: Record<string, unknown>) => void)[]>();
-    ws.onmessage = (e) => {
-      const m = JSON.parse(String(e.data));
-      if (m.method) for (const fn of listeners.get(m.method) ?? []) fn(m.params);
-      const call = waiting.get(m.id);
-      if (!call) return;
-      waiting.delete(m.id);
-      if (m.error) call.fail(new Error(m.error.message));
-      else call.ok(m.result as never);
-    };
-    const send = <T = Record<string, never>>(method: string, params: object = {}, sessionId?: string) =>
-      new Promise<T>((ok, fail) => {
-        id += 1;
-        waiting.set(id, { ok: ok as (v: never) => void, fail });
-        ws.send(JSON.stringify({ id, method, params, sessionId }));
-      });
-    /** A DevTools event, from any tab (`shifts.ts` counts the requests in flight). */
-    const on = (method: string, fn: (params: Record<string, unknown>) => void) =>
-      listeners.set(method, [...(listeners.get(method) ?? []), fn]);
-    return { send, on, close };
-  } catch (error) {
-    await close();
-    throw error;
+  let log = "";
+  const reader = chrome.stderr.getReader();
+  const decoder = new TextDecoder();
+  let url: string | undefined;
+  while (!url) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error(`Chrome exited: ${log.slice(-500)}`);
+    log += decoder.decode(value);
+    url = log.match(/ws:\/\/\S+/)?.[0];
   }
-}
-
-export async function cleanup(out: string, browsers: { close(): Promise<void> }[]) {
-  const ended = await Promise.allSettled(browsers.map((b) => b.close()));
-  const failed = ended.filter((r) => r.status === "rejected");
-  if (failed.length)
-    throw new AggregateError(
-      failed.map((r) => r.reason),
-      "Could not close geometry browsers",
-    );
-  rmSync(out, { recursive: true, force: true, maxRetries: 3 });
+  // Kept draining: a full stderr pipe would block Chrome mid-run (Linux runners log to it freely).
+  void (async () => {
+    while (!(await reader.read()).done);
+  })();
+  const ws = new WebSocket(url);
+  await new Promise((ok, fail) => {
+    ws.onopen = ok;
+    ws.onerror = fail;
+  });
+  let id = 0;
+  const waiting = new Map<number, { ok: (v: never) => void; fail: (e: Error) => void }>();
+  const listeners = new Map<string, ((params: Record<string, unknown>, sessionId?: string) => void)[]>();
+  ws.onmessage = (e) => {
+    const m = JSON.parse(String(e.data));
+    if (m.method) for (const fn of listeners.get(m.method) ?? []) fn(m.params, m.sessionId);
+    const call = waiting.get(m.id);
+    if (!call) return;
+    waiting.delete(m.id);
+    if (m.error) call.fail(new Error(m.error.message));
+    else call.ok(m.result as never);
+  };
+  const send = <T = Record<string, never>>(method: string, params: object = {}, sessionId?: string) =>
+    new Promise<T>((ok, fail) => {
+      id += 1;
+      waiting.set(id, { ok: ok as (v: never) => void, fail });
+      ws.send(JSON.stringify({ id, method, params, sessionId }));
+    });
+  /** A DevTools event, from any tab, with the tab's session (`shifts.ts` counts each tab's requests in flight). */
+  const on = (method: string, fn: (params: Record<string, unknown>, sessionId?: string) => void) =>
+    listeners.set(method, [...(listeners.get(method) ?? []), fn]);
+  return { send, on, close: (signal?: number) => chrome.kill(signal), exited: chrome.exited };
 }
 
 type Send = Awaited<ReturnType<typeof launch>>["send"];
@@ -333,6 +301,8 @@ type Send = Awaited<ReturnType<typeof launch>>["send"];
 export async function openTab(send: Send, url: string) {
   const { targetId } = await send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
+  // Each tab as the window's own: a page in a tab behind another matches no :focus, so `focusring` saw no ring.
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
   await send("Page.navigate", { url }, sessionId);
   const run = async <T>(expression: string): Promise<T> => {
     const r = await send<{ result: { value: T }; exceptionDetails?: { exception?: { description?: string } } }>(
@@ -358,6 +328,7 @@ export async function openTab(send: Send, url: string) {
 /** What `rules.js` reports, each with a `bad-` offender and a `good-` twin in `fixture.html`. */
 export const SELF_TESTED = [
   "edge",
+  "titlecount",
   "pad",
   "clipped",
   "overlap",
@@ -379,6 +350,7 @@ export const SELF_TESTED = [
   "squarecol",
   "rim",
   "inlinebase",
+  "actbase",
   "iconmid",
   "fieldwidth",
   "corner",
@@ -389,6 +361,7 @@ export const SELF_TESTED = [
   "groupedge",
   "menuitem",
   "rowpad",
+  "settingcols",
   "emptyselect",
   "toolorder",
   "toolrow",
@@ -405,29 +378,47 @@ export const SELF_TESTED = [
   "undoinline",
   "barend",
   "countfill",
+  "iconmark",
+  "treetrunk",
   "calstack",
   "bleed",
   "stampout",
+  "msgcard",
+  "tailface",
   "stampover",
   "msgaside",
+  "plateover",
+  "rowbadge",
+  "pillstart",
+  "pilljoin",
   "strayend",
   "formfill",
   "imgsize",
   "nowrapmeta",
   "platein",
   "closebtn",
+  "headplate",
+  "headglyph",
   "cardbleed",
   "dialogshell",
+  "pagebox",
   "pieceout",
   "textclip",
   "stripcut",
+  "collapse",
+  "headbase",
+  "ratio",
+  "tileface",
+  "ghostedge",
+  "focusring",
   "covered",
   "band",
   "optheight",
+  "tilefill",
 ];
 
 /** Rules about a desktop layout only (panes floating beside the conversation, a toolbar's one row): a phone has none. */
-export const DESKTOP_ONLY = ["floating", "toolorder"];
+export const DESKTOP_ONLY = ["floating", "toolorder", "ghostedge"];
 /**
  * Rules about a phone's layout only (a lone main button as wide as its card, a notice's action under its words): a
  * desktop keeps its own width and puts the action beside one line of words.
@@ -569,9 +560,10 @@ async function main() {
     throw new Error("--update and --prune need every screen: run them without --shard");
 
   const out = mkdtempSync(join(tmpdir(), "geometry-"));
-  const browsers: Awaited<ReturnType<typeof launch>>[] = [];
+  const browsers = await Promise.all(
+    Array.from({ length: BROWSERS }, (_, i) => launch(findChrome(), join(out, `profile-${i}`))),
+  );
   try {
-    for (let i = 0; i < BROWSERS; i++) browsers.push(await launch(findChrome(), join(out, `profile-${i}`)));
     const frames = writeFrame(out, await bundleCss(out), await bundleCss(out, "reverse"));
     // Each browser lays a screen out twice: in the app's CSS order and in the reverse one, for `cascadeorder`.
     const pairs = await Promise.all(
@@ -589,19 +581,11 @@ async function main() {
       pairs.map(async ([tab, reverse]) => {
         for (let name = queue.pop(); name; name = queue.pop()) {
           const raw = read(name);
-          const { screen, html, media } = readCapture(raw);
-          const load = `geometry.load(${JSON.stringify(html)})`;
+          const cut = raw.indexOf("-->");
+          const { screen } = JSON.parse(raw.slice(4, cut)) as { screen: string };
+          const load = `geometry.load(${JSON.stringify(raw.slice(cut + 4))})`;
           await Promise.all([tab.run(load), reverse.run(load)]);
           for (const width of WIDTHS) {
-            if (media?.length) {
-              await tab.resize(width);
-              if (
-                !(await tab.run<boolean>(
-                  `${JSON.stringify(media)}.every(m => matchMedia(m.query).matches === m.matches)`,
-                ))
-              )
-                continue;
-            }
             for (const size of ["", ...(raw.includes("ac-msg") ? textSizes : [])]) {
               await tab.run(
                 size
@@ -650,7 +634,8 @@ async function main() {
     }
     process.exitCode = fresh.length || (prune && gone.length) ? 1 : 0;
   } finally {
-    await cleanup(out, browsers);
+    for (const b of browsers) b.close();
+    rmSync(out, { recursive: true, force: true });
   }
 }
 

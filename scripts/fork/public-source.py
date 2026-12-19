@@ -17,8 +17,8 @@ HIDDEN = {".claude", ".github", ".impeccable", ".storybook", ".dockerignore", ".
 BLOCKED = {"node_modules", "dist", "target", "coverage", "diagnostics", "backups", "ota-token",
            "credentials.json", "auth.json", "google-services.json", "googleservice-info.plist",
            "id_rsa", "id_ed25519", "local.properties", "key.properties", "server.json"}
-EXTENSIONS = set("""b64 css gradle html ico jpg js json jsonl kt lock material-symbols md mjs mts nsi
-ods patch plist png podspec py rs sh sig snap sql strings svg swift toml ts tsx ttf txt webmanifest
+EXTENSIONS = set("""b64 css csv gradle html ico jpg js json jsonl kt lock material-symbols md mjs mts nsi
+ods patch plist png podspec py rs sh sig snap sql strings svg swift tflite toml ts tsx ttf txt webmanifest
 woff2 xcstrings xls xml yaml yml""".split())
 LOCAL_PATH = re.compile(rb"(?i)(?:[a-z]:[\\/]+(?:users[\\/]+administrator|lazyagents)|/home/administrator|/mnt/[a-z]/lazyagents)[\\/]")
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]{60,}")
@@ -36,7 +36,7 @@ def check_path(name):
             raise ValueError("private or generated file")
     if name.startswith("docs/reports/") or path.name.lower().endswith(".local.json"):
         raise ValueError("local report or config")
-    if path.name in HIDDEN or path.name in {"LICENSE", "NOTICE", "Dockerfile"} or path.name.startswith("LICENSE-"):
+    if path.name in HIDDEN or path.name in {"LICENSE", "NOTICE", "Dockerfile"} or path.name.startswith(("LICENSE-", "LICENSE.")):
         return
     if path.suffix.lstrip(".") not in EXTENSIONS:
         raise ValueError("unreviewed file type")
@@ -100,6 +100,11 @@ def scan(folder):
         folder = subprocess.check_output([*runner, "wslpath", "-a", folder.as_posix()], text=True).strip()
         user = subprocess.check_output([*runner, "id", "-u"], text=True).strip()
     else:
+        import shutil
+        if not shutil.which("docker") and shutil.which("gitleaks"):
+            subprocess.run(["gitleaks", "dir", "--no-banner", "--no-color", "--redact", "--config",
+                            str(Path(folder) / ".gitleaks.toml"), "--exit-code", "1", str(folder)], check=True)
+            return
         runner, user = [], f"{os.getuid()}:{os.getgid()}"
     subprocess.run([*runner, "docker", "run", "--rm", "--user", user,
                     "--network=none", "--read-only", "--cap-drop=ALL",

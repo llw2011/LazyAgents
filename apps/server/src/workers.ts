@@ -3,6 +3,8 @@ import { type Database, ensureMessagePartitions } from "@agenteschat/db";
 import {
   type ArtifactDeps,
   type BrowserLive,
+  CALL_SWEEP_JOB,
+  type CallsEngine,
   type ConnectorDeps,
   type ContextDeps,
   claimStuckPhoneSetups,
@@ -74,7 +76,9 @@ import {
   refreshNativeTokens,
   refreshPlanModels,
   releaseJobs,
+  runDueWikiGitSyncs,
   type SiteIcons,
+  sweepBrowserDevices,
   sweepEndedInboxes,
   sweepExpiredVoice,
   sweepFeedbackFiles,
@@ -83,6 +87,7 @@ import {
   sweepSupportRequests,
   sweepWidgetDrafts,
   type VoiceDeps,
+  type WikiGitSyncDeps,
   wakeSnoozedNotifications,
   workerLive,
 } from "@agenteschat/engine";
@@ -145,6 +150,8 @@ export interface WorkerDeps {
   feedbackFiles?: FeedbackFileDeps;
   /** Voice recordings (deleting them past their retention, ADR 0100). */
   voice?: VoiceDeps;
+  /** Calls with agents (ADR 0298): their idle end's sweep is queued every minute. */
+  calls?: CallsEngine;
   /** Websites' icons (ADR 0278 §9), looked at again once a day, spread over it. */
   siteIcons?: SiteIcons;
   /** Approval reminder emails. */
@@ -153,6 +160,8 @@ export interface WorkerDeps {
   mail?: { deps: MailDeps; pollSeconds: number };
   /** Connectors of our own (ADR 0170): Telegram bots without a webhook are polled. */
   connectors?: ConnectorDeps;
+  /** Connected Git repositories for wiki Markdown sync. */
+  wikiGitSync?: WikiGitSyncDeps;
   /** The server's GitHub App: polled when GitHub's webhook doesn't reach the server (ADR 0156 addendum of 2026-12-02). */
   github?: GitHubPollDeps;
   /** The agent browser's live view (ADR 0040): expired handoffs are told to its viewers. */
@@ -278,8 +287,11 @@ export const WORKER_INTERVALS_MS = {
   feedbackFiles: 6 * 3600_000,
   /** Wiki pages in the trash past 30 days are removed with their history. */
   wikiPurge: 6 * 3600_000,
+  /** Connected Git repositories checked against their configured wiki sync cadence. */
+  wikiGitSync: 60_000,
   /** Pictures of agents' browsers that no longer show (ADR 0040 §22). */
   agentPictures: 3600_000,
+  browserDevices: 60_000,
   /** How often watched IMAP folders are looked at (each is checked every `MAIL_POLL_SECONDS`). */
   mailPoll: 30_000,
   /** Telegram bots on a server the internet doesn't reach: `getUpdates` (ADR 0170 §5). */
@@ -304,6 +316,8 @@ export const WORKER_INTERVALS_MS = {
   surfaceNudges: 15 * 60_000,
   /** Live Activities' broadcast channels whose time came are closed at Apple (ADR 0210 addendum of 2026-12-01). */
   liveActivityChannels: 5 * 60_000,
+  /** Live calls looked at for their idle end (ADR 0298): a minute is the precision of its five. */
+  calls: 60_000,
   /** Alerts the autonomy brakes held as noise, posted as one digest per agent and conversation (ADR 0131 §5). */
   autonomyDigest: 10 * 60_000,
   /** Widget tests nobody confirmed within a day go, with their routines (ADR 0135 §16). */
@@ -500,6 +514,14 @@ export function startWorkers(deps: WorkerDeps) {
       bootDelay,
     );
   }
+  const calls = deps.calls;
+  if (calls) {
+    // Every process may queue it: the minute in its key lets one through.
+    every("calls", WORKER_INTERVALS_MS.calls, async () => {
+      const minute = Math.floor(Date.now() / WORKER_INTERVALS_MS.calls);
+      await enqueue(db, { orgId: null, kind: CALL_SWEEP_JOB, payload: {}, dedupeKey: `${CALL_SWEEP_JOB}:${minute}` });
+    });
+  }
   // Next months' message partitions (the boot made this one), and what the server keeps only a while.
   daily("partitions", async () => {
     const created = await ensureMessagePartitions(db);
@@ -639,11 +661,20 @@ export function startWorkers(deps: WorkerDeps) {
   }
 
   every("agentPictures", WORKER_INTERVALS_MS.agentPictures, async () => void (await pruneAgentPictures(db)));
+  every("browserDevices", WORKER_INTERVALS_MS.browserDevices, () => sweepBrowserDevices(db));
 
   every("wikiPurge", WORKER_INTERVALS_MS.wikiPurge, async () => {
     const purged = await purgeDeletedWikiPages(db);
     if (purged > 0) log.info("wiki pages past the trash purged", { pages: purged });
   });
+
+  const wikiGitSync = deps.wikiGitSync;
+  if (wikiGitSync) {
+    every("wikiGitSync", WORKER_INTERVALS_MS.wikiGitSync, async () => {
+      const synced = await runDueWikiGitSyncs(wikiGitSync);
+      if (synced > 0) log.info("wiki Git repositories synchronized", { workspaces: synced });
+    });
+  }
 
   every("widgetDrafts", WORKER_INTERVALS_MS.widgetDrafts, async () => {
     const swept = await sweepWidgetDrafts({ db, pubsub: deps.pubsub });

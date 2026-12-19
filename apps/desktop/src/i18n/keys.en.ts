@@ -1,6 +1,5 @@
 import type { Widen } from "@agenteschat/i18n/widen";
 
-/** The desktop app's own strings in English, the source: every other language follows this shape. */
 export const desktopEn = {
   permissionAsk: {
     title: "LazyAgents needs {{permission}}",
@@ -15,23 +14,19 @@ export const desktopEn = {
       network: "Agents need it to reach phones and devices on your network.",
       camera: "Agents need it to use this {{device}}'s camera.",
       microphone: "Agents need it to use this {{device}}'s microphone.",
-      automation: "Agents need it to control other apps on this {{device}}.",
+      automation: "Agents need it to control other apps on this {{device}}."
     },
-    /** Who asked, before the command that asked (shown beside it). */
     by: "Asked by {{agent}}",
     how: "How to allow it",
-    /** The steps in System Settings, in order; `{{pane}}` is one of `panes`, as macOS names it. */
     steps: {
       settings: "Open System Settings › Privacy & Security › {{pane}}.",
-      /** macOS 11 and 12. */
       prefs: "Open System Preferences › Security & Privacy › Privacy › {{pane}}, and click the lock to make changes.",
       turnOn: "Turn on LazyAgents.",
       turnOnAdd: "Turn on LazyAgents. Not in the list? Click +, then choose LazyAgents in Applications.",
       automation: "Under LazyAgents, turn on the app the agent wants to control.",
       reopen: "When macOS asks, choose Quit & Reopen: LazyAgents opens again here, and the agent goes on by itself.",
-      back: "Come back here and click I allowed it.",
+      back: "Come back here and click I allowed it."
     },
-    /** The panes as macOS names them in this language. */
     panes: {
       screen: "Screen Recording",
       screen15: "Screen & System Audio Recording",
@@ -41,26 +36,35 @@ export const desktopEn = {
       app_management: "App Management",
       network: "Local Network",
       camera: "Camera",
-      microphone: "Microphone",
+      microphone: "Microphone"
     },
-    /** Opened again by macOS after the person allowed it. */
     onTitle: "{{permission}} is on",
     goesOn: "{{agent}} goes on with what it was doing.",
     goOn: "The agents that waited on it go on with what they were doing.",
-    ok: "Done",
+    ok: "Done"
   },
-  device: { mac: "Mac", windows: "PC", linux: "computer" },
-  /** The app's own windows by name (the Dock's list, the Window menu, Mission Control). */
-  windowTitle: { welcome: "Welcome", prefs: "Preferences", settings: "Settings" },
-  /** The notification the first time someone closes the main window: the app keeps running (background.rs). */
+  device: {
+    mac: "Mac",
+    windows: "PC",
+    linux: "computer"
+  },
+  windowTitle: {
+    welcome: "Welcome",
+    prefs: "Preferences",
+    settings: "Settings"
+  },
+  windowButtons: {
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore"
+  },
   background: {
     title: "LazyAgents is still running",
-    /** A Mac: the icon at the top right of the screen. */
     bodyMac: "Find it in the menu bar at the top of the screen. Open it or quit it from there.",
-    /** Windows and Linux. */
-    bodyTray: "Find it in the system tray. Open it or quit it from there.",
+    bodyTray: "Find it in the system tray. Open it or quit it from there."
   },
   common: {
+    retry: "Try again",
     cancel: "Cancel",
     close: "Close",
     continue: "Continue",
@@ -68,30 +72,25 @@ export const desktopEn = {
     skip: "Skip",
     open: "Open",
     remove: "Remove",
-    retry: "Try again",
     soon: "Soon",
     less: "Less",
     more: "More",
-    /** A ⋯ menu's name for one thing (a program, an account). */
     moreFor: "More for {{name}}",
     copy: "Copy",
     copied: "Copied",
     error: "Something went wrong. Try again.",
     now: "now",
     minutes: "{{count}} min",
-    hours: "{{count}} h",
+    hours: "{{count}} h"
   },
   status: {
-    connected: "Connected",
     connecting: "Connecting",
     offline: "Offline",
     paused: "Paused",
     refused: "Disconnected",
     outdated: "Needs an update",
-    starting: "Starting",
+    starting: "Starting"
   },
-  orgCount_one: "{{count}} workspace",
-  orgCount_other: "{{count}} workspaces",
   tray: {
     browser: {
       title: "{{agent}} in the browser",
@@ -119,14 +118,14 @@ export const desktopEn = {
         waiting: "waiting for the page",
         uploading: "uploading a file",
         capturing: "taking a screenshot",
-        tabs: "switching tabs",
-      },
+        tabs: "switching tabs"
+      }
     },
     apps: {
       title: "{{agent}} is using {{app}}",
       detail: "Your mouse and keyboard stay yours",
       stop: "Stop",
-      stopped: "{{agent}} stopped using your apps",
+      stopped: "{{agent}} stopped using your apps"
     },
     label: "LazyAgents",
     now: "Now",
@@ -137,19 +136,12 @@ export const desktopEn = {
     pausedEmptyBody: "Nothing new starts until you resume.",
     waiting_one: "{{count}} waiting for you",
     waiting_other: "{{count}} waiting for you",
-    nothingWaiting: "Nothing waiting for you",
     pause: "Pause the agents",
     pause1h: "For 1 hour",
     pauseTomorrow: "Until tomorrow at 9 AM",
     pauseManual: "Until I resume",
-    /** The pause menu with several workspaces: every one of them, then each on its own. */
-    pauseAll: "All workspaces",
-    pauseHint: "What is already running finishes normally.",
-    /** With the LazyAgents this computer runs: pausing the agents leaves it up (ADR 0158). */
-    pauseHintServer: "What is already running finishes normally. The server stays up.",
     resume: "Resume the agents",
     open: "Open LazyAgents",
-    /** The tray's item on Windows and Linux: this computer's settings in the app's window (ADR 0265). */
     thisMac: "This {{device}} settings",
     quit: "Quit LazyAgents",
     pausedFor1h: "Paused for 1 hour",
@@ -165,9 +157,9 @@ export const desktopEn = {
     pausedUntil: "Paused until {{time}}",
     pausedUntilResume: "Paused until you resume",
     pausedBody: "No agent, from any workspace, starts anything new on this {{device}}.",
-    /** Only some workspaces paused: `orgs` is their names ("Acme and Northwind"). */
-    pausedSomeBody: "On hold: {{orgs}}. The other workspaces' agents keep working.",
-    /** Under the card of the server this computer runs: other servers' workspaces whose agents use it too. */
+    pausedSomeUntil: "{{orgs}} paused until {{time}}",
+    pausedSomeUntilResume: "{{orgs}} paused until you resume",
+    pausedOthersBody: "The other workspaces' agents keep working.",
     alsoWorksFor: "Also works for {{orgs}}",
     otherWorkspaces_one: "{{count}} other workspace",
     otherWorkspaces_other: "{{count}} other workspaces",
@@ -181,6 +173,8 @@ export const desktopEn = {
     refusedBody: "Reconnect to come back with the same agents and permissions.",
     reconnectMac: "Reconnect this {{device}}",
     incompatibleTitle: "Install the app again",
+    appTooOldLine: "Needs a newer version of this app.",
+    serverTooOldLine: "Needs an update to work with this app.",
     incompatibleBody: "One part of the app doesn't match the other. Download the latest version at LazyAgents.",
     requests: "Requests",
     wantsFolder: "{{agent}} wants to use a folder",
@@ -192,7 +186,6 @@ export const desktopEn = {
     allowedOne: "{{folder}} allowed for {{agent}}",
     allowedAll: "{{folder}} allowed for all agents",
     denied: "Declined. {{agent}} lets them know in the chat.",
-    /** The computer's own reason, in English (a folder that no longer exists, a system folder, too many folders). */
     answerFailed: "Couldn't answer this request: {{message}}",
     notifTitle: "{{agent}} wants to use the folder {{folder}}",
     allowedTitle: "{{name}} turned on {{tool}} from LazyAgents",
@@ -200,221 +193,191 @@ export const desktopEn = {
     allowedUndo: "Undo",
     allowedOk: "OK",
     allowedUndone: "Off again: {{tool}}",
-    /** Someone asked from LazyAgents (the site or the phone) for a folder here: the popover's card and the notification. */
     pickTitle: "{{name}} asks for a folder for the agents",
     pickTitleAgent: "{{name}} asks for a folder for {{agent}}",
     pickBody: "Choose which folder to allow on this {{device}}.",
     pickChoose: "Choose folder",
     quitTitle: "Quit LazyAgents?",
-    quitBody:
-      "Agents can't use this {{device}} while the app is closed. What is already running finishes and sends the result when you open it again.",
-    quitHereBody:
-      "LazyAgents stops on this {{device}}: nobody can use it, here, on your phone or your teammates', until you open the app again.",
+    quitBody: "Agents can't use this {{device}} while the app is closed. What is already running finishes and sends the result when you open it again.",
+    quitHereBody: "LazyAgents stops on this {{device}} for everyone, your phone and your team too, until you open the app again.",
     quitConfirm: "Quit",
-    /** The popover's head under this computer's name (ADR 0265 §7): essentials off, requests, permissions. */
     needsYou_one: "{{count}} thing needs you",
     needsYou_other: "{{count}} things need you",
-    allSet: "All set",
-    /** This computer's name before a workspace named it. */
     thisDevice: "This {{device}}",
-    /** The popover's menu: this computer's settings in the main window (ADR 0265). */
     settings: "This {{device}} settings",
-    /** The banner for the first of this computer's essentials that needs the person, with its one fix. */
     essential: {
       turnOn: "Turn on",
       turnOnAgain: "Turn on again",
       fix: "Fix it",
       launchAtLogin: {
         title: "LazyAgents doesn't open at login",
-        body: "After a restart, agents can't use this {{device}} until you open the app.",
+        body: "After a restart, agents can't use this {{device}} until you open the app."
       },
       notifications: {
         title: "Notifications are off in macOS",
-        body: "You won't know when an agent needs you here.",
+        body: "You won't know when an agent needs you here."
       },
-      screen: { body: "Without it, agents can't see the screen." },
-      disk: { body: "Agents may stop to ask for each folder." },
+      screen: {
+        body: "Without it, agents can't see the screen."
+      },
+      disk: {
+        body: "Agents may stop to ask for each folder."
+      },
       reach: {
         approve: {
           title: "Tailscale waits for one click",
-          body: "Your phone and team reach LazyAgents once you allow it in Tailscale's admin page.",
+          body: "Your phone and team reach LazyAgents once you allow it in Tailscale's admin page."
         },
         down: {
           title: "Tailscale isn't connected on this {{device}}",
-          body: "Your phone and team can't reach LazyAgents.",
+          body: "Your phone and team can't reach LazyAgents."
         },
-        /** The person's own address (a tunnel of theirs) doesn't lead here now (ADR 0265 §4). */
         address: {
           title: "Your address doesn't lead here now",
-          body: "Your phone and team can't reach LazyAgents until it does. Check that your tunnel is on.",
-        },
+          body: "Your phone and team can't reach LazyAgents until it does. Check that your tunnel is on."
+        }
       },
       backup: {
         off: {
           title: "The nightly backup is off",
-          body: "Turn it on so LazyAgents keeps a copy every night.",
+          body: "Turn it on so LazyAgents keeps a copy every night."
         },
-        backup: { body: "Back up now so today's work has a copy." },
+        backup: {
+          body: "Back up now so today's work has a copy."
+        },
         copy: {
           title: "Last night's backup didn't reach its copy",
-          body: "The folder it copies to may be unplugged or full.",
-        },
+          body: "The folder it copies to may be unplugged or full."
+        }
       },
       autoUpdate: {
         title: "Updates don't install by themselves",
-        body: "Turn it on so this {{device}} stays on a version that keeps working.",
-      },
-    },
+        body: "Turn it on so this {{device}} stays on a version that keeps working."
+      }
+    }
   },
   first: {
-    /** The first run opened by the site's "Add workspace" (ADR 0154). */
     addTitle: "Add a workspace",
-    addLead: "The ones you have stay here, each with its own sign-in.",
-    /** While the first run looks for a server already running here (it opens with no question). */
-    looking: "Looking for LazyAgents on this {{device}}…",
-    /**
-     * Over the titles of signing in to a server by its address and of installing one, as "Run on this Mac" is over Run
-     * here's. The server may be the person's own (a Mac mini, a VPS) or one their team runs: never "company".
-     */
     companyFlow: "On a server",
-    /** The first screen (ADR 0265 §2): sign in first, the other ways under it, a server found on top. */
     welcome: {
       title: "Welcome to LazyAgents",
-      lead: "Your team of AI agents, working with you in the chat.",
       google: "Continue with Google",
       apple: "Continue with Apple",
       email: "Continue with email",
-      /** Over the two rows under the sign-in. */
       others: "Other ways to use it",
       here: "Run free on this {{device}}",
-      hereText: "Your data stays here. No cloud account.",
-      /** A server the person runs themselves or one their team runs, by its address: never "company". */
       company: "Sign in to a server",
-      companyText: "One you or your team run, by its address.",
-      /** The last line, before its link ("See how"). */
-      install: "Installing it on a server?",
-      installLink: "See how",
-      /** A server found on the person's Tailscale network, on top (its address under it). */
       foundTailnet: "LazyAgents is on your network",
-      foundHere: "LazyAgents is running on this {{device}}",
+      foundHere: "LazyAgents is running on this {{device}}"
     },
-    /** Running LazyAgents on this computer in three steps (ADR 0265 §3), then the setup and the phone's code. */
+    /** Run here (ADR 0311). The installation starts only on an explicit action. */
     run: {
-      /** Over each step's title: "Run on this Mac · 1 of 3". */
-      step: "Run on this {{device}} · {{n}} of {{total}}",
-      /** Over the setup's and the phone's titles. */
-      flow: "Run on this {{device}}",
+      flow: "Local setup",
+      checking: "Checking for an existing server…",
+      readFailed: "Couldn't check for an installation on this {{device}}",
+      checkAgain: "Check again",
+      installTitle: "Install LazyAgents on this {{device}}",
+      data: "You'll own the server. Your data stays in {{path}}.",
+      resume: "Start the server on this {{device}}",
       ownerTitle: "Who will be the owner?",
-      ownerLead:
-        "You sign in with this email and invite whoever you want later. Everything is kept on this {{device}}.",
       whereTitle: "Where will you use it?",
-      whereLead: "You can change it anytime.",
-      everywhere: "On this {{device}}, your phone and your team",
-      everywhereText: "Through Tailscale or an address of yours.",
+      everywhere: "Other devices",
       hereOnly: "Only on this {{device}}",
-      hereOnlyText: "The phone can come later.",
-      /** How the phone and the team get here (ADR 0265 §4): Tailscale or an address of the person's own. */
-      netTitle: "How do the phone and the team get here?",
-      netLead: "You can change it later in Settings.",
+      keepOpen: "The app opens at login. Quitting the app stops the server.",
+      commands: "Agents can use the terminal and access files with your permissions.",
+      install: "Install on this {{device}}",
+      createOwner: "Create owner account",
+      start: "Start server",
+      choose: "Choose access",
+      netTitle: "How will other devices reach the server?",
       later: "Do it later",
-      /** The setup's access step, an address that doesn't lead here: back to the step with its field. */
+      netLead: "Use a private network or your own HTTPS address.",
+      addressFormat: "Use only the HTTPS address, like https://agentes.example.com, without a path or sign-in details.",
+      getTailscale: "Install Tailscale here and on your other devices, then confirm access.",
+      signIn: "Sign in to Tailscale, then confirm access here.",
+      tailscaleFailed: "Couldn't reach Tailscale. Try again or continue on this device only.",
+      installOnly: "Install only on this {{device}}",
+      startLocal: "Start only on this {{device}}",
+      installShared: "Install and enable access",
+      startShared: "Start and enable access",
+      enable: "Enable access",
+      approve: "Enable HTTPS in Tailscale",
+      waitForApproval: "Waiting for Tailscale approval",
+      /** "Enable" is the label on Tailscale’s HTTPS page. */
+      askLine: "On the Tailscale page that opened, click <b>Enable</b>.",
+      continueLocal: "Continue only on this {{device}}",
+      wrongServer: "The address leads to another server",
+      wrongHelp:
+        "LazyAgents is running on this {{device}}. Check where your tunnel or proxy points before enabling access.",
       changeAddress: "Change the address",
-      /** Under the access step while Tailscale's page waits for HTTPS. "Enable" is that page's own button. */
-      ask: "<b>One click left.</b> On the Tailscale page that opened, click <b>Enable</b>. It makes your address secure, with a lock. We go on by ourselves, no rush.",
-      askOpen: "Open the page",
-      askSkip: "Finish without it",
-      doneTitle: "Done. Take it to your phone",
+      correct: "Correct address",
+      doneTitle: "Sign in on your phone",
+      qrPrivate: "This code signs you in. Use it only on your own phone and keep it private.",
       phone1: "Install the LazyAgents app",
-      phone1Text: "From the App Store or Google Play.",
       phone2: "Install Tailscale and sign in with the same account",
       phone2Text: "It's what takes your phone to this {{device}}, from anywhere.",
       phone3: "Point the camera at the code",
-      phone3Text: "You're signed in right away. The code renews by itself.",
       qrLabel: "QR code to sign in on your phone",
       qrFailed: "The code didn't load.",
-      /** The address people use, in bold after it. */
-      address: "Your address: <b>{{address}}</b>",
+      address: "Server address · <b>{{address}}</b>",
+      password: "A password lets you sign in on other computers.",
       open: "Open LazyAgents",
     },
+    looking: "Looking for LazyAgents on this {{device}}…"
   },
-  /**
-   * How the phone and the team reach LazyAgents on this computer (ADR 0265 §4), shared by the first run and Settings:
-   * the official Tailscale the person installs, or an address of their own (a tunnel on this computer).
-   */
   reach: {
-    /** The two rows' name for screen readers. */
     label: "How the phone and the team get here",
     tailscale: "Through Tailscale",
-    tailscaleText: "Free. A private network between your devices and your team's.",
     address: "Through an address of mine",
-    addressText: "A tunnel on this {{device}} that already leads here.",
     checking: "Checking Tailscale on this {{device}}…",
     tailscaleOn: "Tailscale is connected on this {{device}}.",
     download: "Download Tailscale",
-    downloadNote: "Free, from Tailscale's own site.",
     openApp: "Open Tailscale and sign in",
     tray: "Open Tailscale from its icon by the clock and sign in.",
-    /** The command to copy follows. */
     terminal: "Connect Tailscale in the terminal:",
     waitNow: "Waiting for Tailscale…",
-    waitInstall: "Install it, open it and sign in. This goes on by itself, no rush.",
-    waitSignIn: "Sign in there. This goes on by itself, no rush.",
     addressLabel: "Your address",
-    /** Under the address field, before the loopback address in bold and Copy. */
     pointAt: "Point it at",
-    /** Why the person's address doesn't lead here. */
     problem: {
       notHttps: "The address must start with https://",
       unreachable: "We couldn't open it. Check that your tunnel is on and points to {{target}}.",
       unreachablePlain: "We couldn't open it. Check that your tunnel is on and points to this {{device}}.",
-      otherServer: "It opens another server, not this {{device}}'s.",
+      otherServer: "That address leads to another server, not this {{device}}.",
       error: "It answered with an error ({{status}}).",
-      errorPlain: "It answered with an error.",
+      errorPlain: "It answered with an error."
     },
-    /** After "Access from your devices didn't turn on:". */
     reason: {
-      address: "your address doesn't lead here",
+      address: "your address doesn't lead here"
     },
-    /** What turning access on is doing, the address's own stage and the end. */
     stage: {
       checking: "Checking your address…",
-      done: "Ready: your phone and team can open it.",
+      done: "Ready: your phone and team can open it."
     },
-    /** The server here in a few words, reached through the person's address. */
     line: {
       address: "Running · at your address",
-      addressDown: "Running · your address doesn't lead here now",
-    },
+      addressDown: "Running · your address doesn't lead here now"
+    }
   },
-  /** The first screen ("Onde seu workspace vai ficar?", FirstRun.tsx): the three places, the drawing following the one picked. */
   place: {
     title: "Where will your workspace live?",
     lead: "Your agents work wherever it is. You can change it later.",
     here: "On this {{device}}",
-    hereText: "Your agents work while the app is open.",
     box: "On a computer that's always on",
-    boxText: "A Mac mini or another computer that stays on. You connect by its address.",
-    goHere: "Get this {{device}} ready",
-    goConnect: "Connect to it",
     goBox: "See how to install",
-    haveOneLink: "Sign in by its address",
+    goConnect: "Connect to it"
   },
-  /** "On a server or VPS": the one-command install, and the instructions to send to whoever installs it. */
   install: {
-    releaseLead: "Download a beta release. Sign in to GitHub with access to this repository.",
-    releases: "View releases",
-    guideLead: "Follow the guide, then connect using the address or link from your installation.",
-    guide: "Installation guide",
     title: "Install on a computer that's always on",
-    lead: "It's done once. Then it keeps running by itself, even with this app closed.",
     step1: "On the computer that stays on, open the Terminal and paste this",
     step2: "At the end a link shows up. Open it here and that's it.",
-    noLink: "No link?",
     someoneElse: "Someone else will install it?",
     copy: "Copy the instructions",
     copied: "Instructions copied",
-    /** What "Copy the instructions" puts on the clipboard, to send to whoever installs it. */
     text: "To install LazyAgents on a computer that stays on (a Mac mini, an office computer or a server):\n\n1. On that computer, open the Terminal and paste this:\n{{command}}\n\n2. At the end a link shows up. Send it to me: it opens the workspace in the app.",
+    releaseLead: "Download a beta release. Sign in to GitHub with access to this repository.",
+    releases: "View releases",
+    guideLead: "Follow the guide, then connect using the address or link from your installation.",
+    guide: "Installation guide"
   },
   connect: {
     title: "Sign in to a workspace that already exists",
@@ -427,81 +390,65 @@ export const desktopEn = {
     looking: "Looking for your server…",
     foundTailnet: "On your Tailscale network",
     foundHere: "LazyAgents is running here",
-    /** A server found on this computer that still waits for its owner account (the app opens its owner page). */
     foundNoOwner: "Waiting for its owner account",
     use: "Use",
     setUp: "Set up",
-    /** Discovery found nothing (shown only while no address is typed, so it never reads as about one). */
     noneFound: "No server found on this {{device}} or your Tailscale network.",
-    /** The same, while Tailscale is off or not installed here: the app looked on this computer only. */
     noneFoundHere: "No server found on this {{device}}.",
     lookAgain: "Look again",
     tailnetOff: "Tailscale is off on this {{device}}, so servers on your Tailscale network don't show up here.",
-    /** Under the address field: what an address looks like, and what a Tailscale one ends in. */
-    addressHint: "An address with https, or its Tailscale one, which ends in .ts.net.",
     checkUpdates: "Check for updates",
-    /** Under the found servers: none yet, so the always-on install. */
     noneYet: "Don't have one yet?",
     invalid: "Check the address, something like agentes.example.com.",
-    httpRefused:
-      "{{host}} doesn't use a secure connection (https), and only servers on this {{device}} may go without one. Use its https address or its Tailscale one.",
-    noOwner:
-      "{{host}} has no owner yet. Whoever installed the server got a link to create the owner account: open that link on this {{device}} or on your phone.",
+    httpRefused: "{{host}} doesn't use a secure connection (https), and only servers on this {{device}} may go without one. Use its https address or its Tailscale one.",
+    noOwner: "{{host}} has no owner yet. Open the link from its install, on this {{device}} or your phone.",
     unreachable: "We can't reach {{host}}. Check the address and that the server is on, then try again.",
-    /** The same, for a server on a Tailscale network (its address ends in .ts.net). */
-    unreachableTailnet:
-      "We can't reach {{host}}, which is on your Tailscale network. Open Tailscale on this {{device}}, connect and try again.",
+    unreachableTailnet: "We can't reach {{host}}, which is on your Tailscale network. Open Tailscale on this {{device}}, connect and try again.",
     unreachableHere: "Nothing answers at {{host}} on this {{device}}. Start LazyAgents here, then try again.",
     certificate: "The certificate of {{host}} isn't valid. Talk to whoever runs the server.",
     notAgentes: "{{host}} isn't an LazyAgents server. Check the address.",
     serverTooOld: "{{host}} needs an update to work with this app.",
-    appTooOld: "Update the app to use {{host}}.",
+    appTooOld: "Update the app to use {{host}}."
   },
   here: {
     title: "Let's get this {{device}} ready",
     again: "It ran here before, and its data is still in {{path}}.",
-    ownerNone: "No account is left on it. Your name and email make you its new owner.",
     name: "Your name",
     nameNeeded: "Write your name.",
     email: "Your email",
     emailNeeded: "Write your email, like ana@example.com.",
     reach: "Reach it from your phone and teammates",
-    reachText:
-      "Through Tailscale, a free private network for your devices, or through an address of your own: your phone and the people you invite open LazyAgents from anywhere.",
-    /** What turning access on or off is doing while it takes. */
+    reachText: "Through Tailscale, a free private network for your devices, or through an address of your own: your phone and the people you invite open LazyAgents from anywhere.",
     reachStage: {
       sharing: "Asking Tailscale to share it…",
-      approve:
-        "Tailscale asks for HTTPS to be turned on in your network. Turn it on in its page: the rest goes on by itself.",
-      restarting: "Restarting LazyAgents at its new address…",
+      approve: "Tailscale asks for HTTPS to be turned on in your network. Turn it on in its page: the rest goes on by itself.",
+      restarting: "Restarting LazyAgents at its new address…"
     },
     approveOpen: "Open Tailscale's page",
     approveStop: "Stop waiting",
     openTailscale: "Open Tailscale",
     setting: "Getting everything ready",
     /** The setup's title once it ended with access still to see to, and once a step failed. */
-    settingAlmost: "Almost ready",
+    settingAlmost: "Running only on this {{device}}",
     settingFailed: "Setup didn't finish",
     step: {
-      database: "Making room for your data",
-      databaseNote: "first time only",
-      start: "Turning LazyAgents on",
+      database: "Preparing your data",
+      start: "Starting the server",
       account: "Creating your account",
-      computer: "Calling your agents",
-      reach: "Turning on access from anywhere",
+      computer: "Connecting this {{device}} to your agents",
+      reach: "Enabling access from other devices",
     },
-    /** Each step's state in words, for screen readers (the marks are drawn). */
     stepState: {
       active: "in progress",
       done: "done",
       failed: "didn't work",
-      warn: "needs your attention",
+      warn: "needs your attention"
     },
     fail: {
+      computer: "This {{device}} couldn't connect to LazyAgents.",
       start: "LazyAgents didn't start on this {{device}}.",
       database: "The database wasn't prepared.",
       account: "Your account wasn't created.",
-      retry: "Try again in Settings",
     },
     reason: {
       https: "HTTPS is off on your Tailscale network",
@@ -510,8 +457,7 @@ export const desktopEn = {
       stopped: "you stopped waiting for HTTPS to be turned on",
       start: "LazyAgents didn't answer again at its new address",
       notConnected: "Tailscale isn't connected on this {{device}}",
-      /** Turning access off failed: a whole sentence (never after "didn't turn on"). */
-      back: "LazyAgents didn't answer again on this {{device}} after access from your devices was turned off.",
+      back: "LazyAgents didn't answer again on this {{device}} after access from your devices was turned off."
     },
     serveFix: "Install Tailscale from tailscale.com.",
     connectTray: "Connect it from its icon by the clock.",
@@ -523,22 +469,19 @@ export const desktopEn = {
     notifyFailedBody: "Open LazyAgents to see what happened.",
     already: "LazyAgents is already installed on this {{device}}",
     alreadyText: "It runs on its own, installed from the terminal. Use it in this app.",
-    /** The same, for the Docker install answering on this computer. */
     alreadyDocker: "It runs on its own, installed with Docker. Use it in this app.",
-    useIt: "Use it",
+    useIt: "Use local server",
     notRunning: "LazyAgents is installed on this {{device}}, but it isn't running",
     /** The command to copy follows. */
     notRunningText:
       "It was installed from the terminal, in {{path}}. To start it, run this in the terminal, then try again:",
     running: "LazyAgents already runs on this {{device}}",
     runningText: "This app runs it. Open it to sign in.",
-    openIt: "Open it",
   },
   link: {
     question: "Open this workspace in the app?",
     questionSignIn: "Sign in to this server with your account from the other device?",
     questionClaim: "Open the workspace you installed?",
-    /** Under it: what opening it does. */
     claimLead: "You create its owner account now.",
     leave: "You leave {{current}} in this app. Your account there stays.",
     connect: "Connect",
@@ -548,10 +491,7 @@ export const desktopEn = {
     notALink: "This link isn't from an LazyAgents server.",
     chipTailnet: "Tailscale",
     chipHere: "This {{device}}",
-    /** The LazyAgents this computer runs, named in large type instead of its address. */
-    thisServer: "LazyAgents on this {{device}}",
-    /** Under a server on a Tailscale network. */
-    tailnetHelp: "It's on a Tailscale network: it only opens on devices connected to Tailscale with the same account.",
+    thisServer: "LazyAgents on this {{device}}"
   },
   servers: {
     title: "Servers",
@@ -559,8 +499,6 @@ export const desktopEn = {
     ownSub: "Your server",
     ownTailnet: "Your server · on your Tailscale network",
     ownHere: "Your server · on this {{device}}",
-    hereOnly: "Runs here · only on this {{device}}",
-    hereTailnet: "Runs here · on your Tailscale network",
     open: "Open",
     openNow: "Open now",
     add: "Add a server",
@@ -572,17 +510,14 @@ export const desktopEn = {
     removeAgents: "Agents of its workspaces stop working on this {{device}}.",
     removed: "{{host}} left this app",
     signedOut: "Not signed in",
-    /** A server's state and its ways out, in its row (ADR 0158). */
     offline: "Offline since {{time}}",
     signIn: "Sign in",
     signOut: "Sign out of this server",
-    /** A server with several accounts signed in (ADR 0183): one more beside them, from its menu. */
     addAccount: "Add account",
     signedOutDone: "You signed out of {{host}}",
     removeFromApp: "Remove from this app",
-    /** The system's notification for a server not open in the window: "Oficina · agentes.exemplo.com.br". */
     newsOne: "1 new notification",
-    newsMany: "{{n}} new notifications",
+    newsMany: "{{n}} new notifications"
   },
   server: {
     title: "LazyAgents on this {{device}}",
@@ -597,12 +532,10 @@ export const desktopEn = {
     tailnetDown: "Running · Tailscale isn't connected on this {{device}}",
     address: "Address",
     data: "Data",
-    phone: "On your phone",
     phoneOff: "Turn on reach first.",
     showQr: "Show QR code",
     jev: "Jev",
-    jevText:
-      "A fast model by TypeSafe that picks who answers, keeps memory tidy and lets agents see the screen. Optional, with your own key.",
+    jevText: "A fast model by TypeSafe that picks who answers, keeps memory tidy and lets agents see the screen. Optional, with your own key.",
     reachFailed: "Access from your devices didn't turn on: {{reason}}.",
     backup: "Back up now",
     backedUp: "Backed up: {{file}}",
@@ -615,12 +548,10 @@ export const desktopEn = {
     stopHereTitle: "Stop LazyAgents on this {{device}}?",
     stopHereBody: "It stops now and no longer starts with the app. Its data stays in {{path}}.",
     stopHereConfirm: "Stop it",
-    /** Stop, with how long (ADR 0158): it no longer starts with the app until Start, or for an hour. */
     stopFor1h: "Stop for 1 hour",
     startNow: "Start now",
     stopUntilStart: "Stop until I start it",
     stopForget: "Don't start it with the app",
-    stopNote: "Stopping cuts everyone off, the phone included.",
     stopTitle: "Stop LazyAgents on this {{device}}?",
     stopBody: "The phone and the team lose access until it's back.",
     stoppedUntil: "Stopped · back at {{time}}",
@@ -629,7 +560,6 @@ export const desktopEn = {
     reachOffTitle: "Turn off access from your devices?",
     reachOffBody: "The phone and the team lose access. Only this {{device}} keeps using it.",
     reachOffConfirm: "Turn off",
-    failingWhy: "The details say why: copy them for whoever helps you, or look at the logs.",
     showLogs: "Show the logs",
     help: "Help",
     gotIt: "Got it",
@@ -638,247 +568,206 @@ export const desktopEn = {
     stoppedBanner: "LazyAgents stopped on this {{device}}",
     stoppedBody: "Nobody can use it until it starts again.",
     failingBanner: "LazyAgents isn't starting on this {{device}}",
-    /** The notification's body under "isn't starting"; clicking it opens the popover. */
     failingBody: "Open the app to see what happened and try again.",
-    /** It restarted by itself 3 times in a few minutes (a notification). */
     restartedBanner: "LazyAgents restarted 3 times on this {{device}}",
     restartedBody: "It comes back by itself. If it keeps happening, open the app to see why.",
-    installedVersion: "Installed package version",
-    internalVersion: "Internal server version",
     updatesWithApp: "Updating the app updates LazyAgents on this {{device}} too.",
-    updateBack: "The update didn't start. LazyAgents is back on {{version}}.",
-    updateBackBody: "The new version is tried again with the app's next update.",
+    updateBack: "The update didn't start",
+    updateBackBody: "LazyAgents is back on {{version}}.",
     backups: "Backups",
     nightly: "Back up every night",
     nightlyLast: "At {{at}} · last one {{time}}",
-    nightlyNone: "At {{at}} · no backup yet",
-    lastBackup: "Last one {{time}}",
     noBackup: "No backup yet",
-    backupFailed: "The last backup didn't finish. Back up now to try again.",
+    backupFailed: "The last backup didn't finish.",
     copyTo: "Copy to",
-    copyToText:
-      "Each new backup is copied to this folder too, like a USB drive or iCloud Drive. The two newest stay there.",
-    copyToNone: "Only on this {{device}}",
     copyToStop: "Stop copying",
-    choose: "Choose",
     change: "Change",
     copyFailed: "The last backup didn't reach this folder. Check that it's still there, or choose another.",
     restore: "Restore",
     restoreTitle: "Restore a backup?",
-    restoreBody:
-      "LazyAgents on this {{device}} goes back to that backup: messages, files and settings. It stops for a minute. What's there now is kept in the backups folder.",
+    restoreBody: "LazyAgents on this {{device}} goes back to that backup: messages, files and settings. It stops for a minute. What's there now is kept in the backups folder.",
     restoreWhich: "Backup to restore",
     backupOf: "Backup from {{time}}",
     restoreConfirm: "Restore",
     restored: "Restored the backup from {{time}}",
     restoreFailed: "That backup didn't start, so LazyAgents is back as it was. Try the other backup.",
     restoreUnreadable: "That backup can't be opened. Try the other one.",
-    /** Preferences › Servers: it stops, its folder moves whole to a dated folder in the home folder, its agents' homes here (browser profiles, sign-ins, machine tokens) are deleted, and a new setup starts. */
     erase: "Erase and start over",
     eraseTitle: "Erase LazyAgents on this {{device}}?",
-    eraseBody:
-      "Its workspaces go for everyone who uses them, on every device. Its data moves to {{path}} and stays there. What its agents kept on this {{device}}, such as their browsers and sign-ins, is deleted. The agents' files in ~/agentes are yours and stay where they are. Then you set it up again with a new owner.",
+    eraseBody: "Its workspaces go for everyone who uses them, on every device. Its data moves to {{path}} and stays there. What its agents kept on this {{device}}, such as their browsers and sign-ins, is deleted. The agents' files in ~/agentes are yours and stay where they are. Then you set it up again with a new owner.",
     eraseConfirm: "Erase it",
     erased: "Erased. Its old data is in {{path}}.",
-    eraseMoveFailed:
-      "Its data couldn't be moved, so nothing was erased and it stays in {{path}}. It's stopped until you start it again.",
-    /** Another agentes-server, started outside the app, holds the folder's lock, so the folder can't move. */
-    eraseHeld:
-      "Another LazyAgents server is using its folder, so nothing was erased. Stop that server, then try again.",
+    eraseMoveFailed: "Its data couldn't be moved, so nothing was erased and it stays in {{path}}. It's stopped until you start it again.",
+    eraseHeld: "Another LazyAgents server is using its folder, so nothing was erased. Stop that server, then try again.",
     noPassword: "Add a password to sign in from your phone and other computers.",
     addPassword: "Add a password",
     keep: "Keep it running",
     keepLogin: "Opens at login",
     keepLoginOn: "Turn on",
     keepAutoLogin: "Signs in by itself after a restart",
-    keepAutoLoginText:
-      "After a restart, this {{device}} waits at its sign-in screen and LazyAgents doesn't open. Turn on automatic login in Users & Groups.",
+    keepAutoLoginText: "After a restart, this {{device}} waits at its sign-in screen and LazyAgents doesn't open. Turn on automatic login in Users & Groups.",
     keepAutoLoginOpen: "Open Users & Groups",
     keepPower: "Starts after a power failure",
-    keepPowerText:
-      "After a power cut, this {{device}} stays off until someone presses its button. Energy settings can start it by itself.",
+    keepPowerText: "After a power cut, this {{device}} stays off until someone presses its button. Energy settings can start it by itself.",
     keepPowerOpen: "Open Energy settings",
     keepAwake: "Doesn't sleep while serving",
     keepAwakeText: "This {{device}} stays awake while LazyAgents runs here. Start LazyAgents to keep it awake.",
     keepOn: "Done",
-    keepOff: "Not yet",
+    keepOff: "Not yet"
   },
   pair: {
     title: "Let agents of {{org}} work on this {{device}}?",
-    /**
-     * The system's dialog before the site pairs this computer: no switches there, so it says what they get. At most 120
-     * characters in every language: Rust refuses the app's labels past that.
-     */
     body: "{{host}} asked. Agents get commands, the browser and coding tools here. Folders come later, in Settings.",
     allow: "Allow",
     notNow: "Not now",
-    /** Shown once after sign-in, for a workspace this computer doesn't work for yet. */
-    offerTitle: "Let {{org}}'s agents use this {{device}}?",
-    keepReady: "Keep it ready: open LazyAgents at login",
-    /** The offer for a server elsewhere that this computer only opens: pairing lends it, it isn't needed to get in. */
-    offerOnlyIf:
-      "Only if you want this {{device}} to do agents' work too. With Not now you still use {{org}} here as usual.",
-    /** Over the pairing's switches (Commands, Claude Code, Codex, Browser), on as they start. */
+    offerOnlyIf: "Only if you want this {{device}} to do agents' work too. With Not now you still use {{org}} here as usual.",
     canDo: "What agents can do here",
-    foldersLater: "No folders of yours yet. Add them later in Settings\u00a0›\u00a0Folders and tools.",
-    /** A link from the web asks to connect this computer: who asked, from which server. */
     linkTitle: "Connect this {{device}} to {{org}}?",
-    /** The same while the link's server is read, before its workspace is known. */
     connectTitle: "Connect this {{device}}?",
-    askedBy: "Asked by",
-    from: "From",
     linkBody: "If you didn't ask for this, choose Not now.",
     waiting: "Waiting for {{by}} to let it in…",
     done: "Connected to {{org}}",
     doneLead: "Its agents can work on this {{device}} now.",
-    /** Once it's in: one switch, off, that lets the whole workspace use it (Preferences › This Mac holds the rest). */
     share: "Let the whole workspace use it",
-    /** A workspace with its own computer opens websites through this one's internet (ADR 0237); on by default. */
     internet: "Agents use this computer's internet",
     internetOn: "Sites and servers the agents reach see your location",
     internetOff: "Off: agents use their usual connection",
-    internetHint:
-      "The workspace's agents go online through this computer's connection: websites, git, SSH, databases and other TCP connections. Never anything on your own network, nor email on port 25. The agents' AI, name lookups, calls and other UDP traffic use their usual connection, and so does everything while this computer is offline.",
-    /** The same on a self-hosted server, where agents reach it through proxy settings (ADR 0237). */
-    internetHintProxy:
-      "The workspace's agents' browsers and the programs that follow proxy settings (git over HTTPS, curl, most command-line tools) go online through this computer's connection. SSH, database clients and other programs that ignore proxy settings use their usual connection, and so do the agents' AI, name lookups and UDP traffic. Never anything on your own network, nor email on port 25. While this computer is offline, everything uses the usual connection.",
-    /** Nested under `internet` while it is on (ADR 0237, amendment 2026-11-27 c). */
+    internetHint: "The workspace's agents go online through this computer's connection: websites, git, SSH, databases and other TCP connections. Never anything on your own network, nor email on port 25. The agents' AI, name lookups, calls and other UDP traffic use their usual connection, and so does everything while this computer is offline.",
+    internetHintProxy: "The workspace's agents' browsers and the programs that follow proxy settings (git over HTTPS, curl, most command-line tools) go online through this computer's connection. SSH, database clients and other programs that ignore proxy settings use their usual connection, and so do the agents' AI, name lookups and UDP traffic. Never anything on your own network, nor email on port 25. While this computer is offline, everything uses the usual connection.",
     internetOnly: "Use only this computer's internet",
-    internetOnlyHint:
-      "Agents use only this computer's internet, their AI included, and never the usual connection. While it's offline, they have no internet until it's back.",
-    shareOff: "Only you for now",
-    shareHint: "Everyone's agents in {{org}} can run tasks on it, as your user.",
+    internetOnlyHint: "Agents use only this computer's internet, their AI included, and never the usual connection. While it's offline, they have no internet until it's back.",
     addFolders: "Add folders",
     openDevices: "Open Devices",
-    /** A link that can't go on: what happened as the sheet's title, what to do under it. */
     expiredTitle: "This link expired",
     expiredLead: "Make a new one in Devices on {{server}}.",
     deniedTitle: "{{by}} didn't let it in",
     deniedLead: "Nothing changed on this {{device}}.",
     unreachableTitle: "Couldn't reach {{server}}",
     unreachableLead: "Check the connection and try again.",
-    failedTitle: "Couldn't connect this {{device}}",
-    /** Preferences › General › This Mac: one switch per workspace. */
-    letOrg: "Let {{org}}'s agents use this {{device}}",
-    canUse: "Agents can use it",
-    notUsing: "Its agents don't use this {{device}}",
+    failedTitle: "Couldn't connect this {{device}}"
   },
-  /** The sheets over the site (ADR 0265): getting this computer ready for a workspace, then macOS's permissions. */
   sheets: {
-    /** Over a sheet of this computer's setup: where it is in it ("This Mac · 1 of 2"). */
     step: "This {{device}} · {{at}} of {{total}}",
-    /** The same, when the setup has one step here (every permission already on, or not a Mac). */
-    stepOnly: "This {{device}}",
-    /** Shown once after sign-in, for a workspace this computer doesn't work for yet: what agents get here. */
     ready: {
       title: "Get this {{device}} ready for {{org}}'s agents?",
-      lead: "With it, they do more from here, while the {{device}} is on.",
       browser: "The agents' own browser",
       browserDesc: "Without your logins and passwords.",
       code: "Commands and coding tools",
-      /** `tool`, `a`, `b`: the coding tools found on this computer (Claude Code, Codex). */
       codeOne: "{{tool}}, already here. They run as your user.",
       codeTwo: "{{a}} and {{b}}, already here. They run as your user.",
       codeNone: "They run as your user.",
       folders: "Your folders only with your OK",
-      /** Windows and Linux: the app's icon by the clock. */
       foldersDesc: "Each request shows in the chat and on the app's icon.",
       foldersDescMac: "Each request shows in the chat and in the menu bar.",
       login: "Opens by itself when the {{device}} starts",
       loginDesc: "So agents come back without you having to remember.",
-      help: "Change it any time in Settings › This {{device}}.",
-      allow: "Get it ready",
+      allow: "Get it ready"
     },
-    /** Right after, on a Mac: the three permissions agents need, one row each. */
     prepare: {
       title: "macOS asks three things, once",
-      lead: "Without them, agents stop in the middle of their work to ask.",
-      /** macOS's notifications, as a row's title. */
       notifications: "Notifications",
       notificationsDesc: "When an agent needs you.",
       screenDesc: "So agents can see what they do on the screen.",
       diskDesc: "To open the folders you allow without macOS asking again.",
-      /** Under the row the person is turning on in System Settings, while the app waits for it. */
-      waitList: "In the System Settings that opened, turn on LazyAgents in the list. We'll notice by ourselves.",
-      waitNotifications:
-        "In the System Settings that opened, allow notifications for LazyAgents. We'll notice by ourselves.",
-      help: "If an update turns one off, we'll tell you right away.",
-      later: "Do it later",
-    },
+      waitList: "In the System Settings that opened, turn on LazyAgents in the list.",
+      waitNotifications: "In the System Settings that opened, allow notifications for LazyAgents.",
+      later: "Do it later"
+    }
   },
-  /** A Mac's permissions, asked right after pairing ("Prepare this Mac") and listed in Preferences › General. */
   prepare: {
     title: "Get this {{device}} ready",
     lead: "Connected to {{org}}. Allow these now so its agents never stop to ask.",
     screen: "Screen Recording",
     screenDesc: "Lets agents take screenshots of this {{device}}.",
-    /** Under Screen Recording: macOS asks about it again every month or so, with Allow as one choice. */
     screenAgain: "macOS asks again about once a month. Choose Allow.",
-    /** macOS's own name for the permission (System Settings › Privacy & Security). */
     disk: "Full Disk Access",
     diskDesc: "Lets agents open your files without macOS asking for each folder.",
-    /** macOS's name for the app's notifications (System Settings › Notifications). */
     notifications: "Notifications",
     notificationsDesc: "Tells you when agents need you, and when something on this {{device}} stops working.",
-    /** No prompt can ask for Full Disk Access: the person turns the app on in its list, or adds it with the + button. */
     diskHow: "In Settings, turn on LazyAgents in the list, or add it with +.",
-    /** macOS's Local Network permission, which Android phones paired over Wi-Fi need. */
     network: "Local network (phones over Wi-Fi)",
     networkDesc: "Lets agents find and use Android phones on your Wi-Fi.",
-    /** Behind the ⓘ: why this row never shows On. */
     networkHint: "macOS never tells apps the answer. Open Settings to see it.",
-    /** Local Network's state: whether the app asked, since macOS doesn't say whether it was allowed. */
     asked: "Asked",
     notAsked: "Not asked yet",
     on: "On",
-    /** System Settings › Privacy & Security, where a refused permission is turned on. */
     openSettings: "Open Settings",
-    /** Once Screen Recording or Full Disk Access was asked: macOS applies it only after the app opens again. */
     reopen: "When macOS asks to Quit & Reopen, choose it. LazyAgents opens again right here.",
     tookEffect: "LazyAgents opened again with your changes.",
     skip: "Skip for now",
     prefsTitle: "Permissions",
-    prefsHint: "macOS may turn these off when the app updates. Turn them on again here.",
+    prefsHint: "macOS may turn these off when the app updates. Turn them on again here."
   },
-  /** What keeps agents working here and the server here reachable, when one of them falls (ADR 0265). */
   essentials: {
-    /** The menu bar icon's tooltip (and, on Windows and Linux, its menu's first line) while one is off. */
     tray: "Something on this {{device}} needs you",
-    /** A system notification when one falls by itself, once each time. */
     notify: {
       screen: {
         title: "Screen Recording is off",
-        body: "macOS turned it off. Agents can't take screenshots until you allow it again.",
+        body: "macOS turned it off. Agents can't take screenshots until you allow it again."
       },
       disk: {
         title: "Full Disk Access is off",
-        body: "Agents may stop to ask for folders until you turn it on again.",
+        body: "Agents may stop to ask for folders until you turn it on again."
       },
       reach: {
         title: "Your phone and team can't reach LazyAgents",
-        body: "Access from your devices needs you on this {{device}}. Open the app to fix it.",
+        body: "Access from your devices needs you on this {{device}}. Open the app to fix it."
       },
       backup: {
         title: "Last night's backup didn't finish",
-        body: "Open the app to back up again.",
+        body: "Open the app to back up again."
       },
       autoUpdate: {
         title: "LazyAgents needs an update",
-        body: "This version can't keep working. Open the app to install the new one.",
+        body: "This version can't keep working. Open the app to install the new one."
       },
       awake: {
         title: "This {{device}} may sleep while it serves",
-        body: "Restart LazyAgents here so it stays awake for your phone and team.",
-      },
-    },
+        body: "Restart LazyAgents here so it stays awake for your phone and team."
+      }
+    }
+  },
+  programs: {
+    title: "What should we install for your agents?",
+    lead: "You can also install these later in Folders and tools.",
+    tools: "Developer tools",
+    desktop: "Virtual desktop for agents",
+    install: "Install and continue",
+    installed: "Installed {{name}}.",
+    permission: "Your system may ask for permission to install with {{manager}}.",
+    manual: "Install this through your system.",
+    checkFailed: "We couldn't check the programs on this {{device}}.",
+    failed: "This program is still unavailable. Try again or install it later.",
+    wait: "If you continue now, only the current installation will finish.",
+    leave: "Continue without waiting",
   },
   tools: {
+    accessHelp: "Use the switches to choose what agents can use. Installing a tool doesn't change permissions.",
+    beforePairing: "Connect a workspace to choose what agents can use.",
+    installation: "Installation",
+    agentAccess: "Agent access",
+    allowUse: "Allow agents to use {{name}}",
+    allowed: "Allowed",
+    blocked: "Blocked",
+    installFirst: "Install first",
+    byWorkspace: "Per workspace",
+    noSwitch: "Not applicable",
+    included: "Built in",
+    manualInstall: "Manual setup",
+    unavailable: "Unavailable",
+    installed: "Installed",
+    toolsInstalled: "Installed",
+    desktopInstalled: "Installed",
+    browserUse: "Opens sites in a separate profile.",
+    commandUse: "Runs commands with your permissions.",
+    developerAbout:
+      "These tools have no separate permission. Agents can use them through Commands or a coding program you've allowed.",
+    desktopAbout:
+      "Each agent gets a separate Linux desktop. Controlling it also requires Commands. Opening sites on it also requires Browser.",
     claudeName: "Claude Code",
-    claudeDesc:
-      "Writes and changes code in the allowed folders, with your Claude account. Runs its own commands in the agent's folder, even with Commands off.",
+    claudeDesc: "Writes and changes code in the allowed folders, with your Claude account. Runs its own commands in the agent's folder, even with Commands off.",
     codexName: "Codex",
-    codexDesc:
-      "Writes and changes code in the allowed folders, with your ChatGPT account. Runs its own commands in the agent's folder, even with Commands off.",
+    codexDesc: "Writes and changes code in the allowed folders, with your ChatGPT account. Runs its own commands in the agent's folder, even with Commands off.",
     cursorName: "Cursor",
     cursorDesc: "Writes and changes code in the allowed folders, with your Cursor account.",
     opencodeName: "OpenCode",
@@ -889,9 +778,7 @@ export const desktopEn = {
     antigravityDesc: "Writes and changes code in the allowed folders, with your Gemini account.",
     devinName: "Devin CLI",
     devinDesc: "Writes and changes code in the allowed folders, with your Devin account.",
-    /** On Windows, in place of its install line: the Devin CLI isn't pinned there (ADR 0253). */
-    devinWindows:
-      "Devin doesn't run on Windows yet: here its CLI can't keep each account's sign-in apart. Agents think with Devin on a Mac or Linux computer.",
+    devinWindows: "Devin doesn't run on Windows yet: here its CLI can't keep each account's sign-in apart. Agents think with Devin on a Mac or Linux computer.",
     found: "Found",
     notFound: "Not found",
     loggedOut: "Not signed in",
@@ -901,19 +788,16 @@ export const desktopEn = {
     commandsWarnOrgs: "Commands can reach the rest of this {{device}}, other workspaces' folders included.",
     commandsWarnHere: "Commands run as you and can reach the rest of this {{device}}, LazyAgents's own data included.",
     commandsSome: "On only for {{orgs}}. Turn it on for every workspace here.",
-    commandsAbout:
-      "Tests, builds and other Terminal commands. Each one shows in Activity. Commands run as you. They can read anything you can on this {{device}}, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",
-    commandsReach:
-      "Commands run as you. They can read anything you can on this {{device}}, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",
+    commandsAbout: "Tests, builds and other Terminal commands. Each one shows in Activity. Commands run as you. They can read anything you can on this {{device}}, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",
+    commandsReach: "Commands run as you. They can read anything you can on this {{device}}, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",
     commandsAsk: "Turn on Commands for {{org}}?",
     commandsTurnOn: "Turn on",
     checkAgain: "Check again",
-    /** In a missing program's ⋯: copies the command that installs it. */
     copyInstall: "Copy install command",
     lookPath: "LazyAgents looks in your login shell's PATH.",
     lookPathWindows: "LazyAgents looks in PATH.",
     stillMissing: "{{tool}} still isn't found. Run the command above, then check again.",
-    install: "Install for me",
+    install: "Install",
     installing: "Installing {{tool}}. It takes about a minute.",
     installFailed: "Couldn't install: {{message}}",
     gitMissing: "{{tool}} needs Git for Windows on this computer.",
@@ -924,8 +808,7 @@ export const desktopEn = {
     notFoundYet: "{{tool}} still isn't found.",
     browserName: "Browser",
     browserDesc: "Opens websites for the agents in a browser of their own, without your logins.",
-    browserLogins:
-      "Logins an agent makes stay on this {{device}}, in its folder. Use only test accounts or the agent's own.",
+    browserLogins: "Logins an agent makes stay on this {{device}}, in its folder. Use only test accounts or the agent's own."
   },
   notch: {
     label: "Agents in the notch",
@@ -938,23 +821,21 @@ export const desktopEn = {
     resume: "Resume",
     open: "Open",
     openApp: "Open LazyAgents",
-    someAgent: "An agent",
+    someAgent: "An agent"
   },
   prefs: {
     nav: {
       label: "Sections",
       general: "General",
       servers: "Servers",
-      thisDevice: "This {{device}}",
       folders: "Folders",
       tools: "Tools",
       updates: "Updates",
       activity: "Activity",
-      advanced: "Advanced",
+      advanced: "Advanced"
     },
     general: {
       title: "General",
-      thisMac: "This {{device}}",
       name: "Name",
       nameLabel: "Computer name",
       save: "Save",
@@ -970,8 +851,6 @@ export const desktopEn = {
       left: "{{org}} disconnected",
       behavior: "Behavior",
       launchTitle: "Open at login",
-      launchDesc: "Agents only use this {{device}} while the app is open.",
-      launchHere: "LazyAgents on this {{device}} runs only while the app is open.",
       launchWork: "Agents work only while the app is open.",
       notifySiteTitle: "Let me know about messages and requests",
       notifySiteDesc: "Mentions, direct messages and what waits for you, while the app is in the background.",
@@ -981,22 +860,15 @@ export const desktopEn = {
       menuBarTitle: "Show in the menu bar",
       notchTitle: "Show the agents in the notch",
       notchDesc: "On MacBooks with a notch: who is working shows around the camera.",
-      /** Linux: draw the window without the graphics card. */
       compatTitle: "Compatibility mode",
-      compatDesc:
-        "Draws the window without the graphics card. It's slower but works on any computer. Use it if the window goes black, gets cut off or freezes.",
-      /** Toast after changing Compatibility mode: the drawing mode changes only when the app starts. */
+      compatDesc: "Draws the window without the graphics card. It's slower but works on any computer. Use it if the window goes black, gets cut off or freezes.",
       compatReopen: "Takes effect when the app reopens.",
       reopenNow: "Reopen now",
-      /** Toast once, after an opening with the graphics card never painted and the app fell back. */
       compatFellBack: "The window didn't open with the graphics card, so it opened in compatibility mode.",
       compatTryCard: "Try the graphics card again",
-      /** Behind the ⓘ while WEBKIT_DISABLE_DMABUF_RENDERER was set when the app started: the switch can't change it. */
-      compatOwn:
-        "WEBKIT_DISABLE_DMABUF_RENDERER decides this now. To choose here, quit the app and open it without that variable.",
-      /** Asked before Reopen now while agents work on this computer or LazyAgents runs here. */
+      compatOwn: "WEBKIT_DISABLE_DMABUF_RENDERER decides this now. To choose here, quit the app and open it without that variable.",
       reopenTitle: "Reopen LazyAgents?",
-      reopenBody: "Agents can't use this computer until the app opens again. What is already running finishes first.",
+      reopenBody: "Agents can't use this computer until the app opens again. What is already running finishes first."
     },
     thisMac: {
       agents: "Agents",
@@ -1020,17 +892,13 @@ export const desktopEn = {
       plug: "Plug a phone into this {{device}} to add it.",
       androidSteps: "Android steps",
       iphoneSteps: "iPhone steps",
-      wider:
-        "Only me means you, and agents working for you. Other people's agents run as {{user}} here and can read your files.",
+      wider: "Only me means you, and agents working for you. Other people's agents run as {{user}} here and can read your files.",
       phoneWho: "{{who}} can use it",
       signedOut: "Sign in to {{server}} in the app to see who can use this {{device}}.",
       unreachable: "Couldn't reach {{server}}. Check the connection and try again.",
       placeHere: "On this {{device}}",
       more: "More for {{org}}",
-      otherWorkspace: "Another workspace",
-      otherWorkspaceDesc:
-        "Let a workspace on LazyAgents Cloud or on another server use this {{device}} too. Each one keeps its own sign-in.",
-      addWorkspace: "Add a workspace",
+      addWorkspace: "Add a workspace"
     },
     folders: {
       title: "Folders",
@@ -1042,23 +910,16 @@ export const desktopEn = {
       whoUses: "Who uses {{folder}}",
       noAgents: "No agent uses it yet",
       noOrgAgents: "No agent of this workspace uses this {{device}} yet.",
-      noneTitle: "No extra folder in {{org}}",
-      noneBody: "Its agents only use their own folders.",
-      removeLabel: "Remove {{folder}}",
       removeTitle: "Remove {{folder}}?",
       removeBody: "Agents stop using this folder right away. Nothing is deleted.",
       removed: "Folder removed",
       added: "Choose which agents use {{folder}}",
-      invalid: "This folder can't be allowed. Choose one of your folders, not a system one.",
+      invalid: "This folder can't be allowed. Choose one of your folders, not a system one."
     },
     tools: {
       title: "Tools",
       lead: "What agents of every workspace can run on this {{device}}.",
-      connected: "Connected",
-      protection: "Protection",
-      protectedTitle: "Protected mode",
-      protectedDesc: "Coming: commands that write only in allowed folders and can't read the rest of this {{device}}.",
-      commandsOn: "Commands are on",
+      commandsOn: "Commands are on"
     },
     accounts: {
       titleClaude: "Claude accounts",
@@ -1067,23 +928,16 @@ export const desktopEn = {
       thisMac: "This {{device}}'s account",
       thisMacHint: "The one in {{tool}}",
       noEmail: "Account without email",
-      loggedOutDesc: "This account signed out. Remove it and add it again.",
       help: "Each agent picks its account on its own page. Accounts stay on this {{device}} only.",
       helpOrg: "Each {{org}} agent picks its account on its own page. Accounts stay on this {{device}} only.",
       add: "Add account",
-      removeLabel: "Remove {{account}}",
       removeTitle: "Remove {{account}}?",
-      removeBody:
-        "Agents using this account go back to this {{device}}'s account. To cut access for good, also sign out at {{site}}.",
+      removeBody: "Agents using this account go back to this {{device}}'s account. To cut access for good, also sign out at {{site}}.",
       removed: "Account removed",
       signInClaude: "Sign in to Claude in your browser",
-      signInClaudeLead: "Sign in with the account you want to add, then click Authorize.",
       signInCodex: "Sign in to ChatGPT in your browser",
-      signInCodexLead: "Sign in with the account you want to add.",
       codeHint: "Type this code on the page that opens.",
       codeAria: "Code {{code}}",
-      wrongAccount: "Signed in to the wrong account by itself? Sign out of {{product}} there and try again.",
-      wrongAccountAbout: "About the wrong account",
       opening: "Opening your browser…",
       waiting: "Waiting for you to sign in…",
       notOpened: "Browser didn't open?",
@@ -1093,20 +947,17 @@ export const desktopEn = {
       addedBody: "On each agent's page, choose who uses this account.",
       addedPlan: "{{plan}} plan",
       ok: "OK",
-      /** In "Conta adicionada": the workspace's agents in the main window, to choose who uses it. */
       chooseAgents: "Choose agents",
       failedTitle: "The account wasn't added",
       failedExpired: "Time to sign in ran out. Try again.",
       failedLogin: "The sign-in didn't finish. Try again.",
-      failedError: "Couldn't start the sign-in right now. Try again.",
+      failedError: "Couldn't start the sign-in right now. Try again."
     },
     updates: {
-      off: "This build can't update itself: it was made without access to this fork's releases. Get a newer version from the releases page.",
       title: "Updates",
       upToDate: "Up to date",
       newer: "Version {{version}} is available",
       required: "Update to keep going",
-      lastCheck: "Last check: {{time}}",
       neverChecked: "Not checked yet",
       checkNow: "Check now",
       checkFailed: "Couldn't check right now. Try again later.",
@@ -1116,20 +967,16 @@ export const desktopEn = {
       installing: "Installing…",
       installFailed: "Couldn't update on its own. Download and install it by hand.",
       autoInstall: "Install updates by itself, at night",
-      autoInstallDesc:
-        "The server and agents restart for a minute. If the new version doesn't start, it goes back by itself.",
+      autoInstallDesc: "The server and agents restart for a minute. If the new version doesn't start, it goes back by itself.",
       download: "Download version {{version}}",
       howTitle: "Update by hand",
       step1: "Quit LazyAgents (⌘Q).",
       step2: "Delete the old LazyAgents from the Applications folder.",
       step3: "Open the downloaded file and drag the new LazyAgents into Applications.",
       installerNote: "Open the downloaded file: it installs the new version over the old one.",
-      keepNote: "Your servers and settings stay.",
       whatsNew: "What's new in {{version}}",
-      /** The app's and the system's versions (on Linux also how it draws the app), one line to copy. */
-      systemDetails: "System details",
-      /** In the version row's ⋯: copies this computer's system details for a report. */
       copyDetails: "Copy system details",
+      off: "This build can't update itself: it was made without access to this fork's releases. Get a newer version from the releases page."
     },
     activity: {
       title: "Activity",
@@ -1140,6 +987,7 @@ export const desktopEn = {
       diagCopied: "Details copied, without passwords or files",
       showMore: "Show more",
       empty: "Nothing here yet.",
+      incomplete: "Some activity could not be loaded.",
       today: "Today",
       yesterday: "Yesterday",
       you: "You",
@@ -1147,7 +995,6 @@ export const desktopEn = {
       resultFailed: "Failed",
       resultRefused: "Refused",
       resultRunning: "Running",
-      /** What the runner says each line is (`said`): who did it comes first, in bold. */
       said: {
         read: "read {{path}}",
         wrote: "wrote {{path}}",
@@ -1162,7 +1009,10 @@ export const desktopEn = {
         taskTimedOut: "stopped at its time limit: {{what}}",
         taskFailed: "failed (exit {{exit}}): {{what}}",
         taskNotStarted: "didn't start: {{what}}",
-        executor: { codex: "Codex task", claude: "Claude Code task" },
+        executor: {
+          codex: "Codex task",
+          claude: "Claude Code task"
+        },
         paused: "paused",
         pausedUntil: "paused until {{until}}",
         resumed: "resumed",
@@ -1178,13 +1028,13 @@ export const desktopEn = {
           commands: "commands",
           browser: "the browser",
           desktop: "the agents' desktops",
-          terminal: "the terminal",
+          terminal: "the terminal"
         },
         folderAllowed: "allowed {{path}} for {{agents}}",
         folderAgents: "{{path}} now for {{agents}}",
         folderRemoved: "removed {{path}}",
-        noAgent: "no agent",
-      },
+        noAgent: "no agent"
+      }
     },
     advanced: {
       title: "Advanced",
@@ -1200,16 +1050,13 @@ export const desktopEn = {
       brainMax: "Open conversations",
       brainMaxDesc: "How many stay open in each workspace. More of them answer faster but use more memory.",
       brainIdle: "Close an idle conversation after",
-      /** Under a limit whose number differs between the workspaces this computer works for. `values`: "Acme 3, Beta 12". */
       mixed: "Not the same everywhere: {{values}}. A change here sets all of them.",
       folder: "Agents' folder",
-      folderDesc: "One folder per workspace, with a folder for each agent.",
-    },
+      folderDesc: "One folder per workspace, with a folder for each agent."
+    }
   },
-  /** Settings › This computer, on the main window's app layer (ADR 0265): its sections, under the workspace's own. */
   settings: {
     nav: {
-      /** The list of sections (for screen readers). */
       label: "Settings",
       thisDevice: "This {{device}}",
       overview: "Overview",
@@ -1217,92 +1064,102 @@ export const desktopEn = {
       server: "Server on this {{device}}",
       activity: "Activity",
       app: "App settings",
+      search: "Search settings",
+      clearSearch: "Clear search",
+      noResults: "No settings found",
       needs_one: "{{count}} thing needs you",
-      needs_other: "{{count}} things need you",
+      needs_other: "{{count}} things need you"
     },
-    /** The line on top while the workspace's page isn't there (offline, its server down, signed out). */
     away: {
       title: "No connection with {{name}}.",
-      body: "What belongs to this {{device}} works the same. Who can use it and the agents' names come back with the connection.",
+      body: "What belongs to this {{device}} works the same. Who can use it and the agents' names come back with the connection."
     },
     overview: {
       rename: "Rename",
       allSet: "All set",
-      /** Under the state: "Agents of Acme and Horizonte use this Mac · version 0.8.19, up to date". */
-      used: "Agents of {{orgs}} use this {{device}}",
-      version: "version {{version}}, up to date",
-      versionNewer: "version {{version}}, {{latest}} is available",
       always: "Always ready",
-      who: "Who uses this {{device}}",
+      who: "Workspace access",
+      withoutAccess: "Workspaces without access",
+      empty: "No workspaces connected.",
     },
-    /** One row each in Overview's "Always ready", with its state or its one fix. */
     essentials: {
       on: "On",
       allOn: "All on",
+      optional: "Optional settings",
+      active: "Enabled settings",
       turnOn: "Turn on",
       turnOnAgain: "Turn on again",
       permissions: "macOS permissions",
-      /** `names`: the permissions still off, as macOS names them ("Screen Recording and Full Disk Access"). */
       permissionsOff: "Still off: {{names}}.",
       launchAtLogin: "Opens when the {{device}} starts",
       reach: "Reach from anywhere",
-      reachOff: "Only on this {{device}}. Your phone and team can't open it.",
       reachDown: "Tailscale isn't connected on this {{device}}.",
       reachApprove: "Tailscale waits for HTTPS to be turned on in your network.",
       reachAddress: "Your address doesn't lead here now.",
-      /** Reach asked again (Tailscale connected elsewhere than an app, or the person's address back up). */
       checkAgain: "Check again",
       backup: "Backup every night",
-      backupOff: "Switched off",
       autoUpdate: "Updates by itself at night",
-      autoUpdateDesc: "Goes back by itself if the new version doesn't open",
       updateRequired: "This version can't keep working.",
       awake: "Doesn't sleep while agents work",
-      awakeOff: "Restart LazyAgents here so it stays awake.",
-      powerRestart: "Starts by itself after a power cut",
-      /** Under starting after a power cut and signing in by itself: the app can't change them. */
-      systemOnly: "Only macOS's settings turn this on.",
+      powerRestart: "Starts by itself after a power cut"
     },
     server: {
-      /** After "Running ·" in the server here's heading. */
-      anywhere: "your phone and team can open it",
-      onlyHere: "only on this {{device}}",
-      /** Under "Only on this {{device}}" (said once, as its title). */
-      onlyHereDesc: "Your phone and team can't open it.",
-      /** Under the address for people: how they get here (ADR 0265 §4). */
       wayTailscale: "Through Tailscale, with a lock",
       wayAddress: "Through your address",
-      /** Quiet links under it: choose the way again, or turn access off (it asks first). */
       changeWay: "Change",
-      reachOff: "Turn off",
-      /** The picker's button while access is on. */
       useWay: "Use this",
-      phoneDesc:
-        "Install the LazyAgents app and Tailscale with the same account, and point the camera. It signs in by itself.",
-      phoneDescAddress: "Install the LazyAgents app and point the camera. It signs in by itself.",
       phoneSignedOut: "Sign in to LazyAgents on this {{device}} in the app to show the code.",
       qrLabel: "QR code to sign in on the phone",
-      invite: "Invite someone from the team",
-      inviteDesc: "Invite them to the workspace, then share this {{device}} with them in Tailscale.",
-      inviteDescAddress: "Invite them to the workspace. They open it at your address.",
       inviteButton: "Invite",
       share: "Share in Tailscale",
       everyNight: "Every night, at {{at}}",
-      copyAlso: "A copy also in",
       backupsOff: "Nightly backups are off",
+      headLocal: "Running, only on this {{device}}",
+      headStuck: "Running, but nobody outside reaches it",
+      localLine: "Nobody outside reaches it yet. Turn on access to use it on your phone, on another computer and with your team.",
+      wayTailscaleLine: "Through Tailscale, with a lock: only devices on your network reach it.",
+      wayAddressLine: "Through your own address.",
+      failingLine: "Start it again. If it keeps stopping, its logs say why.",
+      copyAddress: "Copy address",
+      turnOnReach: "Turn on access",
+      reachOffItem: "Turn off access from other devices",
+      devices: "Use on another device",
+      tabPhone: "Phone",
+      tabComputer: "Another computer",
+      tabTeam: "Someone from the team",
+      phoneApp: "Install the LazyAgents app on your phone.",
+      phoneTailscale: "Install Tailscale and sign in with the same account as this {{device}}.",
+      phoneScan: "Point the camera at the code. The app opens signed in to your account.",
+      appStore: "App Store",
+      googlePlay: "Google Play",
+      scanNote: "Whoever scans it signs in to your account. It works once, for {{time}} more.",
+      codeLabel: "Sign-in code, good for {{time}} more",
+      computerTailscale: "On the other computer, connect Tailscale with the same account as this {{device}}.",
+      computerOpen: "Open LazyAgents there and go to <b>{{server}}</b>.",
+      computerCode: "Choose <b>Have a code?</b> and type this code.",
+      computerLink: "Copy the sign-in link and open it there.",
+      codeNote: "Whoever has the code or the link signs in to your account. It works once.",
+      copyLink: "Copy the sign-in link",
+      signInFailed: "Couldn't make the code.",
+      tooMany: "Too many codes this hour. A new one comes in a few minutes.",
+      teamInvite: "Invite them to the workspace",
+      teamInviteSub: "They sign in with their own email and password.",
+      teamAddressSub: "They sign in with their own email and password, at your address.",
+      teamShare: "Share this {{device}} with them in Tailscale",
+      teamShareSub: "Without it, the address doesn't open for them.",
+      lastBackup: "Last backup: {{time}}",
+      copyOutside: "A copy outside this {{device}}",
+      copyOutsideSub: "On a USB drive or a cloud folder, in case this {{device}} breaks.",
+      chooseFolder: "Choose folder"
     },
     access: {
       title: "Folders and tools",
       lead: "What agents use on this {{device}}, in every workspace.",
       tools: "Tools",
-      browserDesc: "Only the agents', without your logins",
-      commandsDesc: "Run as you and reach the rest of this {{device}}",
       notHere: "Not on this {{device}} yet",
       folders: "Allowed folders",
       addTitle: "Allow another folder",
-      addDesc: "When an agent needs one, it asks in the chat and here.",
-      /** The workspace to allow a folder for, when several use this computer. */
-      addFor: "For {{org}}",
+      addFor: "For {{org}}"
     },
     app: {
       title: "App settings",
@@ -1310,80 +1167,63 @@ export const desktopEn = {
       thisApp: "This app",
       servers: "Servers and accounts",
       advanced: "Advanced",
-      /** The server here's reach, from App settings: off, it is only on this computer. */
-      onlyHere: "Only on this {{device}}",
-      /** Updates' first row: this app's version. */
       version: "Version {{version}}",
-      /** The last row of Servers and accounts, beside Add a server. */
-      otherServer: "Another server",
-    },
+      otherServer: "Another server"
+    }
   },
   iphone: {
-    lead: "This {{device}} does the setup. You only tap on the iPhone when a step asks.",
     account: "Apple Account in Xcode",
     checking: "Looking at this {{device}}…",
-    /** The app's own helper on this computer didn't answer for a while. */
     checkingStall: "This {{device}} isn't answering yet. Quit LazyAgents from its menu bar icon and open it again.",
-    xcodeText: "Install Xcode from the App Store. This step goes on by itself when it's there.",
+    xcodeText: "Install Xcode from the App Store.",
     updateXcode: "Update Xcode",
     toolsStarting: "Starting the download…",
     toolsProgress: "{{done}} of {{total}}",
     toolsPercent: "{{percent}}% downloaded",
     toolsFailed: "The download stopped: {{message}}",
-    /** Xcode's pane names stay in English in every language. */
-    accountText: "Add it in Xcode\u00a0›\u00a0Settings\u00a0›\u00a0Apple Accounts. A free Apple Account is enough.",
+    accountText: "Add it in Xcode › Settings › Apple Accounts. A free Apple Account is enough.",
     openXcode: "Open Xcode",
     personalTeam: "{{name}} · Personal Team",
     unlockText: "Unlock the iPhone and keep it unlocked for a moment.",
     devModeHint: "It shows in Settings only after a Mac pairs with the iPhone. This {{device}} did that.",
     helperText: "This {{device}} builds it and renews it every 7 days. The first time, trust it on the iPhone.",
-    helperHint:
-      "Settings\u00a0›\u00a0General\u00a0›\u00a0VPN & Device Management, tap your Apple Account, then Trust. Renewing needs Xcode signed in.",
+    helperHint: "Settings › General › VPN & Device Management, tap your Apple Account, then Trust. Renewing needs Xcode signed in.",
     helperBuilding: "Building the test helper…",
     qr: "Scan with the iPhone to see these steps there.",
     qrLabel: "QR code that opens these steps on the iPhone",
     tip: "Keep it ready around the clock",
-    tipHint:
-      "For a test iPhone that stays plugged in: Auto-Lock Never, automatic updates off, no passcode, and this {{device}} on power.",
-    progress: "iPhone setup",
+    tipHint: "For a test iPhone that stays plugged in: Auto-Lock Never, automatic updates off, no passcode, and this {{device}} on power.",
+    progress: "iPhone setup"
   },
   cover: {
+    retry: "Try again",
     offline: "No internet connection · trying again…",
     unreachable: "Can't reach {{host}} · trying again…",
     starting: "Starting LazyAgents on this {{device}}…",
-    migrating: "Updating LazyAgents on this {{device}}. This can take a minute.",
+    migrating: "Updating LazyAgents on this {{device}}…",
     stopped: "LazyAgents stopped on this {{device}}",
     failing: "LazyAgents isn't starting on this {{device}}",
     start: "Start it",
     copy: "Copy details",
     copied: "Copied",
-    retry: "Try again",
     openTailscale: "Open Tailscale",
     otherServer: "Use another server",
-    stuck: "LazyAgents didn't open. Try again, or see the page as it is.",
-    /** Something other than LazyAgents answers at the server's address (another program, an error page). */
+    stuck: "The page didn't open.",
     notAppTitle: "{{host}} isn't answering as LazyAgents",
-    notAppLine: "Something else answers at this address now. Check that LazyAgents runs there, or use another server.",
     showAnyway: "Show it anyway",
     copyFailed: "Couldn't copy",
-    /** Stopped by the person to stay stopped (until Start, or until a time). */
     held: "LazyAgents is stopped on this {{device}} until you start it.",
     heldUntil: "LazyAgents is stopped on this {{device}}. It comes back by itself at {{time}}.",
     startNow: "Start now",
-    /** Another server of the app's list, by its name. */
     openOther: "Open {{server}}",
-    /** A workspace on someone's private network (Tailscale) that this computer can't reach now (ADR 0265). */
     privateTitle: "{{org}} is on the private network",
     privateTitleAny: "This workspace is on the private network",
-    privateLine: "And the network is off on this {{device}}. Turn it on and the workspace opens by itself.",
-    privateMissing:
-      "And Tailscale, the private network, isn't on this {{device}} yet. Get it, sign in, and the workspace opens by itself.",
-    privateTray:
-      "And the network is off on this {{device}}. Turn it on from Tailscale's icon by the clock, and the workspace opens by itself.",
-    privateElsewhere:
-      "And the network is off on this {{device}}. Turn Tailscale on, and the workspace opens by itself.",
+    privateLine: "Tailscale is off on this {{device}}.",
+    privateMissing: "Tailscale isn't on this {{device}} yet.",
+    privateTray: "Tailscale is off on this {{device}}. Turn it on from its icon in the taskbar.",
+    privateElsewhere: "Tailscale is off on this {{device}}. Turn it on.",
     useOther: "Use another workspace",
-    getTailscale: "Download Tailscale",
+    getTailscale: "Download Tailscale"
   },
   menu: {
     about: "About LazyAgents",
@@ -1431,9 +1271,8 @@ export const desktopEn = {
     requests: "Access requests",
     bringAllToFront: "Bring all to front",
     help: "Help",
-    downloaded: "Download complete",
-  },
+    downloaded: "Download complete"
+  }
 };
 
-/** Every language of these strings has this shape (English is the source). */
 export type DesktopTranslations = Widen<typeof desktopEn>;

@@ -26,6 +26,7 @@ import {
   planSearchNames,
 } from "./no-ai";
 import {
+  accountModels,
   antigravityLabel,
   type BrainModelChoice,
   brainModelChoice,
@@ -90,11 +91,14 @@ const claudeFamily = (model: Model) =>
 const freeModel = (model: Model) => model.inputUsdPerMTok === 0 && model.outputUsdPerMTok === 0;
 
 export function modelDescription(t: TFunction, locale: string, model: Model) {
-  const family = claudeFamily(model);
+  const family = model.estimated ? undefined : claudeFamily(model);
   if (family) return t(`newAgent.modelDesc.${family}`);
   if (freeModel(model)) return t("newAgent.modelDesc.free");
   const fmt = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
-  return t("newAgent.modelDesc.other", { input: fmt(model.inputUsdPerMTok), output: fmt(model.outputUsdPerMTok) });
+  return t(model.estimated ? "newAgent.modelDesc.estimated" : "newAgent.modelDesc.other", {
+    input: fmt(model.inputUsdPerMTok),
+    output: fmt(model.outputUsdPerMTok),
+  });
 }
 
 /** A plan's model line, as the agent's page and the new agent's step say it: what it's for, sold as, or costs. */
@@ -309,12 +313,10 @@ export function brainPickOptions(
         },
       ];
     }
-    const modelsOn = (machineId: string, provider?: string | null) =>
-      brainModelChoices(
-        undefined,
-        on.find((m) => m.machineId === machineId)?.options.find((o) => o.kind === kind)?.models ?? [],
-        provider,
-      );
+    const modelsOn = (machineId: string, account?: AiAccounts["accounts"][number]) => {
+      const option = on.find((m) => m.machineId === machineId)?.options.find((o) => o.kind === kind);
+      return brainModelChoices(undefined, accountModels(option, account), account?.provider);
+    };
     return [
       ...on.flatMap((m) =>
         rows(
@@ -329,7 +331,7 @@ export function brainPickOptions(
           rows(
             { kind, choice, machineId: a.machineId, accountId: a.id, account: a.label },
             names ? `${name} · ${a.label} · ${a.computer}` : `${name} · ${a.label}`,
-            modelsOn(a.machineId, a.provider),
+            modelsOn(a.machineId, a),
           ),
         ),
     ];
@@ -435,9 +437,11 @@ export function modelRows(
   plan: CodingPlan | undefined,
 ): ModelRow[] {
   const option = view.options.find((o) => o.kind === view.brain);
-  const chosen = brainModelChoice(view.brain, plan, view.effectiveModel ?? option?.defaultModel ?? "");
-  const provider = view.accounts?.find((a) => a.id === view.account)?.provider;
-  const models = brainModelChoices(plan, option?.models ?? [], provider);
+  const account = view.accounts?.find((a) => a.id === view.account);
+  const models = brainModelChoices(plan, accountModels(option, account), account?.provider);
+  const fallback =
+    view.brain === "codex" && !models.some((m) => m.value === option?.defaultModel) ? AUTO : option?.defaultModel;
+  const chosen = brainModelChoice(view.brain, plan, view.effectiveModel ?? fallback ?? "");
   const cursorSays = view.brain === "cursor" && models.some((m) => m.inPlan);
   const rows: Omit<ModelRow, "checked">[] = [
     { value: AUTO, label: t("brain.auto.label"), sub: t("brain.auto.hint") },
@@ -470,15 +474,6 @@ export function modelInput(
   const defaultModel = view.options.find((o) => o.kind === view.brain)?.defaultModel;
   return { model: value === defaultModel ? null : value };
 }
-
-/** Those rows as a select's options: what each is under its name, grouped by maker where a plan has several. */
-export const modelRowOptions = (rows: readonly ModelRow[]) =>
-  rows.map((r) => ({
-    value: r.value,
-    label: r.label,
-    ...(r.sub ? { description: r.sub } : {}),
-    ...(r.maker ? { group: providerLabel(r.maker) } : {}),
-  }));
 
 /** A model of a coding plan's key, as "Usar em todos os agentes" lists it. */
 export interface KeyModel {

@@ -51,7 +51,6 @@ test("every page starts at the page's top and side: lists, Settings, the wiki, t
   expect(last(layout, ".page", "gap")).toBe("var(--space-4)");
   expect(declarations(layout, ".page--list").filter(([p]) => p === "gap")).toEqual([]);
   for (const [sheet, column] of [
-    ["pages/approvals.css", ".ap__main"],
     ["pages/issues.css", ".issues__main"],
     ["pages/threads.css", ".threads__main"],
     ["pages/routines.css", ".routines__main"],
@@ -72,10 +71,13 @@ test("every page starts at the page's top and side: lists, Settings, the wiki, t
   expect(last(split, ".settings__body", "padding")).toBe("var(--page-top) var(--page-x) 96px var(--bleed)");
   const wiki = await read("pages/wiki.css");
   expect(last(topLevel(wiki), ".wiki__center", "padding")).toBe("var(--page-top) var(--page-x) 96px");
-  // The wiki's bar starts on the page's top and sticks there, its face reaching over the room above it.
+  // The wiki's bar starts on the page's top and sticks there, its face reaching over the room above it (and under the
+  // crumbs' ring room before them).
   expect(last(topLevel(wiki), ".wiki-top", "top")).toBe("0");
   expect(declarations(wiki, ".wiki-top").filter(([p]) => p === "margin-top")).toEqual([]);
-  expect(last(topLevel(wiki), ".wiki-top::before", "inset")).toBe("calc(-1 * var(--page-top)) 0 0");
+  expect(last(topLevel(wiki), ".wiki-top::before", "inset")).toBe(
+    "calc(-1 * var(--page-top)) 0 0 calc(-2 * var(--ring-room))",
+  );
   expect(declarations(wiki, ".wiki-top").filter(([p]) => p === "background")).toEqual([]);
   const calendar = await read("pages/calendar.css");
   expect(last(topLevel(calendar), ".cal-page__header", "padding")).toBe("var(--page-top) var(--page-x) 16px");
@@ -96,13 +98,8 @@ test("every page starts at the page's top and side: lists, Settings, the wiki, t
   );
 });
 
-test("your name and @ wrap whole on the account menu's top, under your face; in the sidebar the name keeps one line", async () => {
+test("in the sidebar your name keeps one line", async () => {
   const layout = topLevel(await read("layout.css"));
-  // The face floats: the words beside it go on under it at the menu's width, a long @ breaking anywhere.
-  expect(last(layout, ".profile-menu__head", "display")).toBe("flow-root");
-  expect(last(layout, ".profile-menu__head", "overflow-wrap")).toBe("anywhere");
-  expect(last(layout, ".profile-menu__head>.ac-face-edit", "float")).toBe("left");
-  expect(last(layout, ".profile-menu__head>.list-col", "display")).toBe("block");
   // The account row at a team's foot and a personal workspace's top row: the name on one line, cut to an ellipsis
   // (the button's label and title say it whole), so the face never stands beside more than it and your line.
   for (const selector of [".sidebar__user-name", ".sidebar__org-name"]) {

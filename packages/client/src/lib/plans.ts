@@ -1,3 +1,4 @@
+import { codexModels } from "@agenteschat/providers/catalog";
 import {
   CODING_PLANS,
   type CodingPlan,
@@ -9,7 +10,7 @@ import {
   planOf,
 } from "@agenteschat/providers/plans";
 import type { TFunction } from "i18next";
-import type { AgentBrain, BrainOption } from "../api/types";
+import type { AgentBrain, BrainModelOption, BrainOption, MachineAccount } from "../api/types";
 import { agentGrammar } from "./grammar";
 import { isAuto } from "./providers";
 
@@ -30,6 +31,29 @@ const planChoice = (m: PlanModel, value: string): BrainModelChoice => ({
   ...(m.maker ? { maker: m.maker } : {}),
   ...(m.images === false ? { images: false as const } : {}),
 });
+
+/** A named ChatGPT login never borrows the machine's own list. Older servers only sent the catalog. */
+export function accountModels(option?: BrainOption, account?: MachineAccount): BrainModelOption[] {
+  if (option?.kind === "codex" && account?.kind === "codex" && account.codexModelIds !== undefined)
+    return codexModels(account.codexModelIds?.map((id) => ({ id })));
+  return option?.models ?? [];
+}
+
+/** A saved model can disappear from a listing. Only reconsider it on a switch to a different login. */
+export function resetCodexModel(
+  next: Pick<MachineAccount, "kind" | "id" | "codexModelIds"> | undefined | null,
+  previous: string | null | undefined,
+  model: string | null | undefined,
+) {
+  return (
+    next?.kind === "codex" &&
+    next.id !== previous &&
+    !!next.codexModelIds?.length &&
+    !!model &&
+    !isAuto(model) &&
+    !next.codexModelIds.includes(model)
+  );
+}
 
 /** How OpenCode's CLI names a model of the Go plan, which an OpenCode key runs (`OPENCODE_API_KEY`, as models.dev says). */
 export const opencodeGoModel = (id: string) => `opencode-go/${id}`;

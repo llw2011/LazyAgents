@@ -5,8 +5,8 @@ import { MAIL_BRANDS } from "@agenteschat/client/lib/mail";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AskAiView, AskListView, AskMarks, MoreAisView } from "@/features/onboarding/AskSheet";
-import { appsLine, zoneLabel } from "@/features/onboarding/logic";
+import { AskAiView, AskListView, MoreAisView } from "@/features/onboarding/AskSheet";
+import { appsLine, stepProgress, zoneLabel } from "@/features/onboarding/logic";
 import {
   AgentScreen,
   AreaScreen,
@@ -15,7 +15,6 @@ import {
   PlanScreen,
   PurposeScreen,
   planWords,
-  stepProgress,
 } from "@/features/onboarding/screens";
 import { areaAgent, type StepApp } from "@/features/onboarding/steps";
 import { agentLook } from "@/features/shared/logic";
@@ -170,7 +169,6 @@ export function PreviewOnboardingArea() {
       onArea={() => {}}
       onOther={() => {}}
       busy={false}
-      askMarks={<AskMarks />}
     />
   );
 }

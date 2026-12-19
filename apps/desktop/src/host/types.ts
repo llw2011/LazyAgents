@@ -1,4 +1,5 @@
 import type { OsPermission } from "@agenteschat/adapters/machine-protocol";
+import type { AppProgram, AppProgramInfo } from "@agenteschat/adapters/runner-control";
 import type { ServerCheck } from "@agenteschat/client/lib/server";
 import type { HelloLine } from "../control/client";
 import type { Health, NotifyPermission } from "../control/essentials";
@@ -275,6 +276,8 @@ export interface Host {
   onBadge(cb: (counts: BadgeCounts) => void): () => void;
   /** The server here (`local_server.rs`): whether this build carries it, what `~/.lazyagents` holds, its state. */
   localServer(): Promise<LocalServerStatus>;
+  /** Inspect the computer, or prepare just the programs chosen here, even before the first workspace. */
+  appPrograms(install: AppProgram[]): Promise<AppProgramInfo[]>;
   onLocalServer(cb: (status: LocalServerStatus) => void): () => void;
   /**
    * "Run LazyAgents on this computer": sets it up, starts it, makes the owner, makes this computer its agents'

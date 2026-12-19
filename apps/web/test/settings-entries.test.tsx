@@ -27,15 +27,16 @@ const tabs = () => [...document.querySelectorAll(`${STRIP} [role="tab"]`)].map((
 const chosen = () => document.querySelector(`${STRIP} [role="tab"][aria-selected="true"]`)?.textContent;
 
 describe("the list", () => {
-  test("a self-hosted team's: seven entries with no group names, then Advanced, closed, with Devices under it", async () => {
-    await go("settings", seedState());
+  test("a self-hosted team's: eight entries with no group names, then Advanced, closed, with Devices under it", async () => {
+    await go("settings", seedState({ authConfig: { cloud: false } }));
     expect(rows()).toEqual([
       "Sua conta",
+      "Aparência",
       "Workspace",
       "Pessoas",
       "Cargos",
       "IA e uso",
-      "Conectores",
+      "Aplicativos",
       "Cofre",
       "Avançado",
     ]);
@@ -43,20 +44,38 @@ describe("the list", () => {
     const advanced = within(nav()).getByRole("button", { name: "Avançado" });
     expect(advanced.getAttribute("aria-expanded")).toBe("false");
     await act(async () => fireEvent.click(advanced));
-    expect(rows().slice(8)).toEqual([
+    expect(rows().slice(9)).toEqual([
       "Dispositivos",
       "Armazenamento",
       "Importar e exportar",
       "Auditoria",
-      "Sobre o LazyAgents",
+      "Sobre o agentes.chat",
     ]);
   });
 
+  test("on agentes.chat Cloud Devices is the last entry, and Advanced holds the rest", async () => {
+    await go("settings", seedState({ authConfig: { cloud: true } }));
+    expect(rows()).toEqual([
+      "Sua conta",
+      "Aparência",
+      "Workspace",
+      "Pessoas",
+      "Cargos",
+      "IA e uso",
+      "Aplicativos",
+      "Cofre",
+      "Dispositivos",
+      "Avançado",
+    ]);
+    await act(async () => fireEvent.click(within(nav()).getByRole("button", { name: "Avançado" })));
+    expect(rows().slice(10)).toEqual(["Armazenamento", "Importar e exportar", "Auditoria"]);
+  });
+
   test("a member keeps the entries they open, each with only their tabs", async () => {
-    const state = seedState();
+    const state = seedState({ authConfig: { cloud: true } });
     if (state.me?.organizations[0]) state.me.organizations[0].role = "member";
     await go("settings/connectors", state);
-    expect(rows()).toEqual(["Sua conta", "Pessoas", "IA e uso", "Conectores", "Cofre", "Avançado"]);
+    expect(rows()).toEqual(["Sua conta", "Aparência", "Pessoas", "IA e uso", "Aplicativos", "Cofre", "Dispositivos"]);
     expect(tabs()).toEqual([]);
   });
 
@@ -84,6 +103,7 @@ describe("every old address opens its new home", () => {
     ["notifications", "Sua conta", "Notificações"],
     ["approvals", "Sua conta", "Aprovações"],
     ["apps", "Sua conta", "Apps de IA"],
+    ["appearance", "Aparência", undefined],
     ["general", "Workspace", "Geral"],
     ["media", "Workspace", "GIFs e figurinhas"],
     ["voice", "Workspace", "Voz"],
@@ -91,18 +111,18 @@ describe("every old address opens its new home", () => {
     ["invites", "Pessoas", "Convites"],
     ["roles", "Cargos", undefined],
     ["usage", "IA e uso", undefined],
-    ["connectors", "Conectores", "Conectores e MCPs"],
+    ["connectors", "Aplicativos", "Aplicativos"],
     ["vault", "Cofre", undefined],
-    ["access", "Conectores", "Agentes e acesso"],
+    ["access", "Aplicativos", "Agentes e acesso"],
     ["devices", "Dispositivos", undefined],
     ["storage", "Armazenamento", undefined],
     ["import", "Importar e exportar", undefined],
     ["audit", "Auditoria", undefined],
-    ["about", "Sobre o LazyAgents", undefined],
+    ["about", "Sobre o agentes.chat", undefined],
   ];
   for (const [section, entry, tab] of homes)
     test(`/settings/${section} → ${entry}${tab ? ` › ${tab}` : ""}`, async () => {
-      const { router } = await go(`settings/${section}`, seedState());
+      const { router } = await go(`settings/${section}`, seedState({ authConfig: { cloud: false } }));
       expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/${section}`);
       expect(marked()).toBe(entry);
       expect(chosen()).toBe(tab);
@@ -110,7 +130,7 @@ describe("every old address opens its new home", () => {
 
   test("the tabs of an entry are its sections, and a tab opens that section's address", async () => {
     const { router } = await go("settings/account");
-    expect(tabs()).toEqual(["Perfil", "Notificações", "Apps do LazyAgents", "Aprovações", "Apps de IA"]);
+    expect(tabs()).toEqual(["Perfil", "Notificações", "Apps do agentes.chat", "Aprovações", "Apps de IA"]);
     await act(async () => fireEvent.mouseDown(screen().getByRole("tab", { name: "Notificações" }), { button: 0 }));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/notifications`);
@@ -120,8 +140,8 @@ describe("every old address opens its new home", () => {
     expect(screen().getByRole("tab", { name: "Notificações" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  test("billing stands under IA e uso, and its own address marks that entry", async () => {
-    const state = seedState({ authConfig: { billingUrl: "https://billing.example.com" } });
+  test("billing stands under IA e uso: its own address opens that page, at it, and marks that entry", async () => {
+    const state = seedState({ authConfig: { cloud: true, billingUrl: "https://billing.example.com" } });
     await go("settings/usage", state);
     expect(screen().getByRole("heading", { level: 2, name: "Plano e cobrança" })).toBeTruthy();
     cleanup();
@@ -135,7 +155,7 @@ describe("every old address opens its new home", () => {
       // The entry marked is the page shown: IA e uso's, its Plano e cobrança brought into view.
       expect(marked()).toBe("IA e uso");
       expect(screen().getByRole("heading", { level: 2, name: "IA e uso" })).toBeTruthy();
-      // The part, around its own card of the same name.
+      // The part: its card, named by the card's title.
       const part = screen().getAllByRole("region", { name: "Plano e cobrança" })[0] as HTMLElement;
       await settle(4);
       expect(scrolled).toContain(part);

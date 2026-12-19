@@ -268,6 +268,19 @@ export const Machine = z
         description:
           "Whether the agent browser can run there (protocol 12, ADR 0040); null when its runner doesn't report it. Turned on by the person at the computer (`access.tools.browser`).",
       }),
+    desktop: z
+      .object({
+        available: z.boolean(),
+        reason: z.string().nullable().openapi({ description: "Why it can't, from the runner (what to install)." }),
+        code: z.string().nullable().openapi({
+          description: "That reason as a code the apps word (`desktop_install`…); null from older runners.",
+        }),
+      })
+      .nullable()
+      .openapi({
+        description:
+          "Whether the agents' desktops can run there (protocol 18, ADR 0058). Null when its runner doesn't report it.",
+      }),
     desktopUse: z
       .object({
         available: z.boolean(),
@@ -591,9 +604,14 @@ const ComputerQueue = z
           description:
             "Who it waits for: for the head, the running turn expected to end first; behind it, the agents ahead in line.",
         }),
+        since: z.string().nullable().openapi({ description: "When it started waiting for room; null: not known." }),
         ...QueueAccess,
       }),
     ),
+    full: z.boolean().openapi({
+      description:
+        "A provider's computer, not away, where a run waits because its memory is short: a bigger computer would shorten the wait. Never for a sign-in's limit, the spacing between agents' asks, or a line held by either.",
+    }),
   })
   .openapi("ComputerQueue");
 

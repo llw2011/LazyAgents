@@ -8,7 +8,7 @@ import type { PageLayout, PageLayoutRequest, PageSnapshot } from "./page-layout"
  */
 
 /** Bumped on breaking changes; the server refuses runners older than `MIN_RUNNER_PROTOCOL`. */
-export const MACHINE_PROTOCOL_VERSION = 110;
+export const MACHINE_PROTOCOL_VERSION = 114;
 export const MIN_RUNNER_PROTOCOL = 1;
 /** From this protocol on, requests carry `agent` and each agent works in its own folder. */
 export const AGENT_FOLDERS_PROTOCOL = 2;
@@ -1027,6 +1027,37 @@ export const EXEC_BACKGROUND_PROTOCOL = 109;
  * says so with a `session_fresh` event. An older runner ignores the field; the server sends it to no older runner.
  */
 export const FRESH_PROMPT_PROTOCOL = 110;
+/**
+ * `executors.claude.models` and `executors.codex.models`: what the CLI itself lists (Claude Code's stream-json
+ * `initialize`, Codex's app-server `model/list`), so a model newer than our catalog shows. An older runner sends none,
+ * and the pickers show the catalog's; the server gates nothing on it.
+ */
+export const CLI_MODEL_LISTS_PROTOCOL = 111;
+/**
+ * From this protocol on, a Claude login for all agents that ran on Claude's own login (`cli_login`) may sign in again
+ * with a token (`begin` with `again` and `method: "setup_token"`): its sign-in's user and store go, and the folder
+ * starts over the token's way. The server asks only for a login signed out on a computer that doesn't offer `cli_login`;
+ * the runner refuses it with `SHARED_LOGIN_STARTING` while its check settles. A `cli_login` sign-in it can't run is
+ * refused with `SHARED_LOGIN_STARTING` or `SHARED_LOGIN_OFF`. An older runner refuses a switch ("signs in another
+ * way"); the server asks no older runner, and tells a person signing in again on one to update it.
+ */
+export const CLAUDE_RELOGIN_TOKEN_PROTOCOL = 112;
+/**
+ * From this protocol on: `search` looks for a pattern in the files under a path, on the computer, with `read`'s checks
+ * on every file it reaches. The server asks no computer below it.
+ */
+export const SEARCH_PROTOCOL = 113;
+/**
+ * From this protocol on: `browser.captcha.detect` derives a bounded challenge from the active tab's live widget, and
+ * `browser.captcha.apply` puts its one-use artifact into that same widget when the engine's attempt and fresh state
+ * still match. `hello.browser.captcha` says whether this runner serves them. Solution text and browser user agents
+ * never appear in either reply. The server asks no older runner, which retains manual challenge handling.
+ */
+export const BROWSER_CAPTCHA_PROTOCOL = 114;
+/** The most UTF-8 bytes one serialized CAPTCHA challenge takes. */
+export const CAPTCHA_DESCRIPTOR_MAX_BYTES = 4096;
+/** `search`: the most matching lines one call answers, and the most lines of context around each. */
+export const SEARCH_LIMITS = { maxResults: 200, contextLines: 5 } as const;
 /** `browser.picture`: its width, its JPEG quality, and the most bytes it takes (a larger one isn't sent). */
 export const BROWSER_PICTURE = { width: 640, quality: 50, maxBytes: 64 * 1024 } as const;
 /** Most servers a computer reports, most Vault keys one server takes, and most tools reported or hidden per server. */
@@ -1231,7 +1262,7 @@ export const isTerminalKeep = (v: unknown): v is string => typeof v === "string"
 export const ROOM_FREED_PROTOCOL = 69;
 
 /**
- * `clis.check`: the named coding CLI (all on older clients) looked up again now, the PATH read again first (the apps' "I installed it, check again").
+ * `clis.check`: the coding CLIs looked up again now, the PATH read again first (the apps' "I installed it, check again").
  * `cli.install`: the person who paired the computer installs a coding CLI there from the apps, through its vendor's
  * official installer, run as that person. The server sends a program id from `INSTALLABLE_CLIS`, never a command: the
  * runner holds the installers. Older runners answer `bad_request`: the server asks none of them.
@@ -1762,6 +1793,8 @@ export interface RunnerAccountInfo {
   email?: string;
   /** `pro`, `max`, `ultra`, `team`, `enterprise`… from what the CLI says. */
   plan?: string;
+  /** Only the ids visible to this ChatGPT login. Never the raw cache, account identity or instructions. */
+  codexModels?: { at: string; ids: string[] };
   /** Protocol 19: the plan's usage limits, as last seen. */
   usage?: PlanUsage;
   /** Protocol 20: a key account's coding plan (`zai`, `kimi`…); absent for the CLI's own sign-in. */
@@ -2143,7 +2176,7 @@ export const CHROME_FAILURES = {
   missingChromium:
     "Google Chrome isn't installed on this computer, and Google makes none for Linux on ARM: install Chromium on it (sudo apt install chromium on Debian, sudo snap install chromium on Ubuntu), then try again.",
   missingServer:
-    "Google Chrome isn't installed on this computer. Its admin should run the LazyAgents installer on it again.",
+    "Google Chrome isn't installed on this computer. Its admin should run the agentes.chat installer on it again.",
   start: "Google Chrome didn't start on this computer.",
   profile: "The agent's browser profile on this computer didn't open. Try again in a minute.",
   outdated:
@@ -2214,6 +2247,8 @@ export interface RunnerBrowserInfo {
   chromeMissing?: true;
   /** `chrome` is the runner's own Chrome for Testing, fetched since the computer has no browser of its own (protocol 101). */
   chromeForTesting?: true;
+  /** Protocol 114: the private browser bridge serves `browser.captcha.detect` and `browser.captcha.apply`. */
+  captcha?: true;
 }
 
 /** `hello.desktop` (protocol 18): whether this machine can run the agents' desktops. */
@@ -2746,6 +2781,8 @@ export const MACHINE_CLOSE = {
   timeout: 4408,
   replaced: 4409,
   outdated: 4426,
+  /** Standard "try again later": too many hellos at once here; the reason carries `retry-after=`. */
+  busy: 1013,
 } as const;
 /** The close code a runner sends when it stops for good (its service stopped, the app quit), not a lost link. */
 export const RUNNER_STOPPED_CLOSE = 4000;
@@ -2922,7 +2959,7 @@ export interface RunnerExecutorInfo {
    * says. Protocol 39, `opencode`: the models `opencode models` lists (`provider/model`), `free` on OpenCode's free tier.
    * Protocol 43, `grok`: the models `grok models` lists. Protocol 44, `antigravity`: the models `agy models` lists.
    * Protocol 89, `devin`: the model families `devin models list` lists to the accounts signed in here.
-   * `codex`: the optional list returned by an explicit check of the computer's CLI.
+   * `CLI_MODEL_LISTS_PROTOCOL`, `claude` and `codex`: what the CLI itself lists.
    */
   models?: CursorModelInfo[];
   /** `LOCAL_MCP_PROTOCOL`, `claude`: the owner's user-scope MCP servers (`~/.claude.json`), names only. */
@@ -2948,6 +2985,10 @@ export interface CursorModelInfo {
   contextWindow?: number;
   /** Devin, on the runner only (never sent): its variants' ids, the CLI's default first (`devinVariant`). */
   variants?: string[];
+  /** Claude Code (`CLI_MODEL_LISTS_PROTOCOL`): the model an alias runs now (`opus` → `claude-opus-5-5`). */
+  resolved?: string;
+  /** Claude Code: one of its older models, listed apart from its main ones. */
+  overflow?: boolean;
 }
 
 /** Most models kept from `agent models` (and a Devin account's families, ADR 0253), and their longest id and label. */
@@ -3150,6 +3191,12 @@ export type WireBrainEvent =
       resumed: boolean;
     }
   /**
+   * Something the brain's CLI refused on its own, before it ran or reached the runner's bridge (Codex's automatic
+   * approval review, an MCP call Codex declined): `by` who refused it, `tool` what was refused and `label` on what
+   * (masked), `why` the CLI's own reason, cut. Kept on the run's trail (`brain_refused`). An older server drops it.
+   */
+  | { type: "refused"; by: BrainRefusedBy; tool: string; label?: string; why?: string }
+  /**
    * How a call of the brain's own that runs subagents goes while they work (Claude Code's `Agent`, `Task` and
    * `Workflow`, ADR 0215), by that call's id: its subagent's latest call (`step`: the tool, and its input cut as a
    * `tool_call`'s when the CLI shows it), how many calls it made so far, a workflow's agents, and `ended` once it is
@@ -3164,6 +3211,12 @@ export type WireBrainEvent =
       agents?: WireWorkflowAgent[];
       ended?: { failed?: boolean };
     };
+
+/** Who refused a call of the brain's own (`refused`): Codex's automatic approval review, or Codex itself. */
+export const BRAIN_REFUSED_BY = ["auto_review", "codex"] as const;
+export type BrainRefusedBy = (typeof BRAIN_REFUSED_BY)[number];
+/** How much of a refusal's own reason (`refused.why`) is kept. */
+export const BRAIN_REFUSED_WHY = 500;
 
 /** Where a stalled brain turn was (`stalled`). */
 export const BRAIN_STALL_PHASES = ["model", "compacting", "tool"] as const;
@@ -3680,6 +3733,8 @@ export interface MachineAgent {
   handle: string;
   name: string;
   look?: { color?: string; eyes?: string; accessory?: string };
+  /** The workspace's accent "#rrggbb" (ADR 0193), the color of an agent with none of its own. Absent: the default blue. */
+  accent?: string;
   /** Protocol 33: language of the responsible person; absent falls back to English. */
   locale?: string;
   /** Protocol 20: the account on this machine it thinks with (system mode lends its folder to the agent's user). */
@@ -3844,6 +3899,14 @@ export interface RunnerHolds {
   ended: { id: string; reason: HoldEnd }[];
 }
 
+/** A line `search` found (`context`: one shown around a match). `path` as `list` gives it. */
+export interface FileMatch {
+  path: string;
+  line: number;
+  text: string;
+  context?: true;
+}
+
 export interface FileEntry {
   /** Relative to the workspace. */
   path: string;
@@ -3897,6 +3960,33 @@ export interface CommitAuthor {
   email: string;
 }
 
+/** A CAPTCHA challenge derived from the active tab. Its random instance never names the provider's response artifact. */
+export type BrowserCaptchaKind = "hcaptcha_standard" | "recaptcha_v2" | "recaptcha_v3" | "turnstile";
+export interface BrowserCaptchaDescriptor {
+  kind: BrowserCaptchaKind;
+  /** The web document's origin and complete address at detection time. */
+  origin: string;
+  pageUrl: string;
+  sitekey: string;
+  /** ReCAPTCHA v3's live action; no other kind takes one. */
+  action?: string;
+  /** One-use random binding of the widget, its document, and the SHA-256 challenge fingerprint. */
+  widget: {
+    id: string;
+    fingerprint: string;
+    expiresAt: number;
+  };
+}
+/** `browser.captcha.apply`: the engine's attempt and the artifact it made for this exact detection. */
+export interface BrowserCaptchaApplyRequest {
+  attemptId: string;
+  expectedFingerprint: string;
+  widgetId: string;
+  token: string;
+  userAgent?: string;
+  expiresAt: number;
+}
+
 /** What the server asks. Paths are always relative to the workspace (the agent's folder when `agent` is set). */
 export type MachineRequest = (
   | {
@@ -3922,6 +4012,17 @@ export type MachineRequest = (
   /** `internal`: the platform's own file (the script run_code writes before running it), kept out of the Activity. */
   | { op: "write"; path: string; base64: string; internal?: boolean }
   | { op: "list"; path: string; depth: number }
+  /** `SEARCH_PROTOCOL`: `pattern` as written, or a JavaScript regular expression with `regex`; `glob` on file names. */
+  | {
+      op: "search";
+      path: string;
+      pattern: string;
+      regex?: boolean;
+      glob?: string;
+      caseInsensitive?: boolean;
+      maxResults: number;
+      contextLines: number;
+    }
   | ({ op: "secret" } & SecretRequest)
   /** Protocol 13: sign-ins and accounts of the computer brains (ADR 0041). Not per agent. */
   | ({ op: "account" } & AccountRequest)
@@ -4044,6 +4145,10 @@ export type MachineRequest = (
   | { op: "browser.snapshot"; allowedDomains?: string[] }
   /** Protocol 107 (ADR 0040 §22): a small picture of the agent's page, or null; never starts its browser. */
   | { op: "browser.picture"; allowedDomains?: string[] }
+  /** Protocol 114: reads the current tab's supported CAPTCHA widget without starting or disturbing its browser. */
+  | { op: "browser.captcha.detect"; allowedDomains?: string[] }
+  /** Protocol 114: applies one expiring artifact to the still-current widget. `token` never appears in the reply. */
+  | ({ op: "browser.captcha.apply" } & BrowserCaptchaApplyRequest)
   /** Protocol 34: stops a browser profile's Chrome and removes its folder (the profile was deleted). */
   | { op: "browser.profile.delete" }
   /** Protocol 18: starts the agent's desktop; when it runs already, only marks it used (idempotent). */
@@ -4181,6 +4286,7 @@ export const MACHINE_OPS: readonly MachineOp[] = [
   "read",
   "write",
   "list",
+  "search",
   "push",
   "pull",
   "secret",
@@ -4210,6 +4316,8 @@ export const MACHINE_OPS: readonly MachineOp[] = [
   "browser.layout",
   "browser.snapshot",
   "browser.picture",
+  "browser.captcha.detect",
+  "browser.captcha.apply",
   "browser.profile.delete",
   "desktop.session.start",
   "desktop.session.stop",
@@ -4275,6 +4383,8 @@ export interface MachineReplies {
   read: { base64: string | null; size: number };
   write: { size: number };
   list: { entries: FileEntry[] };
+  /** Matching lines and the context around them, in file order; `truncated`: more were left out (the cap, or time). */
+  search: { hits: FileMatch[]; truncated: boolean };
   /** What was sent: the uploaded name (`report.pdf`, or `folder.zip`), bytes and SHA-256 (hex). */
   push: { name: string; size: number; sha256: string; contentType: string };
   /** What landed at the path: its bytes and SHA-256 (hex). */
@@ -4387,6 +4497,26 @@ export interface MachineReplies {
   "browser.snapshot": { snapshot: PageSnapshot };
   /** Protocol 107: base64. Null when there is nothing to show, or nothing that may be kept (ADR 0040 §22). */
   "browser.picture": { picture: { data: string; width: number; height: number } | null };
+  /** Protocol 114: `unsupported` names only the kind when the page exposes one but its shape isn't supported. */
+  "browser.captcha.detect":
+    | { status: "detected"; descriptor: BrowserCaptchaDescriptor }
+    | { status: "none" | "cleared" | "unsupported" | "ambiguous"; kind?: BrowserCaptchaKind | "unknown" };
+  /** Protocol 114: an application reports no token or user-agent text, and a refusal leaves the attempt retryable. */
+  "browser.captcha.apply": {
+    status: "applied" | "stale" | "refused";
+    reason?:
+      | "expired"
+      | "duplicate"
+      | "attempt"
+      | "fingerprint"
+      | "tab"
+      | "document"
+      | "origin"
+      | "sitekey"
+      | "widget"
+      | "user_agent"
+      | "unavailable";
+  };
   /** `started`: it wasn't running (a fresh desktop: whatever the agent saw on it before is gone). */
   "desktop.session.start": { display: number; width: number; height: number; startedAt: string; started: boolean };
   /** `false`: it wasn't running. */
@@ -4950,6 +5080,8 @@ export function parseCursorModels(v: unknown): CursorModelInfo[] {
       ...(m.inPlan === true ? { inPlan: true } : {}),
       ...(m.free === true ? { free: true } : {}),
       ...devinModelFields(m),
+      ...(isString(m.resolved) && /^[\w.:/-]{1,80}$/.test(m.resolved) ? { resolved: m.resolved } : {}),
+      ...(m.overflow === true ? { overflow: true } : {}),
     });
     if (out.length >= CURSOR_MODEL_LIMITS.models) break;
   }
@@ -4978,7 +5110,7 @@ export function parseExecutors(v: Record<string, unknown>): NonNullable<RunnerIn
       ...(authMethod ? { authMethod } : {}),
       ...(plan ? { plan } : {}),
     };
-    const models = name === "claude" ? [] : parseCursorModels(e.models);
+    const models = parseCursorModels(e.models);
     if (models.length) out[name] = { ...out[name], models } as RunnerExecutorInfo;
     const mcpServers = name === "claude" ? parseLocalMcpServers(e.mcpServers) : [];
     if (mcpServers.length) out[name] = { ...out[name], mcpServers } as RunnerExecutorInfo;
@@ -5032,6 +5164,19 @@ export const CLI_GIT_MISSING = "git_missing";
  */
 export const CLI_HOME_ONLY = "home_only";
 
+/** Keep a bounded list for one day. Expiry is checked on read, never by a scheduled probe. */
+export function parseCodexListing(value: unknown, now = Date.now()): RunnerAccountInfo["codexModels"] {
+  if (!isObject(value) || !Array.isArray(value.ids)) return undefined;
+  const at = isoOf(value.at);
+  if (!at || Date.parse(at) > now + 300_000 || Date.parse(at) < now - 86_400_000) return undefined;
+  const ids = new Set<string>();
+  for (const id of value.ids) {
+    if (isString(id) && /^[a-z0-9][\w.:/-]{0,79}$/i.test(id) && id.toLowerCase() !== "auto") ids.add(id);
+    if (ids.size === CURSOR_MODEL_LIMITS.models) break;
+  }
+  return ids.size ? { at, ids: [...ids] } : undefined;
+}
+
 /** `hello.accounts` (protocol 13): at most `MAX_MACHINE_ACCOUNTS`, ids and kinds checked, short words only. */
 export function parseAccounts(v: unknown[]): RunnerAccountInfo[] {
   const out: RunnerAccountInfo[] = [];
@@ -5039,6 +5184,7 @@ export function parseAccounts(v: unknown[]): RunnerAccountInfo[] {
     if (!isObject(a) || !isAccountId(a.id) || !isAccountKind(a.kind)) continue;
     const email = isString(a.email) && a.email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(a.email) ? a.email : undefined;
     const plan = isString(a.plan) && /^[\w.-]{1,40}$/.test(a.plan) ? a.plan : undefined;
+    const codexModels = a.kind === "codex" && a.loggedIn === true ? parseCodexListing(a.codexModels) : undefined;
     const usage = parsePlanUsage(a.usage);
     const provider = isPlanProviderWord(a.provider) ? a.provider : undefined;
     const keyHint = isString(a.keyHint) && /^[\x21-\x7e]{1,4}$/.test(a.keyHint) ? a.keyHint : undefined;
@@ -5051,6 +5197,7 @@ export function parseAccounts(v: unknown[]): RunnerAccountInfo[] {
       loggedIn: a.loggedIn === true,
       ...(email ? { email } : {}),
       ...(plan ? { plan } : {}),
+      ...(codexModels ? { codexModels } : {}),
       ...(usage ? { usage } : {}),
       ...(provider ? { provider } : {}),
       ...(keyHint ? { keyHint } : {}),
@@ -5302,6 +5449,17 @@ export function parseBrainEvent(v: unknown): WireBrainEvent | null {
         ...(isString(v.label) && v.label ? { label: v.label.slice(0, 200) } : {}),
         silentMs: num(v.silentMs),
         resumed: v.resumed === true,
+      };
+    }
+    case "refused": {
+      const by = BRAIN_REFUSED_BY.find((b) => b === v.by);
+      if (!by || !isString(v.tool) || !v.tool) return null;
+      return {
+        type: "refused",
+        by,
+        tool: v.tool.slice(0, BRAIN_LIMITS.toolName),
+        ...(isString(v.label) && v.label ? { label: v.label.slice(0, 200) } : {}),
+        ...(isString(v.why) && v.why ? { why: v.why.slice(0, BRAIN_REFUSED_WHY) } : {}),
       };
     }
     default:
@@ -5687,7 +5845,7 @@ export interface MissionMcpTool {
 }
 
 const RULES_START =
-  "You work on a LazyAgents mission. Read the files in .agentes/ first (mission.md, decisions.md, notes.md). Use the agentes tools: keep the plan with update_plan, report milestones with report, ask decisions only with ask_decision, and ask for a review with request_review when you have something to show. Write plan items, reports, decisions and reviews in the language the people use in the thread (the language of the mission goal), short and plain.";
+  "You work on an agentes.chat mission. Read the files in .agentes/ first (mission.md, decisions.md, notes.md). Use the agentes tools: keep the plan with update_plan, report milestones with report, ask decisions only with ask_decision, and ask for a review with request_review when you have something to show. Write plan items, reports, decisions and reviews in the language the people use in the thread (the language of the mission goal), short and plain.";
 const RULES_END =
   "Plan items are short outcomes in the people's language; never put tool names (request_review, upload_artifact and the like) in them. When every plan item is done, call complete_mission with what you delivered and what the person should check; don't keep working. Write what you learn and the next steps in .agentes/notes.md. When a tool tells you to stop and wait, end your turn.";
 
@@ -6112,6 +6270,7 @@ export function parseBrowserInfo(v: Record<string, unknown>): RunnerBrowserInfo 
     ...(code !== undefined ? { code } : {}),
     ...(v.chromeMissing === true ? { chromeMissing: true as const } : {}),
     ...(v.chromeForTesting === true ? { chromeForTesting: true as const } : {}),
+    ...(v.captcha === true ? { captcha: true as const } : {}),
   };
 }
 

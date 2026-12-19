@@ -37,6 +37,7 @@ import { errorHaptic, goBack, successHaptic } from "../shared/parts";
 import { SheetHostProvider, useSheet } from "../shared/SheetHost";
 import { overLimit, TextArea } from "../shared/TextArea";
 import { AccentRow } from "./AccentRow";
+import { CaptchaRecoverySwitch } from "./CaptchaSettingsScreen";
 import { missingIdeas, nameOnLeave, withIdea, zoneLabel } from "./logic";
 import { chooseAction, Gap, SettingsPage, Uploading } from "./parts";
 
@@ -444,6 +445,7 @@ export function GeneralScreen() {
           <Gap />
           {approvals}
           {mode}
+          <CaptchaRecoverySwitch />
           {contextPart}
         </>
       )}

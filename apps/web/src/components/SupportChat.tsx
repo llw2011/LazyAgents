@@ -10,8 +10,7 @@ import {
   widgetCloses,
   widgetToken,
 } from "@agenteschat/client/lib/support-chat";
-import { Button, CloseButton, EmptyState, Icon, PixelSpinner } from "@agenteschat/ui";
-import { Link } from "@tanstack/react-router";
+import { Button, type ButtonProps, CloseButton, EmptyState, PixelSpinner } from "@agenteschat/ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useEscClose } from "@/hooks/useEscClose";
@@ -22,6 +21,7 @@ import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { useTheme } from "@/lib/theme";
 import { useOrg } from "./org-context";
 import { SidePanel } from "./SidePanel";
+import { SupportLine } from "./Standing";
 
 /**
  * The support chat where this server has one (`AuthConfig.supportChat`), open while the address says `?support=chat`.
@@ -37,23 +37,27 @@ export function useSupportChat() {
   };
 }
 
-/** Chat with us: a quiet row at the sidebar's bottom, over Send feedback's, a link to this page with the chat open. */
-export function SupportChatRow() {
+/**
+ * "Chat with us" as a button beside words that send the person to us, opening the chat; `onOpen` first (a dialog it
+ * sits in closes). Where there is no chat here, how else to reach us.
+ */
+export function SupportChatButton({
+  onOpen,
+  ...button
+}: { onOpen?: () => void } & Omit<ButtonProps, "onClick" | "children">) {
   const { t } = useTranslation();
-  const { chat } = useSupportChat();
-  if (!chat) return null;
+  const { chat, show } = useSupportChat();
+  if (!chat) return <SupportLine />;
   return (
-    <div className="sidebar__feedback">
-      <Link
-        to="."
-        replace
-        search={((prev: Record<string, unknown>) => ({ ...prev, support: "chat" })) as never}
-        className="sidebar__item"
-      >
-        <Icon name="comment" />
-        <span className="sidebar__item-label">{t("supportChat.open")}</span>
-      </Link>
-    </div>
+    <Button
+      {...button}
+      onClick={() => {
+        onOpen?.();
+        show(true);
+      }}
+    >
+      {t("supportChat.open")}
+    </Button>
   );
 }
 

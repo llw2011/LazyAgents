@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { type CursorModelInfo, parseCursorModels } from "@agenteschat/adapters/machine-protocol";
+import { CURSOR_MODEL_LIMITS, type CursorModelInfo } from "@agenteschat/adapters/machine-protocol";
 import { CodexAppClient, codexAtLeast } from "./brain-codex-app";
 import { type CodexSignIn, codexAccountOf } from "./codex-sign-in";
 import { codexLaunch } from "./codex-windows";
@@ -14,15 +14,14 @@ export const CODEX_ACCOUNT_READ_MS = 15_000;
  * token): a ChatGPT sign-in with its plan, an API key, or a model provider of its own configuration that needs no
  * OpenAI sign-in, which `codex login status` can't tell from being signed out. Null when it couldn't say (a Codex
  * older than `CODEX_APP_MIN_VERSION`, no app-server, a timeout): the caller reads `codex login status` instead.
- * `env`: whose Codex home (`CODEX_HOME`) it reads; the computer's own by default.
+ * `env`: whose Codex home (`CODEX_HOME`) it reads; the computer's own by default. In the same session, `models`: what
+ * its `model/list` lists (`CLI_MODEL_LISTS_PROTOCOL`), none where it couldn't say.
  */
 export async function readCodexAccount(opts: {
   bin: string;
   version: string;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
-  /** Only an explicit CLI check needs a list. Account status alone never asks for models. */
-  includeModels?: boolean;
   timeoutMs?: number;
   spawn?: Spawn;
 }): Promise<(CodexSignIn & { models?: CursorModelInfo[] }) | null> {
@@ -58,9 +57,8 @@ export async function readCodexAccount(opts: {
     );
     client.notify("initialized");
     const signIn = codexAccountOf(await client.request("account/read", { refreshToken: false }, ms));
-    if (!opts.includeModels || !signIn) return signIn;
     const models = parseCodexModels(await client.request("model/list", {}, ms).catch(() => null));
-    return models.length ? { ...signIn, models } : signIn;
+    return signIn && models.length ? { ...signIn, models } : signIn;
   } catch {
     return null;
   } finally {
@@ -68,11 +66,16 @@ export async function readCodexAccount(opts: {
   }
 }
 
-/** The same bounded IDs and labels as the saved inventory. Codex can also return hidden entries. */
+/** Codex's `model/list` answer (`data[]`: `model`, `displayName`, `hidden`): the models it offers, hidden ones left out. */
 export function parseCodexModels(result: unknown): CursorModelInfo[] {
   const data = (result as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) return [];
-  return parseCursorModels(
-    data.filter((m) => m && m.hidden !== true).map((m) => ({ id: m.model ?? m.id, label: m.displayName })),
-  );
+  const out: CursorModelInfo[] = [];
+  for (const m of data as { model?: unknown; id?: unknown; displayName?: unknown; hidden?: unknown }[]) {
+    const id = m?.model ?? m?.id;
+    if (typeof id !== "string" || m.hidden === true) continue;
+    out.push({ id, ...(typeof m.displayName === "string" ? { label: m.displayName } : {}) });
+    if (out.length >= CURSOR_MODEL_LIMITS.models) break;
+  }
+  return out;
 }

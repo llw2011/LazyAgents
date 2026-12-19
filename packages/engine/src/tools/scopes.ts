@@ -182,8 +182,7 @@ export const BUILTIN_SCOPES: Record<string, { label: string; description: string
   },
   "browser:use": {
     label: "Use a browser",
-    description:
-      "Browse websites in its own browser on the agent's computer (logins kept per agent). Needs the browser turned on on that computer.",
+    description: "Browse in the agent's own browser or in tabs a person shares through the extension.",
   },
   "desktop:use": {
     label: "Use its desktop",
@@ -324,7 +323,7 @@ export function impliedByWrite(scope: string) {
   return m ? `${m[1]}:write` : null;
 }
 
-/** Scopes that "all tools" (`*`) doesn't cover: the agent's computer (commands, its browser, its desktop). */
+/** Computer access always needs separate explicit grants. */
 export const NOT_IN_ALL: ReadonlySet<string> = new Set(["sandbox:run", "sandbox:files", "browser:use", "desktop:use"]);
 
 export const isAllowed = (state: AccessState) => state === "granted" || state === "inherited";
@@ -423,8 +422,11 @@ export async function setAgentScopes(
     orgId,
     grants.map((g) => g.connectionId),
   );
+  const held = await freshGrantedKeys(db, orgId, agentId);
   for (const grant of grants) {
     if (grant.connectionId && mail.has(grant.connectionId)) continue;
+    // A built-in row the catalog has since dropped may be sent back as held (`setAgentAccess`).
+    if (!grant.connectionId && held.has(grantKey(null, grant.scope))) continue;
     const problem =
       (await builtinOnly(db, orgId, grant)) ?? (grant.connectionId ? await validate(db, orgId, grant) : null);
     if (problem) throw new ValidationError(problem);
@@ -443,7 +445,6 @@ export async function setAgentScopes(
           ne(schema.connectorConnections.ownerUserId, actorId),
         ),
       );
-    const held = await freshGrantedKeys(db, orgId, agentId);
     for (const g of grants)
       if (theirs.some((t) => t.id === g.connectionId) && !held.has(grantKey(g.connectionId, g.scope)))
         throw new ForbiddenError("Only its person gives a personal connection to an agent");

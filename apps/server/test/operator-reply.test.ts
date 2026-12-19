@@ -9,6 +9,7 @@ import {
   REPLY_TEMPLATES,
   REPLY_TEXT_MAX,
   renderEmail,
+  setRestrictionNotices,
   sweepSupportRequests,
 } from "@agenteschat/engine";
 import { createLogger } from "../src/logger";
@@ -297,9 +298,10 @@ test("each sentence and a free text reach the outbox for the account's address a
     expect(sent.map((m) => [m.to, m.subject])).toEqual([[["bia@example.com"], "Uma resposta ao seu pedido de ajuda"]]);
     expect(sent[0]?.text).toContain(`\n\n${IN_PORTUGUESE[template]}\n\n`);
     expect(sent[0]?.html).toContain('<html lang="pt-BR"');
-    // Who answers and how to answer back, and no word of an AI assistant when none wrote it.
-    expect(sent[0]?.text).toContain("\n\nRespondido por quem cuida do servidor do LazyAgents em localhost:3000.\n\n");
-    expect(sent[0]?.text).toContain(`\n\nPara responder, escreva para ${SUPPORT}.\n\n`);
+    // Who answers and how to answer back, in one line, and no word of an AI assistant when none wrote it.
+    expect(sent[0]?.text).toContain(
+      `\n\nRespondido por quem cuida do servidor do agentes.chat em localhost:3000. Para responder, escreva para ${SUPPORT}.\n\n`,
+    );
     expect(sent[0]?.text).not.toContain("assistente de IA");
   }
 
@@ -332,16 +334,14 @@ test("each sentence and a free text reach the outbox for the account's address a
       SUBJECT,
       "The export stopped at the size limit.",
       "It works again since this morning.",
-      "Answered by the people who run the LazyAgents server at localhost:3000.",
-      "An AI assistant wrote this answer.",
-      `To answer, write to ${SUPPORT}.`,
-      "You got this email because you asked for help on LazyAgents.\nSent by the LazyAgents server at localhost:3000.\n",
+      `An AI assistant wrote this answer for the people who run the agentes.chat server at localhost:3000. To answer, write to ${SUPPORT}.`,
+      "You got this email because you asked for help on agentes.chat.\nSent by the agentes.chat server at localhost:3000.\n",
     ].join("\n\n"),
   );
   expect(mail?.html).toContain(`<a class="ln-m" href="mailto:${SUPPORT}"`);
-  // Every configured host is attributed to its own operator, including a legacy upstream address.
+  // On agentes.chat's own server the same job names agentes.chat.
   const onCloud = renderEmail(job?.payload.template as EmailTemplate, emailArtAt("https://agentes.chat"));
-  expect(onCloud.text).toContain("\n\nAnswered by the people who run the LazyAgents server at agentes.chat.\n\n");
+  expect(onCloud.text).toContain("\n\nAn AI assistant at agentes.chat wrote this answer.");
 
   // A server with no address to write to names none.
   await forget();
@@ -353,8 +353,8 @@ test("each sentence and a free text reach the outbox for the account's address a
       SUBJECT,
       "The export stopped at the size limit.",
       "It works again since this morning.",
-      "Answered by the people who run the LazyAgents server at localhost:3000.",
-      "You got this email because you asked for help on LazyAgents.\nSent by the LazyAgents server at localhost:3000.\n",
+      "Answered by the people who run the agentes.chat server at localhost:3000.",
+      "You got this email because you asked for help on agentes.chat.\nSent by the agentes.chat server at localhost:3000.\n",
     ].join("\n\n"),
   );
   expect(plain?.html).not.toContain("mailto:");
@@ -454,12 +454,18 @@ test("the record: an event in the operator's feed and a line in the workspace's 
   ]);
   expect(JSON.stringify([await events(), await auditLines()])).not.toContain("canary");
 
-  // The entry attributes the answer to this server's operator.
-  expect(await outcome(call(reply(requests.byHand, { template: "received" })))).toBe(200);
+  // On agentes.chat's own server the line says so, for the apps to name who answered.
+  setRestrictionNotices("https://agentes.chat");
+  try {
+    expect(await outcome(call(reply(requests.byHand, { template: "received" })))).toBe(200);
+  } finally {
+    setRestrictionNotices(ORIGIN);
+  }
   expect((await auditLines()).at(-1)?.details).toEqual({
     template: "received",
     chars: 0,
     assistedByAi: true,
+    cloud: true,
   });
 });
 

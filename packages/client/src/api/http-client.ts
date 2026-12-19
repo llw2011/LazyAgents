@@ -1,3 +1,5 @@
+import type { PackageCard, PackageDetails } from "@agenteschat/tokens/agent-package";
+import { createCallsApi } from "../calls/api";
 import { createCodeApi } from "../code/api";
 import { createDashboardsApi } from "../dashboards/api";
 import type { ChatPrefs } from "../lib/chat-look";
@@ -82,6 +84,8 @@ import type {
   ApprovalsLevel,
   AppsList,
   ArchivedChannel,
+  ArchiveHandover,
+  ArchiveImpact,
   Artifact,
   ArtifactDetail,
   ArtifactFilters,
@@ -94,9 +98,13 @@ import type {
   BlockState,
   BrainMachine,
   BrowserHandoff,
+  BrowserPairing,
   BrowserProfile,
   CalendarEvent,
   CalendarRange,
+  CaptchaCancellation,
+  CaptchaPolicy,
+  CaptchaSettings,
   Channel,
   ChannelCard,
   ChannelMember,
@@ -133,6 +141,8 @@ import type {
   DirectMessage,
   DmRead,
   DriveFolder,
+  DriveLink,
+  DriveLinkInspection,
   EmailChange,
   EndpointCheck,
   EndpointModel,
@@ -224,6 +234,7 @@ import type {
   NoticePrefs,
   NotificationCount,
   NotificationPage,
+  OAuthStart,
   OpenConsult,
   Organization,
   OrgOverview,
@@ -254,12 +265,11 @@ import type {
   RoutineHook,
   RoutineRun,
   RoutineRunCall,
+  RoutineScriptDetail,
   RuleInfo,
   Run,
   RunConsultation,
   RunStep,
-  SandboxSettings,
-  ScheduleParse,
   ScopeGrant,
   SearchFilterInput,
   SearchHit,
@@ -305,12 +315,17 @@ import type {
   UndoAllResult,
   UnreadFile,
   UnreadTask,
+  UsageOverview,
   UsageQueue,
   UsageReport,
   WaitingList,
   WebhookSetup,
   WifiIphones,
   WifiPairing,
+  WikiGitConflictDetail,
+  WikiGitSync,
+  WikiGitSyncInput,
+  WikiGitSyncResult,
   WikiGraph,
   WikiImportResult,
   WikiPage,
@@ -373,6 +388,8 @@ const artifactQuery = (f: ArtifactFilters) => ({
   who: f.who,
   sort: f.sort && f.sort !== "recent" ? f.sort : undefined,
   folder: f.folderId === null ? "root" : f.folderId,
+  limit: f.limit,
+  counts: f.counts === false ? "0" : undefined,
 });
 
 /**
@@ -409,6 +426,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
           json: knows ? { knows } : {},
         }),
     },
+    agentPackages: {
+      review: (orgId, messageId) => request<PackageDetails>(`${org(orgId)}/agent-packages/${enc(messageId)}`),
+      decide: (orgId, messageId, decision, digest, choices) =>
+        request<{ channelId: string; card: PackageCard }>(`${org(orgId)}/agent-packages/${enc(messageId)}`, {
+          json: { decision, digest, ...(choices && { choices }) },
+        }),
+    },
     agentForYou: {
       get: (orgId, agentId, limit) =>
         request<AgentForYou>(`${org(orgId)}/agents/${enc(agentId)}/for-you`, { query: { limit } }),
@@ -433,6 +457,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
           `${org(orgId)}/channels/${enc(channelId)}/mute`,
           muted ? { method: "PUT", json: {} } : { method: "DELETE" },
         ),
+      markUnread: (orgId, channelId) =>
+        request<void>(`${org(orgId)}/channels/${enc(channelId)}/read`, { method: "DELETE" }),
       markThreadRead: (orgId, threadId) => request<void>(`${org(orgId)}/threads/${enc(threadId)}/read`, { json: {} }),
       unreadThreads: async (orgId) => unreadThreadsOf(await request<UnreadThreads>(`${org(orgId)}/unread-threads`)),
       markAllThreadsRead: async (orgId) =>
@@ -644,6 +670,12 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       removeConnection: (orgId, connectionId) =>
         request<void>(`${org(orgId)}/vault/connections/${enc(connectionId)}`, { method: "DELETE" }),
     },
+    captcha: {
+      get: (orgId) => request<CaptchaSettings>(`${org(orgId)}/captcha`),
+      save: (orgId, input) => request<CaptchaPolicy>(`${org(orgId)}/captcha`, { method: "PUT", json: input }),
+      cancel: (orgId, attemptId) =>
+        request<CaptchaCancellation>(`${org(orgId)}/captcha/${enc(attemptId)}/cancel`, { json: {} }),
+    },
     gifs: {
       search: (orgId, query) =>
         request<GifPage>(`${org(orgId)}/gifs`, {
@@ -662,7 +694,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     },
     reminders: {
       create: (orgId, input) => request<Reminder>(`${org(orgId)}/reminders`, { json: input }),
-      list: async (orgId) => (await request<{ reminders: Reminder[] }>(`${org(orgId)}/reminders`)).reminders,
       cancel: (orgId, reminderId) =>
         request<Reminder>(`${org(orgId)}/reminders/${enc(reminderId)}`, { method: "DELETE" }),
     },
@@ -794,7 +825,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<ViewSignInStatus>("/api/app/view/connect-ai/sign-in", { query: { loginId }, ...viewSession(session) }),
       connect: (session) => request<ViewConnect>("/api/app/view/connect", viewSession(session)),
       startConnect: (session) =>
-        request<{ url: string | null; connected: boolean }>("/api/app/view/connect/start", {
+        request<{ url: string | null; connected: boolean; via?: "computer" }>("/api/app/view/connect/start", {
           json: {},
           ...viewSession(session),
         }),
@@ -843,7 +874,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
             json: input,
           }),
         ),
-      get: (orgId) => request<Organization>(org(orgId)),
       deletionCode: (orgId) => request<CodeSent>(`${org(orgId)}/deletion/code`, { json: {} }),
       deleteWorkspace: async (orgId, input = {}) =>
         (await request<{ deletion: { dueAt: string } }>(`${org(orgId)}/deletion`, { json: input })).deletion,
@@ -911,7 +941,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       setSidebarToolOrder: async (orgId, order) =>
         (await request<{ order: SidebarItem[] }>(`${org(orgId)}/me/sidebar/tools`, { method: "PUT", json: { order } }))
           .order,
-      update: (orgId, input) => request<void>(org(orgId), { method: "PATCH", json: input }),
       members: async (orgId) => (await request<{ members: Member[] }>(`${org(orgId)}/members`)).members,
       changeRole: (orgId, userId, role, via) =>
         request<void>(`${org(orgId)}/members/${enc(userId)}`, {
@@ -929,8 +958,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
       invitations: async (orgId) =>
         (await request<{ invitations: Invitation[] }>(`${org(orgId)}/invitations`)).invitations,
-      invite: (orgId, input) =>
-        request<{ invitation: Invitation; url: string }>(`${org(orgId)}/invitations`, { json: input }),
       revokeInvitation: (orgId, id) => request<void>(`${org(orgId)}/invitations/${enc(id)}`, { method: "DELETE" }),
       previewInvitation: (token) => nullOn(404, () => request<InvitationPreview>(`/api/app/invitations/${enc(token)}`)),
       invitationState: (token) =>
@@ -966,6 +993,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         ),
       usageReport: (orgId, since) => request<UsageReport>(`${org(orgId)}/usage/report`, { query: { since } }),
       planUsage: (orgId) => request<OrgPlanUsage>(`${org(orgId)}/usage/plans`),
+      usageOverview: (orgId, period, account) =>
+        request<UsageOverview>(`${org(orgId)}/usage/overview`, { query: { period, account: account || undefined } }),
       peopleUsage: (orgId, period = {}) => request<PeopleUsage>(`${org(orgId)}/usage/people`, { query: period }),
       peopleUsageCsvUrl: (orgId, period = {}) => {
         const qs = new URLSearchParams(Object.entries(period).filter((e): e is [string, string] => !!e[1]));
@@ -1036,6 +1065,12 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       remove: async (orgId, groupId) =>
         (await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agent-groups/${enc(groupId)}`, { method: "DELETE" }))
           .groups,
+      merge: async (orgId, groupId, into) =>
+        (
+          await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agent-groups/${enc(groupId)}/merge`, {
+            json: { into },
+          })
+        ).groups,
       move: async (orgId, agentId, input) =>
         (
           await request<{ groups: AgentGroup[] }>(`${org(orgId)}/agents/${enc(agentId)}/group`, {
@@ -1110,7 +1145,11 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
             json: { audience },
           })
         ).mailboxes,
-      archive: (orgId, agentId) => request<void>(`${org(orgId)}/agents/${enc(agentId)}`, { method: "DELETE" }),
+      archive: (orgId, agentId, choices) =>
+        choices
+          ? request<ArchiveHandover>(`${org(orgId)}/agents/${enc(agentId)}/archive`, { json: choices })
+          : request<void>(`${org(orgId)}/agents/${enc(agentId)}`, { method: "DELETE" }).then(() => null),
+      archiveImpact: (orgId, agentId) => request<ArchiveImpact>(`${org(orgId)}/agents/${enc(agentId)}/archive-impact`),
       unarchive: (orgId, agentId) => request<void>(`${org(orgId)}/agents/${enc(agentId)}/unarchive`, { json: {} }),
       purge: (orgId, agentId) =>
         request<void>(`${org(orgId)}/agents/${enc(agentId)}`, { method: "DELETE", query: { purge: "true" } }),
@@ -1194,8 +1233,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<void>(`${org(orgId)}/runs/${enc(runId)}/cancel`, {
           json: { ...(reason ? { reason } : {}), ...(chain ? { chain } : {}) },
         }),
-      stopReason: (orgId, runId, reason) =>
-        request<void>(`${org(orgId)}/runs/${enc(runId)}/stop-reason`, { json: { reason } }),
       continueRun: (orgId, runId) =>
         request<{ runId: string }>(`${org(orgId)}/runs/${enc(runId)}/continue`, { json: {} }),
       activeRuns: async (orgId, channelId) => {
@@ -1384,7 +1421,11 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       get: (orgId, id) => request<Approval>(`${org(orgId)}/approvals/${enc(id)}`),
       approve: (orgId, id, reason, always, via) =>
         request<Approval>(`${org(orgId)}/approvals/${enc(id)}/approve`, {
-          json: { ...(reason ? { reason } : {}), ...(always ? { always: true } : {}), ...(via ? { via } : {}) },
+          json: {
+            ...(reason ? { reason } : {}),
+            ...(always === "everyone" ? { everyone: true } : always ? { always: true } : {}),
+            ...(via ? { via } : {}),
+          },
         }),
       refuse: (orgId, id, reason, via) =>
         request<Approval>(`${org(orgId)}/approvals/${enc(id)}/refuse`, {
@@ -1416,12 +1457,12 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       list: async (orgId, options) =>
         (await request<{ connections: Connection[] }>(`${org(orgId)}/connectors${othersQuery(options)}`)).connections,
       connectWithKey: (orgId, input) => request<Connection>(`${org(orgId)}/connectors`, { json: input }),
-      startOAuth: async (orgId, connector, input) =>
-        (
-          await request<{ authorizeUrl: string }>(`${org(orgId)}/connectors/${enc(connector)}/oauth/start`, {
-            json: input,
-          })
-        ).authorizeUrl,
+      startOAuth: (orgId, connector, input) =>
+        request<OAuthStart>(`${org(orgId)}/connectors/${enc(connector)}/oauth/start`, { json: input }),
+      relayReady: (input) => request<void>("/api/app/connectors/oauth/relay-ready", { json: input }),
+      relayOpen: (orgId, input) => request<void>(`${org(orgId)}/connectors/oauth/relay-open`, { json: input }),
+      relayArm: (orgId, pendingId) =>
+        request<void>(`${org(orgId)}/connectors/oauth/relay-arm`, { json: { pendingId } }),
       composioUsage: (orgId) => request<ComposioUsage>(`${org(orgId)}/usage/composio`),
       completeOAuth: (orgId, input) =>
         request<{ connectionId: string; connector: string; outcome?: ConnectOutcome; returnTo?: string }>(
@@ -1513,9 +1554,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         (await request<{ reads: DmRead[] }>(`${org(orgId)}/channels/${enc(channelId)}/reads`)).reads,
     },
     sandbox: {
-      settings: (orgId) => request<SandboxSettings>(`${org(orgId)}/sandbox-settings`),
-      saveSettings: (orgId, input) =>
-        request<SandboxSettings>(`${org(orgId)}/sandbox-settings`, { method: "PUT", json: input }),
       computer: (orgId, agentId) => request<AgentComputer>(`${org(orgId)}/agents/${enc(agentId)}/computer`),
       setTarget: (orgId, agentId, machineId) =>
         request<ComputerTarget>(`${org(orgId)}/agents/${enc(agentId)}/computer/target`, {
@@ -1529,6 +1567,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         }),
     },
     devices: {
+      pairBrowser: (orgId) => request<BrowserPairing>(`${org(orgId)}/devices/browsers`, { json: {} }),
+      updateBrowser: (orgId, id, input) =>
+        request<void>(`${org(orgId)}/devices/browsers/${enc(id)}`, { method: "PATCH", json: input }),
+      removeBrowser: (orgId, id) => request<void>(`${org(orgId)}/devices/browsers/${enc(id)}`, { method: "DELETE" }),
       list: (orgId) => request<DevicesList>(`${org(orgId)}/devices`),
       updateComputer: (orgId, machineId, input) =>
         request<ComputerDevice>(`${org(orgId)}/devices/computers/${enc(machineId)}`, { method: "PATCH", json: input }),
@@ -1845,8 +1887,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<InviteLinkChanged>(`${org(orgId)}/invite-links/${enc(linkId)}`, { method: "PATCH", json: choices }),
       links: async (orgId) => (await request<{ links: InviteLink[] }>(`${org(orgId)}/invite-links`)).links,
       turnOff: (orgId, linkId) => request<void>(`${org(orgId)}/invite-links/${enc(linkId)}`, { method: "DELETE" }),
-      renewLink: (orgId, linkId) =>
-        request<{ expiresAt: string }>(`${org(orgId)}/invite-links/${enc(linkId)}/renew`, { json: {} }),
       sendCode: (token, input, humanCheck) =>
         request<CodeSent>(`/api/app/invitations/${enc(token)}/code`, {
           json: input,
@@ -1951,6 +1991,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<Artifact>(`${org(orgId)}/artifacts/${enc(id)}`, { method: "PATCH", json: { title } }),
       move: (orgId, ids, folderId) =>
         request<{ moved: number }>(`${org(orgId)}/artifacts/move`, { json: { ids, folderId } }),
+      inspectLink: (orgId, target) =>
+        request<DriveLinkInspection>(`${org(orgId)}/drive/public-link`, { query: target }),
+      publishLink: (orgId, input) => request<DriveLink>(`${org(orgId)}/drive/public-link`, { json: input }),
+      changeLink: (orgId, id, minutes) =>
+        request<DriveLink>(`${org(orgId)}/drive/public-link/${enc(id)}`, { method: "PATCH", json: { minutes } }),
+      revokeLink: (orgId, id) =>
+        request<{ revoked: boolean }>(`${org(orgId)}/drive/public-link/${enc(id)}`, { method: "DELETE" }),
       folders: async (orgId) => (await request<{ folders: DriveFolder[] }>(`${org(orgId)}/drive-folders`)).folders,
       createFolder: (orgId, input) => request<DriveFolder>(`${org(orgId)}/drive-folders`, { json: input }),
       updateFolder: (orgId, id, patch) =>
@@ -2035,6 +2082,7 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     },
     dashboards: createDashboardsApi(request),
     live: createLiveApi(request, { upload: files.upload, base }),
+    calls: createCallsApi(request, { base }),
     code: createCodeApi(request),
     missions: ((): HttpApi["missions"] => {
       const one = (orgId: string, missionId: string) => `${org(orgId)}/missions/${enc(missionId)}`;
@@ -2167,8 +2215,6 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
     })(),
     routines: {
       list: async (orgId) => (await request<{ routines: Routine[] }>(`${org(orgId)}/routines`)).routines,
-      parseSchedule: (orgId, phrase, timezone) =>
-        request<ScheduleParse>(`${org(orgId)}/routines/parse-schedule`, { json: { phrase, timezone } }),
       create: (orgId, input) => request<Routine>(`${org(orgId)}/routines`, { json: input }),
       setActive: (orgId, id, active) =>
         request<Routine>(`${org(orgId)}/routines/${enc(id)}`, { method: "PATCH", json: { active } }),
@@ -2177,6 +2223,9 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       takeOver: (orgId, id) => request<Routine>(`${org(orgId)}/routines/${enc(id)}/take-over`, { json: {} }),
       continueUsage: (orgId, id) => request<Routine>(`${org(orgId)}/routines/${enc(id)}/continue`, { json: {} }),
       runs: async (orgId, id) => (await request<{ runs: RoutineRun[] }>(`${org(orgId)}/routines/${enc(id)}/runs`)).runs,
+      script: async (orgId, id) =>
+        (await request<{ script: RoutineScriptDetail | null }>(`${org(orgId)}/routines/${enc(id)}/script`)).script,
+      undoScript: (orgId, id) => request<Routine>(`${org(orgId)}/routines/${enc(id)}/script`, { method: "DELETE" }),
       runCalls: async (orgId, id, runId) =>
         (await request<{ calls: RoutineRunCall[] }>(`${org(orgId)}/routines/${enc(id)}/runs/${enc(runId)}/calls`))
           .calls,
@@ -2250,6 +2299,28 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       reads: (orgId) => request<WikiTopRead[]>(`${org(orgId)}/wiki/reads`),
       import: (orgId, input) => request<WikiImportResult>(`${org(orgId)}/wiki/import`, { json: input }),
       githubNotes: (orgId, url) => files.blob(`${org(orgId)}/wiki/import/github?url=${enc(url)}`),
+      gitSync: async (orgId) => (await request<{ sync: WikiGitSync | null }>(`${org(orgId)}/wiki/git-sync`)).sync,
+      configureGitSync: async (orgId, input: WikiGitSyncInput) =>
+        (await request<{ sync: WikiGitSync }>(`${org(orgId)}/wiki/git-sync`, { method: "PUT", json: input })).sync,
+      runGitSync: (orgId) => request<WikiGitSyncResult>(`${org(orgId)}/wiki/git-sync/run`, { json: {} }),
+      setGitSyncEnabled: async (orgId, enabled) =>
+        (
+          await request<{ sync: WikiGitSync | null }>(`${org(orgId)}/wiki/git-sync`, {
+            method: "PATCH",
+            json: { enabled },
+          })
+        ).sync,
+      removeGitSync: async (orgId) => {
+        await request<void>(`${org(orgId)}/wiki/git-sync`, { method: "DELETE" });
+      },
+      gitConflict: (orgId, conflictId) =>
+        request<WikiGitConflictDetail>(`${org(orgId)}/wiki/git-sync/conflicts/${enc(conflictId)}`),
+      resolveGitConflict: async (orgId, conflictId, resolution) =>
+        (
+          await request<{ sync: WikiGitSync | null }>(`${org(orgId)}/wiki/git-sync/conflicts/${enc(conflictId)}`, {
+            json: resolution,
+          })
+        ).sync,
       append: (orgId, slug, input) =>
         request<WikiPage>(`${org(orgId)}/wiki/pages/${enc(slug)}/append`, { json: input }),
     },

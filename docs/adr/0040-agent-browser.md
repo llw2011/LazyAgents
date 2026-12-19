@@ -4,7 +4,7 @@
 - Date: 2026-10-19. Revised 2026-10-21: an honest closed state and a first frame (§7), a person opening a site, facts in the hand back, the page hidden from others while a person is in control (§6), the browser always reachable from the agent (§9). Revised 2026-10-25: the same browser from the agent's desktop (§4). Revised 2026-10-30: the browser ready before its first command, installed with the computer and started ahead (§2, §10, §11); a live view that never hangs on "Opening" (§7, §9), control that needs the page shown, and the agent restarting its browser during a person's turn (§6). Revised 2026-10-31: a page that dies is opened again once, and the agent told (§12); the agent's logins stay out of its own commands, and its sign-ins outlive Chrome's restarts (§13); a person drags on the page, pressing and letting go, and fingers drag and scroll (§14). Revised 2026-11-04: who watches, drives and is asked (§6) is bounded by their roles' computer level (ADR 0085 §12)
 - First slice of: ADR 0031 (computer use). Where the two disagree, this ADR wins for the browser.
 - Extends: ADR 0025 (connected computers), ADR 0027 (secrets), ADR 0032 (one engine, the runner MCP as a bridge), ADR 0036 (desktop app, access on the machine), ADR 0010 (realtime)
-- Out of scope for now: Daytona computers, the simulator (Maestro, its own ADR), the virtual desktop, the owner's desktop, video streaming (H.264/WebRTC), DOM replay (rrweb), several server replicas, intent tools with Jev, protected mode (ADR 0030)
+- Out of scope for now: the simulator (Maestro, its own ADR), the virtual desktop, the owner's desktop, video streaming (H.264/WebRTC), DOM replay (rrweb), several server replicas, intent tools with Jev, protected mode (ADR 0030)
 
 ## Context
 
@@ -81,7 +81,7 @@ Lessons from OpenMausBot's code (`server/browser-relay.ts`, `server/browser-live
 
 ### 5. Tools
 
-Named `browser_*` (the `computer_*` names are the Daytona lifecycle):
+Named `browser_*`:
 
 - `browser_open(url)`, `browser_back`, `browser_tabs` (list, open, switch, close)
 - `browser_read` → the snapshot as text with refs, wrapped as untrusted content, capped in size
@@ -296,6 +296,14 @@ The computer dialog said "X's browser is closed" under "Live", with nothing to p
 - **Where it lives.** `agent_pictures`, one row per agent, replaced each time, UNLOGGED, left out of our backups. Relayed between replicas through `machine_rpc`, a picture's reply is blanked once read. `GET …/desktop/picture` gives the screen now where one runs, else this one, checked on every request (`requireBrowserAccess`), and nothing while someone else is in control. It stops showing at once, and is deleted within the hour, when the agent is archived, deleted, moved to another computer or loses its browser; at once when a thread it works in becomes confidential.
 - **Measured** (Chrome 158 on an M-series Mac): 24 to 32 KB and 0.2 to 0.4 s for a full page, the two checks 0.1 to 0.2 s each. `tab` on a Chrome already running connects in 0.9 s.
 
+### 23. Automatic verification comes with the browser (2026-12-19)
+
+Automatic verification (`browser_solve`, a configured provider recovering a supported verification challenge) first came with a scope of its own, `captcha:solve`, given to new agents only. An agent made before it had `browser:use` and no `captcha:solve`, so `browser_solve` was off for it and it had to ask a person for "Automatic verification" before it could try, though its workspace had automatic solving on.
+
+- **One permission.** `browser_solve` is a `browser:use` tool, like every other browser tool: any agent that may use its browser, made before or after, is offered it, with no grant row or approval card of its own. Taking `browser:use` away takes it too.
+- **The workspace decides the rest.** The run-time check (`captchaPolicyRefusal`) still refuses, in order: the workspace's switch off or the operator's opt-out or blocked site, no provider, a site outside the workspace's list, a disclosure it didn't approve, no `browser:use` row, and the attempt limits per challenge, per run and at once; the allowance is reserved before a provider is called (`reserveCaptchaBudget`). None of these changed.
+- **`captcha:solve` is gone** from the scope catalog, new agents' grants and the right hand's. Rows already given stay as harmless data: nothing reads them.
+
 ## Order
 
 First version: stages 0–7. Difficulty: **easy** (known pattern, little risk), **medium** (new pieces on known patterns).
@@ -319,7 +327,7 @@ Later, each when there is a reason:
 | Video: screencast → ffmpeg H.264 → WHIP → LiveKit or Cloudflare → WHEP viewers (also removes the replica question) | When bandwidth or smoothness hurts, or with the virtual desktop | Hard |
 | Intent tools with Jev (`click_on`, `type_into`, `check`, `wait_until`) on snapshot text, after a gate of about 20 pages × 5 targets | After real use of the raw tools | Medium |
 | Protected mode (ADR 0030): Chrome inside Seatbelt/bubblewrap | With ADR 0030 level 2 | Hard |
-| Daytona, the simulator (Maestro), the virtual desktop (neko or Kernel's images) | Their own decisions | — |
+| The simulator (Maestro), the virtual desktop (neko or Kernel's images) | Their own decisions | — |
 
 ## Consequences
 

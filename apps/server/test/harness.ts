@@ -20,6 +20,7 @@ import {
   noPlatformCredentials,
   type S3Fetch,
   TURNSTILE_SCRIPT_URL,
+  type VoiceService,
   type WebPushSender,
 } from "@agenteschat/adapters";
 import { testConfig } from "@agenteschat/config";
@@ -85,8 +86,11 @@ export async function createTestServer(
     github?: { gitUrl: string; apiUrl: string; fetch: typeof fetch };
     /** The working line's first words at a run's start (`intent-line.ts`). Default: none. */
     intents?: IntentWriter;
-    /** Answers of the fake judge (judge.ts). Default: every Noul 0, but an agent's mention needs nothing. */
-    judge?: Parameters<typeof createFakeJudge>[0];
+    /**
+     * Answers of the fake judge (judge.ts). Default: every Noul 0, but an agent's mention needs nothing. Null: the
+     * server's own judge (Jev through `jevFetch`).
+     */
+    judge?: Parameters<typeof createFakeJudge>[0] | null;
     /** The fake schedule reader's table (phrase → answer), on top of `TEST_SCHEDULES`. */
     schedules?: FakeScheduleAnswers;
     /** Fake Apple token revocation (account deletion). */
@@ -112,7 +116,7 @@ export async function createTestServer(
     /** GIF search (ADR 0091); absent = the fake provider (`createFakeGifs`), null = none, as without its key. */
     gifs?: GifProvider | null;
     /**
-     * A fake GIPHY: GIFs then come, as on a server that isn't LazyAgents's own, from the provider that follows the
+     * A fake GIPHY: GIFs then come, as on a server that isn't agentes.chat's own, from the provider that follows the
      * installation's key (`GIPHY_API_KEY` or the one saved in Settings), and it answers a key's check before a save.
      * Absent: `gifs` serves them, and a saved key is kept unchecked (tests never reach the network).
      */
@@ -138,6 +142,10 @@ export async function createTestServer(
     webDir?: string;
     /** Whether the process counts as overloaded (`watchLoad`); absent = never. */
     overloaded?: () => string | null;
+    /** Product analytics' collector (`ANALYTICS_API_URL` in `env`): a fake fetch; absent = every call fails. */
+    analyticsFetch?: typeof fetch;
+    /** The voice service for calls (ADR 0298), as `createFakeVoiceService`; absent = no calls. */
+    voice?: VoiceService;
   } = {},
 ) {
   const { db, close } = await createTestDatabase();
@@ -145,6 +153,8 @@ export async function createTestServer(
   const config = testConfig({
     PUBLIC_URL: ORIGIN,
     AGENT_MAX_OUTPUT_TOKENS: "1000",
+    // Off unless a test asks: feedback would otherwise go to the agentes.chat team's inbox, over the network.
+    FEEDBACK_RELAY: "false",
     ...options.env,
   });
   const log = createLogger("error", options.errors);
@@ -154,7 +164,7 @@ export async function createTestServer(
   const platformBlobs = createMemoryBlobStore({ kind: options.platformKind, sign: options.signedBlobs });
   const keyWrapper = createLocalKeyWrapper(config.AGENTES_SECRET);
   const { giphyFetch } = options;
-  // The installation's GIPHY key, as `start.ts` makes it off LazyAgents (ADR 0091, amended 2026-10-31).
+  // The installation's GIPHY key, as `start.ts` makes it off agentes.chat (ADR 0091, amended 2026-10-31).
   const gifKey = createGifKey({
     db,
     keyWrapper,
@@ -170,7 +180,6 @@ export async function createTestServer(
     presence: createMemoryPresence(),
     rateLimiter: createMemoryRateLimiter(),
     keyWrapper,
-    legacyKeyWrappers: [],
     platformCredentials: noPlatformCredentials,
     email,
     platformBlobs,
@@ -180,6 +189,7 @@ export async function createTestServer(
     databases: options.databases ?? null,
     humanCheck: options.humanCheck ?? null,
     gifs,
+    voice: options.voice ?? null,
   };
   const provider = createFakeProvider(options.reply);
   const embeddings = createFakeEmbeddings();
@@ -197,7 +207,7 @@ export async function createTestServer(
     speechFetch: options.speechFetch,
     resolveHost: options.resolveHost,
     github: options.github,
-    judge: createFakeJudge(options.judge),
+    judge: options.judge === null ? undefined : createFakeJudge(options.judge),
     schedules: createFakeScheduleReader({ ...TEST_SCHEDULES, ...options.schedules }),
     intents: options.intents ?? null,
     toolsOnDemand: false,
@@ -244,6 +254,7 @@ export async function createTestServer(
       speech: engine.speech,
       speechLocal: engine.speechLocal,
       voice: engine.voice,
+      calls: engine.calls,
       live: engine.live,
       liveDeps: engine.liveDeps,
     },
@@ -476,7 +487,7 @@ export const turnstileCheck = (fetch: typeof globalThis.fetch, landing: { LANDIN
 export const GOOGLE_BACK = {
   web: "/",
   desktop: `/desktop/sign-in?provider=google&request=${"r".repeat(43)}&done=1`,
-  phone: "lazyagents:///",
+  phone: "agenteschat:///",
 } as const;
 
 /**
@@ -497,7 +508,7 @@ export async function googleSignIn(
     ...(options.earlyAccess ? { additionalData: { earlyAccess: options.earlyAccess } } : {}),
   };
   const starter = browser(t);
-  const phone = { origin: null, headers: { "expo-origin": "lazyagents://", "x-agentes-client": "mobile" } };
+  const phone = { origin: null, headers: { "expo-origin": "agenteschat://", "x-agentes-client": "mobile" } };
   const start = await starter("/api/auth/sign-in/social", { json: body, ...(app === "phone" ? phone : {}) });
   if (start.status !== 200) throw new Error(`sign-in start: ${start.status} ${await start.text()}`);
   const authorizationURL = ((await start.json()) as { url: string }).url;

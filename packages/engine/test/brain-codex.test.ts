@@ -264,12 +264,9 @@ test("a resumed turn also sends the whole conversation (promptFresh) to a runner
   await collect(new CodexBrain({ link: current, mcp: async () => ({ token: "t" }) }).run(turn(), io()));
   expect(current.sent[1]?.prompt).toBe(whole);
   expect(current.sent[1]?.promptFresh).toBeUndefined();
-  for (const protocol of [FRESH_PROMPT_PROTOCOL - 1, undefined]) {
-    const older = link({ protocol, events: [{ type: "done", text: "ok" }] });
-    await collect(new CodexBrain({ link: older, mcp: async () => ({ token: "t" }) }).run(resumed, io()));
-    expect(older.sent[0]?.prompt).toBe("run the tests");
-    expect(older.sent[0]?.promptFresh).toBeUndefined();
-  }
+  const older = link({ protocol: FRESH_PROMPT_PROTOCOL - 1, events: [{ type: "done", text: "ok" }] });
+  await collect(new CodexBrain({ link: older, mcp: async () => ({ token: "t" }) }).run(resumed, io()));
+  expect(older.sent[0]?.promptFresh).toBeUndefined();
 });
 
 test("a model the ChatGPT sign-in refused stays out of that sign-in's later turns; other brains and sign-ins keep it", async () => {

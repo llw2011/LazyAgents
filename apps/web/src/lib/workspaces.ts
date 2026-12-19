@@ -83,9 +83,19 @@ export interface WorkspaceGroup {
 /** How a server reads in the menu: its host. */
 export const serverLabel = (server: string) => serverHost(server);
 
-/** Whether the workspace menus offer New workspace, made on the server open now: when the person may make one there. */
-export const offersNewWorkspace = (canCreateWorkspace: boolean | undefined, _groups?: WorkspaceGroup[] | null) =>
-  canCreateWorkspace !== false;
+/** A way to a workspace in the menus' Add workspace (ADR 0154, addendum of 2026-12-17). */
+export type AddWay = "create" | "server" | "account";
+
+/**
+ * The ways Add workspace offers, in order: Create a workspace on the server open now, when the person may make one there
+ * (when sign-up is restricted); in the desktop app, another
+ * server, through the app's own window (ADR 0154); another account on this server (ADR 0183).
+ */
+export const addWays = (canCreateWorkspace: boolean | undefined, groups: WorkspaceGroup[]): AddWay[] => [
+  ...(canCreateWorkspace !== false ? ["create" as const] : []),
+  ...(groups.some((g) => g.desktop) ? ["server" as const] : []),
+  "account",
+];
 
 /**
  * This server's group first (its workspaces from `me`, its counts from `/me/unread` when it answered), then the other

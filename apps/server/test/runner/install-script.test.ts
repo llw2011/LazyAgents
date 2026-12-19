@@ -23,7 +23,8 @@ import {
   CHROMIUM_LINUX,
   CHROMIUM_NEEDED,
 } from "@agenteschat/adapters/machine-protocol";
-import { lastLine, REQUIREMENTS as SETUP_REQUIREMENTS } from "@lazyagents/setup/src/lib";
+import { checkRequirements, failedRequirements, installSteps, lastLine } from "@lazyagents/setup/src/lib";
+import { DESKTOP_PROGRAMS, REQUIREMENTS_INCOMPLETE } from "@lazyagents/setup/src/programs";
 import { TERM_SH } from "@lazyagents/setup/src/term-sh";
 import {
   expiredLinkScript,
@@ -110,14 +111,14 @@ mkdir -p "$dir/bun-linux-aarch64" && cp "$FAKE_BUN" "$dir/bun-linux-aarch64/bun"
     fake,
     sys,
     env: { PATH: `${fake}:${sys}`, HOME: home, LOG: log, FAKE_BUN: fetched },
-    pinned: path.join(home, ".lazyagents-runner/runtime/bun"),
+    pinned: path.join(home, ".agentes-runner/runtime/bun"),
     install(script: string, args: string[] = []) {
       const r = spawnSync("/bin/sh", ["-s", "--", ...args], {
         input: script,
         encoding: "utf8",
         env: { PATH: `${fake}:${sys}`, HOME: home, LOG: log, FAKE_BUN: fetched },
       });
-      const launcher = path.join(home, ".lazyagents-runner/bin/agentes-runner");
+      const launcher = path.join(home, ".agentes-runner/bin/agentes-runner");
       return {
         status: r.status,
         out: `${r.stdout}${r.stderr}`,
@@ -160,7 +161,7 @@ test("the install script quotes the server URL and is valid sh", () => {
   expect(script).toContain("grep -q '\"token\"'");
   expect(script).toContain("managedBy");
   expect(installScript("https://x.test/it's")).toContain("SERVER='https://x.test/it'\\''s'\n");
-  // The look of every LazyAgents command line, in sh (packages/setup/src/term-sh.ts).
+  // The look of every agentes.chat command line, in sh (packages/setup/src/term-sh.ts).
   expect(script).toContain(`\n${TERM_SH}`);
   if (process.platform !== "win32") {
     const check = spawnSync("sh", ["-n"], { input: script, encoding: "utf8" });
@@ -187,7 +188,7 @@ test.skipIf(process.platform === "win32")(
     expect(r.runtime).toBe(path.join(pc.fake, "bun"));
     expect(r.log).not.toContain("oven-sh");
     expect(r.log).toContain(
-      `${path.join(pc.fake, "bun")} ${pc.home}/.lazyagents-runner/agentes-runner.mjs pair --server https://x.test`,
+      `${path.join(pc.fake, "bun")} ${pc.home}/.agentes-runner/agentes-runner.mjs pair --server https://x.test`,
     );
     pc = fakeComputer({ bun: fakeBun("1.3.1", false), homeBun: fakeBun("1.3.5", true), node: fakeNode("22.12.0") });
     expect(pc.install(matching).runtime).toBe(path.join(pc.home, ".bun/bin/bun"));
@@ -254,10 +255,10 @@ test.skipIf(process.platform === "win32")(
     const pc = fakeComputer({ bun: fakeBun(RUNNER_BUN_VERSION, true) });
     const r = pc.install(installScript("https://x.test"));
     expect(r.status).toBe(0);
-    expect(r.out).toStartWith("LazyAgents connect this computer\n◇  Bun 1.4.4 (");
+    expect(r.out).toStartWith("agentes.chat connect this computer\n◇  Bun 1.4.4 (");
     expect(r.out).toContain("◒  Downloading the runner from https://x.test\n◇  The runner, from https://x.test\n");
     expect(r.out).toContain(
-      `●  To use the agentes-runner command, add it to your PATH:\n     export PATH="${pc.home}/.lazyagents-runner/bin:$PATH"\n`,
+      `●  To use the agentes-runner command, add it to your PATH:\n     export PATH="${pc.home}/.agentes-runner/bin:$PATH"\n`,
     );
     // How long it took, as term.ts's elapsed() writes it.
     expect(r.out).toMatch(/\nDone in \d+s\n$/);
@@ -462,11 +463,11 @@ test.skipIf(process.platform === "win32")(
 
     // Connected as one of the person's computers: its launchd agent stays theirs.
     const paired = fakeComputer({ bun: fakeBun(RUNNER_BUN_VERSION, true) }, "Darwin");
-    mkdirSync(path.join(paired.home, ".lazyagents-runner"), { recursive: true });
-    writeFileSync(path.join(paired.home, ".lazyagents-runner/config.json"), '{ "token": "agm_x" }\n');
+    mkdirSync(path.join(paired.home, ".agentes-runner"), { recursive: true });
+    writeFileSync(path.join(paired.home, ".agentes-runner/config.json"), '{ "token": "agm_x" }\n');
     const refused = paired.install(installScript("https://agentes.test"), ["--host-token-file", token]);
     expect(refused.status).toBe(1);
-    expect(refused.out).toContain("already connected to LazyAgents as a computer");
+    expect(refused.out).toContain("already connected to agentes.chat as a computer");
     expect(refused.log).toBe("");
 
     // Linux as a user other than root: the setup's simple mode, the agents sharing that user (ADR 0153 §5).
@@ -502,7 +503,7 @@ function rootLinux() {
   );
   writeFileSync(path.join(pc.fake, "chown"), "#!/bin/sh\n", { mode: 0o755 });
   symlinkSync(Bun.which("dirname") as string, path.join(pc.fake, "dirname"));
-  for (const tool of ["ls", "head", "cat", "printf"]) {
+  for (const tool of ["ls", "head", "cat", "printf", "find"]) {
     const real = Bun.which(tool);
     if (real && !existsSync(path.join(pc.sys, tool))) symlinkSync(real, path.join(pc.sys, tool));
   }
@@ -515,6 +516,9 @@ function rootLinux() {
     .replaceAll("'/opt/agentes-runner'", shQuote(at("opt")))
     .replaceAll("'/var/lib/agentes-runner'", shQuote(at("var")))
     .replaceAll("'/usr/local/bin/agentes-runner'", shQuote(at("bin/agentes-runner")))
+    .replace(/^AGENT_BINS=.*$/m, `AGENT_BINS=${shQuote(at("bin"))}`)
+    .replace(/^CLAUDE_EXE=.*$/m, `CLAUDE_EXE=${shQuote(at("bin/claude"))}`)
+    .replace(/^CODEX_EXE=.*$/m, `CODEX_EXE=${shQuote(at("bin/codex"))}`)
     .replace(/^CHROME_EXE=.*$/m, `CHROME_EXE=${shQuote(at("google/chrome/chrome"))}`)
     .replace(/^CHROME_KEYRING=.*$/m, `CHROME_KEYRING=${shQuote(at("keyrings/google-chrome.gpg"))}`)
     .replace(/^CHROME_SOURCES=.*$/m, `CHROME_SOURCES=${shQuote(at("apt/sources.list.d/google-chrome.sources"))}`)
@@ -816,6 +820,11 @@ case " $* " in *" chromium "*)
   ${opts.aptFails ? "exit 100" : ""}
   mkdir -p '${path.dirname(chromium)}'
   printf '#!/bin/sh\\necho "Chromium 142.0.7444.59 built on Debian GNU/Linux 13 (trixie)"\\n' > '${chromium}' && chmod 755 '${chromium}' ;;
+  *" tigervnc-standalone-server "*)
+    mkdir -p '${pc.at("bin")}'
+    for cmd in ${DESKTOP_PROGRAMS.map(([cmd]) => cmd).join(" ")}; do
+      printf '#!/bin/sh\\n' > '${pc.at("bin")}'/"$cmd" && chmod 755 '${pc.at("bin")}'/"$cmd"
+    done ;;
 esac
 `,
   );
@@ -887,8 +896,12 @@ test.skipIf(process.platform === "win32")(
   30_000,
 );
 
-test("the setup asks about the requirements the installer installs, by the same names", () => {
-  expect([...SETUP_REQUIREMENTS]).toEqual([...REQUIREMENTS]);
+test("the setup recognizes a server that supports every requirements group", () => {
+  const missing = checkRequirements({ mac: false, arch: "x64", simple: false, exists: () => false });
+  expect(installSteps(installScript("https://agentes.test"), missing)).toEqual({
+    packages: [],
+    requirements: [...REQUIREMENTS],
+  });
 });
 
 test.skipIf(process.platform === "win32")(
@@ -938,9 +951,7 @@ mkdir -p '${pc.at("snap")}'
 printf '#!/bin/sh\\necho "Chromium 157.0.8103.38 snap"\\n' > '${pc.at("snap/chromium")}' && chmod 755 '${pc.at("snap/chromium")}'
 `,
     );
-    const script = pc.script
-      .replace(/^CLAUDE_EXE=.*$/m, `CLAUDE_EXE=${shQuote(pc.at("bin/claude"))}`)
-      .replace(/^CODEX_EXE=.*$/m, `CODEX_EXE=${shQuote(pc.at("bin/codex"))}`);
+    const script = `umask 077\n${pc.script}`;
     mkdirSync(pc.at("bin"), { recursive: true });
     const r = pc.install(script, ["--requirements", "browser,desktop,claude,codex"]);
     expect(r.status).toBe(0);
@@ -965,6 +976,7 @@ printf '#!/bin/sh\\necho "Chromium 157.0.8103.38 snap"\\n' > '${pc.at("snap/chro
     );
     expect(r.log).toContain("curl https://github.com/openai/codex/releases/latest/download/codex-package_SHA256SUMS\n");
     expect(readlinkSync(pc.at("bin/codex"))).toBe(pc.at("lib/codex/bin/codex"));
+    expect(statSync(pc.at("lib/codex")).mode & 0o777).toBe(0o755);
     expect(statSync(pc.at("lib/codex/bin/codex-code-mode-host")).mode & 0o777).toBe(0o755);
     expect(existsSync(pc.at("lib/codex/codex-package.json"))).toBe(true);
     expect(existsSync(pc.at("bin/codex-code-mode-host"))).toBe(false);
@@ -1005,22 +1017,126 @@ printf '#!/bin/sh\\necho "Chromium 157.0.8103.38 snap"\\n' > '${pc.at("snap/chro
     expect(byHand.log.split("codex-package-aarch64").length).toBe(3);
     rmSync(pc.at("bin/codex-code-mode-host"));
 
+    // A link managed by this installer also needs its helper.
+    rmSync(pc.at("bin/codex"));
+    expect(pc.install(script, ["--requirements", "codex"]).status).toBe(0);
+    rmSync(pc.at("lib/codex/bin/codex-code-mode-host"));
+    const partial = pc.install(script, ["--requirements", "codex"]);
+    expect(partial.status).toBe(0);
+    expect(partial.out).toContain("Installing Codex again, whole");
+    expect(existsSync(pc.at("lib/codex/bin/codex-code-mode-host"))).toBe(true);
+    lone();
+
     // A download that doesn't match the release's sums is never installed, and the lone binary stays as it was.
     writeFileSync(sums, goodSums.replace(sha, "f".repeat(64)));
     const tampered = pc.install(script, ["--requirements", "codex"]);
-    expect(tampered.status).toBe(0);
+    expect(tampered.status).toBe(REQUIREMENTS_INCOMPLETE);
     expect(tampered.out).toContain("Installing Codex failed: run this again, or install it yourself");
     expect(lstatSync(pc.at("bin/codex")).isFile()).toBe(true);
     expect(readdirSync(pc.at("lib"))).toEqual([]);
+
+    // Even with the right checksum, a build that can't run here must not replace the previous CLI.
+    writeFileSync(path.join(release, "bin/codex"), "#!/bin/sh\nexit 127\n");
+    spawnSync("tar", ["-czf", tarball, "-C", release, "bin", "codex-package.json"]);
+    writeFileSync(sums, goodSums.replace(sha, createHash("sha256").update(readFileSync(tarball)).digest("hex")));
+    expect(pc.install(script, ["--requirements", "codex"]).status).toBe(REQUIREMENTS_INCOMPLETE);
+    expect(readFileSync(pc.at("bin/codex"), "utf8")).toContain("codex-cli 0.160.0");
+    expect(readdirSync(pc.at("lib"))).toEqual([]);
   },
   30_000,
+);
+
+test.skipIf(process.platform === "win32")(
+  "--requirements tools and desktop-use install only missing Linux packages",
+  () => {
+    const pc = rootLinux();
+    const bin = pc.at("bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(pc.at("bin/node"), "#!/bin/sh\n", { mode: 0o755 });
+    writeFileSync(pc.at("bin/git"), "#!/bin/sh\n", { mode: 0o700 });
+    // Root's git and rg are absent from the agents' PATH.
+    for (const name of ["git", "rg"]) writeFileSync(path.join(pc.fake, name), "#!/bin/sh\n", { mode: 0o755 });
+    writeFileSync(
+      path.join(pc.fake, "dpkg-query"),
+      `#!/bin/sh
+case "$3" in at-spi2-core) echo installed ;; *) [ -f '${bin}'/"$3" ] && echo installed ;; esac
+`,
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      path.join(pc.fake, "apt-get"),
+      `#!/bin/sh
+echo "apt-get $*" >> "$LOG"
+for pkg in "$@"; do
+  case "$pkg" in
+    git | python3 | python3-gi | python3-xlib | xdotool | scrot) cmd=$pkg ;;
+    ripgrep) cmd=rg ;;
+    *) continue ;;
+  esac
+  printf '#!/bin/sh\\n' > '${bin}'/"$cmd" && chmod 755 '${bin}'/"$cmd"
+done
+`,
+      { mode: 0o755 },
+    );
+    const args = ["--requirements", "tools,desktop-use"];
+    const run = pc.install(pc.script, args);
+    expect(run.status).toBe(0);
+    expect(run.log).toContain("install -y --no-install-recommends --no-remove git ripgrep python3\n");
+    expect(run.log).toContain("install -y --no-install-recommends --no-remove python3-gi python3-xlib xdotool scrot\n");
+    expect(run.log).not.toContain("nodejs");
+    expect(run.log.match(/Timeout=600 update/g)).toHaveLength(1);
+    expect(run.log).not.toContain("tigervnc");
+    expect(run.log).not.toContain("agentes-runner");
+    expect(pc.install(pc.script, args).log).toBe(run.log);
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "--requirements reports every failure, including a CLI that cannot run, and continues with later items",
+  () => {
+    const pc = rootLinux();
+    mkdirSync(pc.at("bin"), { recursive: true });
+    writeFileSync(pc.at("bin/claude"), "#!/bin/sh\nexit 127\n", { mode: 0o755 });
+    writeFileSync(path.join(pc.fake, "apt-get"), "#!/bin/sh\nexit 100\n", { mode: 0o755 });
+    writeFileSync(path.join(pc.fake, "curl"), CURL_404, { mode: 0o755 });
+    const r = pc.install(pc.script, ["--requirements", "browser,desktop,claude,codex,tools"]);
+    expect(r.status).toBe(REQUIREMENTS_INCOMPLETE);
+    expect(r.out).toContain("Installing Chromium failed");
+    expect(r.out).toContain("Installing the packages for the agents' screens failed");
+    expect(r.out).toContain("but didn't start");
+    expect(r.out).toContain("Installing Codex failed");
+    expect(r.out).toContain("Installing Git, ripgrep, Python 3 and Node.js failed");
+    expect(lastLine(r.err)).toBe("Still missing for the agents: browser desktop claude codex tools");
+    expect(failedRequirements(r.err + r.out, [...REQUIREMENTS])).toEqual([
+      "browser",
+      "desktop",
+      "claude",
+      "codex",
+      "tools",
+    ]);
+    expect(r.out).not.toContain("Done");
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "--requirements checks the programs even after apt exits successfully",
+  () => {
+    const pc = rootLinux();
+    writeFileSync(path.join(pc.fake, "apt-get"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const r = pc.install(pc.script, ["--requirements", "desktop,tools"]);
+    expect(r.status).toBe(REQUIREMENTS_INCOMPLETE);
+    expect(r.out).toContain("screens still need Xtigervnc");
+    expect(r.out).toContain("git ripgrep python3 nodejs");
+    expect(lastLine(r.err)).toBe("Still missing for the agents: desktop tools");
+    expect(r.out).not.toContain("Done");
+  },
 );
 
 test.skipIf(process.platform === "win32")("--requirements goes alone, as root, with names it knows", () => {
   const root = rootArm();
   const unknown = root.install(root.script, ["--requirements", "browser,chrome"]);
   expect(unknown.status).toBe(1);
-  expect(unknown.out).toContain("--requirements takes browser, desktop, claude, codex: not chrome");
+  expect(unknown.out).toContain("--requirements takes browser, desktop, claude, codex, tools, desktop-use: not chrome");
   expect(unknown.log).toBe("");
   const withSystem = root.install(root.script, ["--requirements", "claude", "--system"]);
   expect(withSystem.status).toBe(1);
@@ -1086,7 +1202,7 @@ test.skipIf(process.platform === "win32")(
     writeFileSync(path.join(paired.at("var"), "config.json"), '{ "mode": "system", "token": "agm_x" }\n');
     const refused = paired.run();
     expect(refused.status).toBe(1);
-    expect(refused.out).toContain("already connected to LazyAgents as a computer");
+    expect(refused.out).toContain("already connected to agentes.chat as a computer");
     expect(refused.log).toBe("");
   },
 );
@@ -1094,21 +1210,21 @@ test.skipIf(process.platform === "win32")(
 test("service files: systemd unit, launchd plist and the Windows task command", () => {
   const launch = {
     runtime: "/usr/bin/node",
-    script: "/home/me/.lazyagents-runner/agentes-runner.mjs",
-    home: "/home/me/.lazyagents-runner",
+    script: "/home/me/.agentes-runner/agentes-runner.mjs",
+    home: "/home/me/.agentes-runner",
   };
   const unit = systemdUnit(launch);
-  expect(unit).toContain('ExecStart="/usr/bin/node" "/home/me/.lazyagents-runner/agentes-runner.mjs" start');
+  expect(unit).toContain('ExecStart="/usr/bin/node" "/home/me/.agentes-runner/agentes-runner.mjs" start');
   expect(unit).toContain("Restart=always");
   expect(unit).toContain("RestartSec=5");
   expect(unit).toContain("RestartPreventExitStatus=0 2 3");
   // Restarting the runner (an update) leaves background tasks running.
   expect(unit).toContain("KillMode=process");
-  expect(unit).toContain('Environment="AGENTES_RUNNER_HOME=/home/me/.lazyagents-runner"');
-  expect(unit).toContain("Description=LazyAgents runner (connected computer)");
+  expect(unit).toContain('Environment="AGENTES_RUNNER_HOME=/home/me/.agentes-runner"');
+  expect(unit).toContain("Description=agentes.chat runner (connected computer)");
   // The server's own computer as a user unit: the setup's simple mode (ADR 0153 §5).
   expect(systemdUnit(launch, ["host", "--server", "http://127.0.0.1:3000"])).toContain(
-    "Description=LazyAgents runner (this server's computer)",
+    "Description=agentes.chat runner (this server's computer)",
   );
   // The install-time PATH, like the plist: tasks find claude, git, node.
   expect(systemdUnit({ ...launch, path: "/home/me/.local/bin:/usr/bin" })).toContain(
@@ -1116,19 +1232,19 @@ test("service files: systemd unit, launchd plist and the Windows task command", 
   );
 
   const plist = launchdPlist({ ...launch, script: "/Users/me/a&b/agentes-runner.mjs" });
-  expect(plist).toContain("<string>com.llw.lazyagents.runner</string>");
+  expect(plist).toContain("<string>chat.agentes.runner</string>");
   expect(plist).toContain("<string>/Users/me/a&amp;b/agentes-runner.mjs</string>");
   expect(plist).toContain("<key>RunAtLoad</key>");
   expect(plist).toContain("<key>AbandonProcessGroup</key>\n  <true/>");
-  expect(plist).toContain("<string>/home/me/.lazyagents-runner/runner.log</string>");
+  expect(plist).toContain("<string>/home/me/.agentes-runner/runner.log</string>");
 
   const win = windowsTaskCommand({
     runtime: "C:\\Program Files\\nodejs\\node.exe",
-    script: "C:\\Users\\me\\.lazyagents-runner\\agentes-runner.mjs",
-    home: "C:\\Users\\me\\.lazyagents-runner",
+    script: "C:\\Users\\me\\.agentes-runner\\agentes-runner.mjs",
+    home: "C:\\Users\\me\\.agentes-runner",
   });
   expect(win.install).toBe(
-    'schtasks /Create /TN agentes-runner /SC ONLOGON /RL LIMITED /F /TR "\\"C:\\Program Files\\nodejs\\node.exe\\" \\"C:\\Users\\me\\.lazyagents-runner\\agentes-runner.mjs\\" start"',
+    'schtasks /Create /TN agentes-runner /SC ONLOGON /RL LIMITED /F /TR "\\"C:\\Program Files\\nodejs\\node.exe\\" \\"C:\\Users\\me\\.agentes-runner\\agentes-runner.mjs\\" start"',
   );
 });
 

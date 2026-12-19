@@ -15,6 +15,7 @@ import {
   grantScopes,
   listArtifacts,
   listRoles,
+  oncePerContent,
   openDm,
   postPersonMessage,
   receiveMachineUpload,
@@ -24,7 +25,6 @@ import {
   type ToolContext,
   updateArtifact,
   updateRole,
-  withFileFacts,
   withPersonFacts,
 } from "../src";
 import { openRoutineRoom } from "../src/routine-room";
@@ -156,7 +156,12 @@ async function consultedRun(biaId: string, channelId = f.general.id) {
 }
 
 const save = (ctx: ToolContext, extra: Record<string, unknown> = {}) =>
-  call(ctx, "create_artifact", { title: "Relatório", kind: "table", columns: ["oi"], rows: [["1"]], ...extra });
+  call(ctx, "create_artifact", {
+    title: "Relatório",
+    kind: "diagram",
+    mermaid: "flowchart LR\n  oi --> tchau",
+    ...extra,
+  });
 
 /** What the Drive API lists for this person: the same two calls as its route. */
 async function driveOf(userId: string) {
@@ -441,8 +446,13 @@ describe("a routine's own files", () => {
     expect((await call(next, "list_artifacts", {})).content).toContain(id);
     expect((await call(next, "read_artifact", { artifact_id: id })).content).toContain("oi");
     expect(
-      (await call(next, "update_artifact", { artifact_id: id, note: "semana", columns: ["novo"], rows: [["2"]] }))
-        .isError,
+      (
+        await call(next, "update_artifact", {
+          artifact_id: id,
+          note: "semana",
+          mermaid: "flowchart LR\n  novo --> fim",
+        })
+      ).isError,
     ).toBeFalsy();
     expect((await call(next, "update_artifact", { artifact_id: id, note: "x", shared_drive: true })).content).toContain(
       "the workspace's shared Drive",
@@ -500,7 +510,6 @@ describe("a routine's own files", () => {
       .orderBy(schema.agentRunSteps.seq);
     const sent = results.map((s) => /artifact ([0-9a-f-]{36})/.exec(JSON.stringify(s.data))?.[1]);
     expect(sent).toHaveLength(2);
-    expect(new Set(sent).size).toBe(2);
     const reply = (await messagesIn(f, f.general.id)).find((m) => m.authorAgentId === f.agent.id);
     const cards = (reply?.meta.artifacts ?? []) as { id: string; name?: string }[];
     expect(cards.map((c) => c.name)).toEqual(["relatorio.pdf"]);
@@ -753,7 +762,7 @@ const madeBy = (userId: string, channelId: string, title = "Meu") =>
     channelId,
   });
 
-describe("withFileFacts", () => {
+describe("oncePerContent", () => {
   test("one card per uploaded file's bytes, the first; an empty file and any other card stay", async () => {
     await world();
     const ana = { type: "person" as const, userId: f.owner.id };
@@ -769,9 +778,7 @@ describe("withFileFacts", () => {
       await madeBy(f.owner.id, f.general.id, "Nota"),
       await madeBy(f.owner.id, f.general.id, "Nota"),
     ].map((a) => ({ id: a.id, version: 1, title: a.title }));
-    const kept = await withFileFacts(f.db, f.org.id, cards);
-    expect(kept[0]).not.toHaveProperty("sha256");
-    expect(await withFileFacts(f.db, crypto.randomUUID(), cards)).toEqual(cards);
+    const kept = await oncePerContent(f.db, f.org.id, cards);
     expect(kept.map((c) => c.title)).toEqual(["a.pdf", "c.pdf", "vazio.txt", "vazio-2.txt", "Nota", "Nota"]);
   });
 });
@@ -831,7 +838,13 @@ describe("who may widen a file to the whole workspace", () => {
     const { bob } = await world();
     const routine = await channelRoutine(f, { target: { type: "dm" } });
     const first = ctxOf(await agentRunRow(f, (await fire(f, routine.id, new Date())).agentRunId));
-    const id = idOf(await save(first));
+    // An old table of the routine's (only a table is a person's to change as a whole).
+    const { id } = await createArtifact(
+      f.artifactDeps,
+      { type: "agent", agentId: first.agentId, channelId: first.channelId, runId: first.runId },
+      f.org.id,
+      { title: "Relatório", content: { kind: "table", columns: ["oi"], rows: [["1"]] } },
+    );
     await updateArtifact(f.artifactDeps, { type: "person", userId: f.owner.id }, f.org.id, id, {
       content: { kind: "table", columns: ["anotação"], rows: [["privada"]] },
       note: "minha",

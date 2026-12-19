@@ -258,8 +258,6 @@ switch (args.replace(/^auth login --email \S+$/, "auth login")) {
     break;
   case "app-server": {
     // Codex's usage probe (`probeCodexUsage`): its limits while signed in, refused once signed out.
-    const delay = Number(process.env.FAKE_ACCOUNT_USAGE_DELAY ?? 0);
-    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     const lines = createInterface({ input: process.stdin });
     lines.on("line", (line) => {
       const { id, method } = JSON.parse(line);

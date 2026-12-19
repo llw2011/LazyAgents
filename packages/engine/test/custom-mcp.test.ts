@@ -14,6 +14,7 @@ import {
   connectCustomServer,
   connectionHeaders,
   connectorGrantValidator,
+  createAgent,
   createConnectorToolSource,
   createToolGateway,
   DIRECTORY_MAX_TOOLS,
@@ -172,7 +173,16 @@ function oauthServer(
       seen.names.push(body.client_name);
       seen.authMethods.push(body.token_endpoint_auth_method);
       seen.registeredScopes.push(body.scope);
-      expect(body.redirect_uris).toEqual(["https://chat.example.com/api/app/connectors/oauth/callback"]);
+      // The https callback first, then the desktop app's addresses (ADR 0299); refused, the https one alone.
+      const https = "https://chat.example.com/api/app/connectors/oauth/callback";
+      expect([
+        [
+          https,
+          "http://127.0.0.1:47823/api/app/connectors/oauth/callback",
+          "http://localhost:47823/api/app/connectors/oauth/callback",
+        ],
+        [https],
+      ]).toContainEqual(body.redirect_uris);
       return options.register?.(body) ?? Response.json({ client_id: "dcr-client-1" }, { status: 201 });
     }
     if (url.pathname === "/token") {
@@ -388,6 +398,36 @@ describe("custom MCP servers", () => {
     }
   });
 
+  test("a preset's asking tools arrive asking for approval, even one the server calls read-only (Runway's generations)", async () => {
+    f = await setup();
+    const connect: McpConnect = async () => {
+      const server = new McpServer({ name: "runway", version: "1" });
+      const ok = async () => ({ content: [{ type: "text" as const, text: "ok" }] });
+      server.registerTool(
+        "generate_video",
+        { description: "Generate a video", annotations: { readOnlyHint: true } },
+        ok,
+      );
+      server.registerTool("edit_video", { description: "Edit a video" }, ok);
+      server.registerTool("get_task", { description: "Get a task" }, ok);
+      const [client, transport] = InMemoryTransport.createLinkedPair();
+      await server.connect(transport);
+      return mcpSessionOver(client);
+    };
+    const deps = depsOf(f, { connect, resolveHost: async () => ["93.184.216.34"] });
+    const started = await connectCustomServer(deps, f.owner.id, f.org.id, {
+      serverUrl: mcpPreset("runway")?.serverUrl ?? "",
+      apiKey: "fake_runway_key_123",
+      label: "Runway",
+    });
+    if (started.status !== "connected") throw new Error(`expected connected, got ${started.status}`);
+    expect(started.server.tools.map((t) => [t.name, t.access, t.suggestionReason])).toEqual([
+      ["edit_video", "approval", "preset_ask"],
+      ["generate_video", "approval", "preset_ask"],
+      ["get_task", "read", "verb_read"],
+    ]);
+  });
+
   test("a preset's connection keeps its URL (query and all) and our usual suggestions", async () => {
     f = await setup();
     const mcp = ticketsMcp();
@@ -594,13 +634,35 @@ describe("custom MCP servers", () => {
     expect(mcp.state.headers.at(-1)).toEqual({ authorization: "Apikey fake_semrush_key" });
   });
 
-  test("Intercom takes a key like any one-click server", async () => {
+  test("on the Cloud a `cloudOAuthOnly` server refuses a key; a self-hosted server takes it", async () => {
     f = await setup();
     const mcp = ticketsMcp();
     const serverUrl = mcpPreset("intercom")?.serverUrl ?? "";
     const input = { serverUrl, apiKey: "fake_intercom_key", label: "Intercom" };
+    const cloud = depsOf(f, {
+      connect: mcp.connect,
+      publicUrl: "https://agentes.chat",
+      resolveHost: async () => ["93.184.216.34"],
+    });
+    await expect(connectCustomServer(cloud, f.owner.id, f.org.id, input)).rejects.toMatchObject({
+      code: "connector.oauth_only",
+    });
     const self = depsOf(f, { connect: mcp.connect, resolveHost: async () => ["93.184.216.34"] });
     expect((await connectCustomServer(self, f.owner.id, f.org.id, input)).status).toBe("connected");
+  });
+
+  test("an `oauthOnly` server (ElevenLabs) refuses a key on a self-hosted server too", async () => {
+    f = await setup();
+    const mcp = ticketsMcp();
+    const deps = depsOf(f, { connect: mcp.connect, resolveHost: async () => ["93.184.216.34"] });
+    const serverUrl = mcpPreset("elevenlabs")?.serverUrl ?? "";
+    await expect(
+      connectCustomServer(deps, f.owner.id, f.org.id, {
+        serverUrl,
+        apiKey: "fake_elevenlabs_key",
+        label: "ElevenLabs",
+      }),
+    ).rejects.toMatchObject({ code: "connector.oauth_only", params: { name: "ElevenLabs" } });
   });
 
   test("Reconectar: a new key in place, the same id, name, tools and grants; at another address it's refused", async () => {
@@ -1045,6 +1107,63 @@ describe("custom MCP servers", () => {
     expect(filled?.toolPrefix).toBe("tickets_3");
   });
 
+  test.each(["direct", "desktop"])(
+    "a package's personal MCP sign-in grants only the chosen agents still owned by that person (%s)",
+    async (route) => {
+      const viaComputer = route === "desktop";
+      f = await setup();
+      const auth = oauthServer();
+      const deps = depsOf(f, { connect: ticketsMcp().connect, http: auth.http });
+      const add = (handle: string, ownerUserId: string | null) =>
+        createAgent(
+          f.db,
+          f.owner.id,
+          f.org.id,
+          { name: handle, handle, instructions: "Review the board.", role: "Editor", ownerUserId },
+          { model: f.agent.model },
+        );
+      const selected = await add("editor", f.owner.id);
+      const other = await add("other", null);
+      const initialAgentIds = [selected.id, other.id, crypto.randomUUID()];
+      const input = { serverUrl: SERVER, initialAgentIds };
+      await expect(connectCustomServer(deps, f.owner.id, f.org.id, input)).rejects.toThrow(ValidationError);
+      const started = await connectCustomServer(deps, f.owner.id, f.org.id, { ...input, personal: true, viaComputer });
+      if (started.status !== "oauth") throw new Error("expected oauth");
+      expect(started.via === "computer").toBe(viaComputer);
+      const params = new URL(started.authorizeUrl).searchParams;
+      expect(started.authorizeUrl).not.toContain(selected.id);
+      auth.seen.challenge = params.get("code_challenge") ?? "";
+      const { connection } = await completeOAuth(
+        deps,
+        { id: f.owner.id },
+        { state: params.get("state") ?? "", code: "code-1" },
+      );
+      expect(connection.ownerUserId).toBe(f.owner.id);
+      const granted = async (id: string) =>
+        (await f.db.select().from(schema.agentScopes))
+          .filter((row) => row.connectionId === id)
+          .map((row) => row.agentId);
+      expect(await granted(connection.id)).toEqual([selected.id]);
+      const key = await connectCustomServer(deps, f.owner.id, f.org.id, {
+        ...input,
+        personal: true,
+        apiKey: "example-key",
+        initialAgentIds: [f.agent.id],
+      });
+      if (key.status !== "connected") throw new Error("expected connected");
+      expect(await granted(key.server.id)).toEqual([f.agent.id]);
+      await expect(
+        connectCustomServer(deps, f.owner.id, f.org.id, {
+          ...input,
+          personal: true,
+          connectionId: key.server.id,
+          apiKey: "example-key",
+        }),
+      ).rejects.toThrow(ValidationError);
+      expect(await granted(key.server.id)).toEqual([f.agent.id]);
+    },
+  );
+
   test("MCP-native OAuth: discovery, dynamic registration, PKCE S256 + resource, token refresh", async () => {
     f = await setup();
     const mcp = ticketsMcp();
@@ -1077,7 +1196,7 @@ describe("custom MCP servers", () => {
     // The registered client is reused for the next server of the same issuer.
     await connectCustomServer(deps, f.owner.id, f.org.id, { serverUrl: SERVER });
     expect(auth.seen.registrations).toBe(1);
-    expect(auth.seen.names).toEqual(["LazyAgents"]);
+    expect(auth.seen.names).toEqual(["agentes.chat"]);
     expect(auth.seen.authMethods).toEqual(["none"]);
     // The token is about to expire: refreshed at the issuer's token endpoint.
     const headers = await connectionHeaders(deps, connection);
@@ -1333,7 +1452,7 @@ describe("custom MCP servers", () => {
     const started = await connectCustomServer(deps, f.owner.id, f.org.id, { serverUrl: SERVER });
     if (started.status !== "oauth") throw new Error(`expected oauth, got ${started.status}`);
     expect(new URL(started.authorizeUrl).searchParams.get("client_id")).toBe("calendly-client");
-    expect(auth.seen.names).toEqual(["LazyAgents"]);
+    expect(auth.seen.names).toEqual(["agentes.chat", "agentes chat"]);
   });
 
   test("OAuth that only lets in apps it approved says so in its own words, not 'no OAuth' (an outage doesn't); a key still connects", async () => {
@@ -1400,8 +1519,8 @@ describe("custom MCP servers", () => {
       const deps = depsOf(f, { connect: mcp.connect, http: auth.http });
       const started = await connectCustomServer(deps, f.owner.id, f.org.id, { serverUrl: SERVER });
       expect(started).toEqual({ status: "needs_key", reason: "not_approved", ...(detail ? { detail } : {}) });
-      // Nothing about the name: asked once.
-      expect(auth.seen.names).toEqual(["LazyAgents"]);
+      // Nothing about the name: never asked without the dot (a 4xx is asked once more, with the https return alone).
+      expect([...new Set(auth.seen.names)]).toEqual(["agentes.chat"]);
     }
     // An outage at registration isn't a refusal: just a key, never "only apps it approved".
     const outages = [
@@ -1416,7 +1535,7 @@ describe("custom MCP servers", () => {
       expect(await connectCustomServer(deps, f.owner.id, f.org.id, { serverUrl: SERVER })).toEqual({
         status: "needs_key",
       });
-      expect(auth.seen.names).toEqual(["LazyAgents"]);
+      expect(auth.seen.names).toEqual(["agentes.chat"]);
     }
     // No registration offered (an app registered with it, as HubSpot asks): not approved either.
     const closed = depsOf(f, { connect: mcp.connect, http: oauthServer({ registration: false }).http });

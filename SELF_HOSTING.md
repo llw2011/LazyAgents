@@ -12,13 +12,23 @@ Everything it keeps is in Postgres, except uploaded files, which the compose fil
 `PUBLIC_URL` must be the exact address people open, scheme, host and port included
 (`https://agentes.tail1234.ts.net`, `https://chat.example.com`, or `http://localhost:3000` on your
 own machine). The setup writes it for you. Sign-in cookies, the only browser origin allowed to change
-anything, and every link the app sends come from it. Opened at any other address, sign-in fails with
+anything, and the default address for links come from it. Opened at any other address, sign-in fails with
 "Invalid origin" and saving fails with `bad_origin`. To reach the same instance at more than one
 address (the machine's LAN IP and a tunnel hostname, say), list the others in
 `EXTRA_TRUSTED_ORIGINS`, comma-separated; `PUBLIC_URL` stays trusted either way. With the operator
 API on (below), a browser that opens the app at a hostname that is neither of these nor a host registered
 through that API sees only an "address isn't set up yet" page, so a proxy in front must pass the
 browser's `Host` through unchanged.
+
+**Public Drive links.** Each link opens one saved version of a file. Upgrading revokes any existing
+links to folders or the entire Drive. Visitors need the link and network access to the server. For a
+workspace on a private network or behind a sign-in proxy, you can set
+`DRIVE_PUBLIC_URL=https://files.example.com`.
+Point that hostname at the same server. Forward only GET and HEAD for `/api/public-drive/`, `/s/` and
+`/assets/` without a sign-in prompt, preserving range requests. Keep link paths out of proxy logs and
+caches. The hostname needs no entry in `EXTRA_TRUSTED_ORIGINS`. Setting the URL alone does not make
+a private host reachable. Share a test file and open the copied address from a signed-out browser on
+the recipient's network.
 
 The server needs no model key of its own. Each organization adds its own keys (Claude, OpenAI,
 Gemini, DeepSeek, Kimi, Z.ai, MiniMax, Command Code or OpenRouter) in **Settings → AI and usage**. Keys are stored encrypted with a key derived from `AGENTES_SECRET` and are
@@ -131,6 +141,10 @@ device › Computer** on a device where you are signed in (or **Sign in on a com
 app's account page). Type its 8-character code at **Have a code?** on the other computer's sign-in
 page, or open its link there. It works once, within 3 minutes, and shows in your inbox and the
 audit log.
+
+A sign-in on a self-hosted server doesn't end from disuse: it is renewed each day it is used, and only
+400 days with no use at all (the longest a browser keeps a cookie), signing out, a new password, a block
+or deleting the account end it. To end idle sign-ins after a number of days, set `SESSION_IDLE_DAYS`.
 
 </details>
 
@@ -426,7 +440,8 @@ point the proxy at `127.0.0.1:3000`. The proxy must:
 
 - upgrade WebSockets on `/api/ws` (browsers), `/api/machines/connect` (connected computers), and
   `/api/desktop`, `/api/terminal` and `/api/machines/stream` (agents' screens and terminals);
-- accept request bodies up to 100 MB: files for the Drive (50 MB each) and agents' git pushes (up to 100 MB);
+- allow request bodies of at least 257 MiB for Drive uploads (256 MiB per file plus multipart headers).
+  Skill archives can use about 194 MiB on the wire, including base64. A smaller proxy limit still blocks those requests;
 - keep sockets open: the app and its clients exchange a ping at least every 30 s, so a read timeout
   of 60 s (nginx's default) or more works;
 - send the client's address in `X-Forwarded-For`.
@@ -815,6 +830,17 @@ internet instead, and need it public:
   (`/api/webhooks/meta/…`) need it too.
 - AI apps that call from their own servers (Apps de IA, below): claude.ai, the Claude apps and ChatGPT reach
   `/mcp` from the internet. Claude Code, Cursor and VS Code on a computer that reaches the server don't need it.
+- MCP servers that sign in a client by its metadata document instead of registering it (CIMD, ADR 0297): the vendor
+  fetches `PUBLIC_URL` + `/oauth/connector-client`, so this way needs an https `PUBLIC_URL` at a public address. On a
+  private network or plain http the app says so when such a server is connected, and the server logs why it skipped
+  this way. The document's URL is your server's own client ID: a vendor that lets in only clients it listed knows the
+  Cloud's (`https://app.agentes.chat/oauth/connector-client`), not yours. Behind Cloudflare, never challenge that
+  path. If `PUBLIC_URL` changes, accounts signed in this way stop renewing: disconnect them and connect them again.
+- MCP servers that let in only the apps they listed and apps on a person's computer can sign in through the
+  agentes.chat desktop app (ADR 0299), with any `PUBLIC_URL`, private or plain http included (the vendors known to need
+  it stay "Em breve" in the catalog until a real sign-in proves each; added by their address, they use it): the vendor returns to `http://127.0.0.1:47823` on the person's computer, and the app hands the return to
+  the server its window shows. Port 47823 must be free on that computer; when it isn't, or there is no app, the dialog
+  takes the address the sign-in ended on instead. Nothing to open on the server.
 
 **Tailscale Funnel** opens the same address to the internet, still with no domain and no open port.
 The whole instance becomes public, as on a domain: sign-up stays closed (the default), and the owner
@@ -846,6 +872,7 @@ ones a self-hosted instance usually touches:
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PUBLIC_URL` | `http://localhost:3000` | The exact address people open. |
+| `DRIVE_PUBLIC_URL` | | Optional public origin for the Drive viewer and direct file links, such as `https://files.example.com`. |
 | `EXTRA_TRUSTED_ORIGINS` | | Other addresses this instance is opened at, comma-separated, each an origin such as `http://192.168.0.10:3000` or `https://agentes.tail1234.ts.net`. Sign-in and saving work from them too; `PUBLIC_URL` is always trusted. |
 | `AGENTES_SECRET` | required | Master secret, at least 32 characters. Never change it on an instance in use. |
 | `POSTGRES_PASSWORD` | required | Database password. Read by the compose file only. |
@@ -977,6 +1004,8 @@ except one a sign-in provider confirmed, which needs email to change.
 **Voice messages on this computer, from Settings.** On a computer with 8 GB of memory and 2 GB free (a container's limit counts), **Settings › Voice › Download and turn on** fetches `agentes-speech` (`tools/speech-helper`, Parakeet and Whisper tiny on sherpa-onnx, about 740 MB) from this project's GitHub release, checks every file's sha256, and runs it on 127.0.0.1 as the `local` engine: no Docker service and no Python. It keeps its files beside `FILES_DIR` (`~/.agentes/speech`, or the `speech-local` volume at `/data/speech`), resumes a stopped download, frees its memory after 10 idle minutes and starts again once if it stops. Its models' licenses are in `tools/speech-helper/NOTICE` (Parakeet: CC BY 4.0).
 
 **Voice messages on this machine.** The `speech` profile runs NVIDIA's Parakeet on this server: add `speech` to `COMPOSE_PROFILES` and set `LOCAL_SPEECH_URL=http://speech:8000/v1`, then `docker compose up -d`. Build `lazyagents-speech:local` from `deploy/speech` first, including its models; once it has started, it needs no internet, and its network reaches only the app. Parakeet knows 25 European languages and picks the one spoken, once a language guess gives them together at least `SPEECH_LANGUAGE_MIN` (0.7); another language, an unsure guess, a recording it hears no words in, or one that arrives when every worker is taken, goes to the next engine at once, so give it one: `SPEECH_ENGINES=local,deepinfra` with `DEEPINFRA_API_KEY`, for example. Without one, a recording in another language goes out as audio with no words, and a busy server's wait for the job's retries; `SPEECH_LANGUAGE_MIN=0` then gives Parakeet every recording, unsure ones included. By default it takes up to 4 CPUs and 4 GB of memory (`SPEECH_CPUS`, `SPEECH_MEMORY`; Docker refuses more CPUs than the machine has, so set `SPEECH_CPUS=2` on a 2-CPU server), runs 2 recordings at once on 2 threads each (`SPEECH_WORKERS`, `SPEECH_THREADS`) and lets 4 more wait up to 3 seconds each (`SPEECH_QUEUE`, `SPEECH_WAIT_SECONDS`); a short note takes a few seconds. `LOCAL_SPEECH_API_KEY`, when set, is the key both sides use. The service defaults to `lazyagents-speech:local`; `docker build -t lazyagents-speech:local deploy/speech` builds it from this checkout and downloads the models from Hugging Face. `AGENTES_SPEECH_IMAGE` can name another image you build.
+
+**Calls.** Voice and video calls, with people and with agents, need a voice service: it carries the calls' audio and video, hears what is said and gives agents their voices. agentes.chat Cloud provides it; this project doesn't include one. Without `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN` and `VOICE_BRIDGE_TOKEN` (all three or none) a self-hosted server has no calls, and the apps show no call button. The protocol a voice service speaks is in `docs/adr/0298-calls.md`.
 
 Recordings are kept with your files, outside the Drive, for `VOICE_RETENTION_DAYS` (90 by default; 0 keeps them forever). A daily sweep then deletes the audio; the message and its words stay for agents and search, and the player says the recording is gone.
 
@@ -1369,6 +1398,31 @@ your organization. Then it installs a background service
 `~/.lazyagents-runner/bin/agentes-runner start` and keep it running. Options go after `sh -s --`:
 `--dir <folder>` (where agents work, default `~/agentes`), `--name <name>`, `--no-exec` (files only,
 no commands) and `--no-service`.
+
+**Give your agents a desktop.** Out of the box an agent on a connected computer has its browser, which
+you watch and take control of from its page. A desktop of its own (a whole screen with its browser,
+files and a terminal, that you watch live and take control of) takes one more step, by system:
+
+- **Linux, x64 or ARM (arm64), Debian or Ubuntu.** On that computer, install the desktop's packages
+  as root, then turn the desktop on (`sudo` before `agentes-runner` when it was installed with `--system`):
+
+  ```sh
+  curl -fsSL https://chat.example.com/api/machines/install.sh | sudo sh -s -- --requirements desktop
+  agentes-runner tools enable desktop terminal
+  ```
+
+  The first line installs only the packages (TigerVNC, XFCE and fonts, the same on x64 and ARM) and
+  leaves the runner as it is; on a computer installed with `--system --desktop` they are already there.
+  Within a minute the computer tells your server, and the agent's page shows its screen. The
+  computer's page in **Settings › Devices** says what is still missing there, with the command to
+  copy, and `agentes-runner status` says it on the computer. On other distributions, install the
+  packages listed under Desktops and terminal (below) with their own names.
+- **macOS and Windows.** Agents get no desktop of their own there: they work in their browser, which
+  you watch and take control of. For a desktop, connect a Linux VM instead (UTM, Parallels or
+  OrbStack on a Mac, Hyper-V or VirtualBox on Windows, ARM or x64 to match the computer)
+  and follow the Linux step inside it.
+
+The details (memory, the look, who may take control) are under **Desktops and terminal (Linux)** below.
 
 That computer runs the commands agents execute, the browser they drive (the computer's own Google
 Chrome, which must be installed there: get it from google.com/chrome; it keeps itself up to date, and
@@ -1843,6 +1897,14 @@ computer, with every tool off, in a few seconds, and only while nothing else run
 never picks for other people's messages, a sign-in made with an API key never picks, and a Windows
 computer doesn't pick yet.
 
+**Going on at a plan's limit.** When the account an agent thinks with hits its plan's limit, the agent
+goes on with the next Claude (or ChatGPT) account on the same computer, and back to its own once that
+resets. The computer's own Claude Code or Codex sign-in takes part only as the agent's own: with the
+agent on it, the added accounts follow. Add a second account in the agent's **Who thinks** (**Add
+another account**) or in **Settings → AI and usage**, where **Order of use** sets which goes first and
+lets an admin go on with the workspace's API key once every plan is at its limit. An agent set to
+**This account only** waits instead, and so do Gemini, Grok, Cursor and OpenCode.
+
 **Memory needs an API key with a small model.** What agents learn on their own from finished work, the
 summaries of long threads and conversations, and memory's nightly upkeep run on a small model through an
 API key: the workspace's own in **Settings → AI and usage**, or the server's `PLATFORM_ANTHROPIC_API_KEY`
@@ -2061,6 +2123,17 @@ Either way its `/api/health` says `overloaded`
 reverse proxy in front of several app processes at that one (Caddy: `health_uri /api/health?load=1`),
 so it sends new requests to the others. Never on a single process's check: it would take out the only one.
 
+A restart drops no request when a proxy with an active health check and a retry window sits in front
+(Caddy: `health_uri /api/health`, `health_interval 1s`, `lb_try_duration 45s`) and the app has
+`SHUTDOWN_DELAY_MS=2000`. On `SIGTERM` its `/api/health` answers 503 (`draining`) at once, so the proxy
+holds new requests for the next process; then it stops taking requests, lets runs in progress finish
+or hands them to the next process, and closes every open connection asking it to come back at a moment
+of its own (the apps after 1 to 3 seconds and more, the computers spread over 30 seconds). Each process
+takes at most `MACHINE_HELLOS_AT_ONCE` computers' reconnects at once and asks the rest to try again a
+few seconds later. `/api/health` is the readiness check (whether to send requests); `/api/health/live`
+answers 200 whenever the process answers at all, database down or draining included, for a supervisor
+that restarts a stuck process.
+
 </details>
 
 <details>
@@ -2257,8 +2330,10 @@ pgvector for its Postgres version (15 or newer).
 **`refusing to migrate: the database's migrations don't match this build`, then the app exits.** The
 `reason` in that log line says which case. "It was migrated by a newer version": the image is older
 than the database, after a rollback; run that version or a newer one, or restore the dump taken
-before the upgrade. "Migration … was changed after it was applied": the image was built from edited
-migrations, and committed migrations never change.
+before the upgrade. "Migration … does not match the database's applied migration": the reason names
+the migration, the field that differs (hash or date) and both values. Either the image was built from
+edited migrations (committed migrations never change), or the database once ran a build that was never
+released. Nothing was migrated; open an issue with that line.
 
 **`Invalid configuration`, then restarts.** A required value is missing or malformed in `.env`; the
 log lists each one.

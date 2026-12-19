@@ -1,15 +1,18 @@
 import { OutboundAddressError } from "@agenteschat/adapters";
-import { and, type Database, type Executor, eq, isNull, schema } from "@agenteschat/db";
+import { and, type Database, type Executor, eq, inArray, isNull, schema, sql } from "@agenteschat/db";
 import {
   customModelId,
   ENDPOINT_STYLES,
   type EndpointStyle,
+  LISTED_PROVIDERS,
   listEndpointModels,
   type ModelInfo,
   parseCustomModel,
+  REASONING_EFFORTS,
   setCustomModels,
   type ToolSpec,
 } from "@agenteschat/providers";
+import { planOf } from "@agenteschat/providers/plans";
 import { recordAudit } from "./audit";
 import { caches } from "./cache";
 import { NotFoundError, ValidationError } from "./errors";
@@ -43,14 +46,14 @@ const MODEL_ID = /^[\w.:/@+-]{1,200}$/;
 export const ENDPOINT_NO_KEY = "none";
 
 /**
- * Whether this server lets endpoints be private or http: `MODEL_ENDPOINTS_PRIVATE`, else everywhere but
+ * Whether this server lets endpoints be private or http: `MODEL_ENDPOINTS_PRIVATE`, else everywhere but the Cloud and
  * a server open to anyone's sign-up (`ALLOW_SIGNUP`), where a stranger's workspace would reach this server's network.
  */
 export const allowsPrivateEndpoints = (config: {
   MODEL_ENDPOINTS_PRIVATE?: boolean;
   PUBLIC_URL: string;
   ALLOW_SIGNUP?: boolean;
-}) => config.MODEL_ENDPOINTS_PRIVATE ?? !config.ALLOW_SIGNUP;
+}) => config.MODEL_ENDPOINTS_PRIVATE ?? (!config.ALLOW_SIGNUP);
 
 /** The fetch endpoint calls go through: private addresses allowed or not, every request checked at connect time. */
 export const endpointFetch = (net: EndpointNet): typeof fetch =>
@@ -81,7 +84,7 @@ export async function endpointAddress(raw: string, style: EndpointStyle, net: En
   return `${url.origin}${base}`;
 }
 
-/** The models an admin chose: valid ids, names, context windows and prices, at most 100. */
+/** The models an admin chose, checked: ids that look like one, names and prices that make sense, at most 100. */
 export function cleanEndpointModels(models: EndpointModel[], previous: EndpointModel[] = []): EndpointModel[] {
   if (models.length === 0) throw new ValidationError("Choose at least one model", "endpoint.no_models");
   if (models.length > MAX_ENDPOINT_MODELS)
@@ -96,40 +99,27 @@ export function cleanEndpointModels(models: EndpointModel[], previous: EndpointM
     const p = m.prices;
     if (p && Object.values(p).some((v) => !Number.isSafeInteger(v) || v < 0))
       throw new ValidationError("Prices can't be negative", "endpoint.prices");
-    const old = previous.find((o) => o.id === id);
-    // Older clients edit models and prices without a context field; keep the configured window in that case.
-    const contextWindow = m.contextWindow === undefined ? old?.contextWindow : m.contextWindow;
-    if (contextWindow !== undefined && (!Number.isSafeInteger(contextWindow) || contextWindow <= 0))
-      throw new ValidationError("Context window must be a positive integer", "endpoint.context_window");
-    const check = old?.check;
-    return {
-      id,
-      ...(label ? { label } : {}),
-      ...(contextWindow !== undefined ? { contextWindow } : {}),
-      ...(p ? { prices: p } : {}),
-      ...(check ? { check } : {}),
-    };
+    const check = previous.find((o) => o.id === id)?.check;
+    return { id, ...(label ? { label } : {}), ...(p ? { prices: p } : {}), ...(check ? { check } : {}) };
   });
 }
 
-/** An endpoint model as the gateway and the pickers read it: never a pick for routing, the judge or summaries. */
-const infoOf = (endpointName: string, m: EndpointModel): ModelInfo => ({
-  provider: "custom",
-  label: m.label ?? m.id,
-  endpoint: endpointName,
-  ...(m.contextWindow !== undefined ? { contextWindow: m.contextWindow } : {}),
-  prices: m.prices ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-  ...(m.prices ? {} : { unpriced: true as const }),
-  serverSideFallback: false,
-  structuredOutput: false,
-});
+type EndpointRow = Pick<typeof schema.providerCredentials.$inferSelect, "id" | "label" | "options">;
 
-/**
- * Puts an organization's endpoint models in memory (`setCustomModels`) from its live `custom` credentials, read like
- * other credential rows (cached 30 s, dropped by `invalidateDefaults` on any key change).
- */
-export async function loadEndpointModels(db: Executor, orgId: string) {
-  const rows = (await caches.credentials.getOrLoad(`${orgId}:endpoints`, () =>
+/** Keep limits across price and label edits. A different API or new selection needs a fresh reading. */
+export function withEndpoint(options: EndpointRow["options"], endpoint: StoredEndpoint) {
+  const before = options.endpoint;
+  const same =
+    before &&
+    before.style === endpoint.style &&
+    before.baseURL === endpoint.baseURL &&
+    endpoint.models.every((m) => before.models.some((old) => old.id === m.id));
+  return { ...options, endpoint, listed: same ? options.listed : undefined };
+}
+
+/** Live endpoints, cached like credentials. Neither the secret nor an unselected model is needed to load the catalog. */
+export const endpointRows = (db: Executor, orgId: string) =>
+  caches.credentials.getOrLoad(`${orgId}:endpoints`, () =>
     db
       .select({
         id: schema.providerCredentials.id,
@@ -144,12 +134,45 @@ export async function loadEndpointModels(db: Executor, orgId: string) {
           isNull(schema.providerCredentials.revokedAt),
         ),
       ),
-  )) as { id: string; label: string; options: { endpoint?: StoredEndpoint } }[];
+  ) as Promise<EndpointRow[]>;
+
+/** Only the admin picks the models, names and prices. Listings may supply limits for those exact ids. */
+function infoOf(row: EndpointRow, m: EndpointModel): ModelInfo {
+  const { listed, endpoint } = row.options;
+  const own = listed?.models.find((entry) => entry.id === m.id);
+  // Go's Anthropic list gives ids only. Its public plan list describes the same models on this exact address.
+  const go = planOf("opencode")?.claudeCode;
+  const plan =
+    endpoint?.style === "anthropic" && endpoint.baseURL === go?.baseUrl
+      ? go.models.find((entry) => entry.id === m.id)
+      : undefined;
+  const contextWindow = own?.contextWindow ?? plan?.contextWindow;
+  const maxOutputTokens = own?.maxOutputTokens ?? plan?.maxOutputTokens;
+  const efforts = own?.efforts ?? plan?.efforts;
+  return {
+    provider: "custom",
+    label: m.label ?? m.id,
+    endpoint: row.label,
+    prices: m.prices ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    ...(m.prices ? {} : { unpriced: true as const }),
+    ...(contextWindow ? { contextWindow } : {}),
+    ...(maxOutputTokens ? { maxOutputTokens } : {}),
+    ...(efforts ? { efforts } : {}),
+    ...(own?.reasoningContent ? { reasoningContent: true } : {}),
+    ...(listed ? { endpointListed: true } : {}),
+    serverSideFallback: false,
+    structuredOutput: false,
+  };
+}
+
+/** Puts an organization's selected endpoint models in memory, including the last known limits. */
+export async function loadEndpointModels(db: Executor, orgId: string) {
+  const rows = await endpointRows(db, orgId);
   setCustomModels(
     orgId,
     Object.fromEntries(
       rows.flatMap((r) =>
-        (r.options.endpoint?.models ?? []).map((m) => [customModelId(r.id, m.id), infoOf(r.label, m)] as const),
+        (r.options.endpoint?.models ?? []).map((m) => [customModelId(r.id, m.id), infoOf(r, m)] as const),
       ),
     ),
   );
@@ -174,7 +197,7 @@ export async function listEndpoint(
       input.apiKey?.trim() || ENDPOINT_NO_KEY,
       endpointFetch(net),
     );
-    return { baseURL, models };
+    return { baseURL, models: models.map(({ id, label }) => ({ id, ...(label ? { label } : {}) })) };
   } catch (error) {
     if (error instanceof OutboundAddressError) throw internalAddress(new URL(baseURL).hostname);
     return { baseURL, models: [], error: redactCredentials(error instanceof Error ? error.message : String(error)) };
@@ -233,8 +256,16 @@ export async function checkEndpoint(
   const models = endpoint.models.map((m) => ({ ...m, check: results.find((r) => r.model === m.id)?.check ?? m.check }));
   await db
     .update(schema.providerCredentials)
-    .set({ options: { ...row.options, endpoint: { ...endpoint, models } } })
-    .where(where);
+    .set({
+      options: sql`${schema.providerCredentials.options} || ${JSON.stringify({ endpoint: { ...endpoint, models } })}::jsonb`,
+    })
+    .where(
+      and(
+        where,
+        eq(schema.providerCredentials.secretCiphertext, row.secretCiphertext),
+        sql`${schema.providerCredentials.options}->'endpoint' = ${JSON.stringify(endpoint)}::jsonb`,
+      ),
+    );
   caches.credentials.delete(`${orgId}:${credentialId}`);
   caches.credentials.delete(`${orgId}:endpoints`);
   return results;
@@ -261,7 +292,7 @@ export async function updateEndpointModels(
   const next = { ...endpoint, models: cleanEndpointModels(models, endpoint.models) };
   await db
     .update(schema.providerCredentials)
-    .set({ options: { ...row.options, endpoint: next } })
+    .set({ options: withEndpoint(row.options, next) })
     .where(where);
   await recordAudit(db, {
     orgId,
@@ -275,8 +306,8 @@ export async function updateEndpointModels(
   return next;
 }
 
-/** The organizations of `userId` that have a live endpoint: whose models `GET /models` adds for them. */
-export async function endpointOrgsOf(db: Executor, userId: string): Promise<string[]> {
+/** The organizations of `userId` with a live key that brings its own models (an endpoint or a `LISTED_PROVIDERS` key): whose models `GET /models` adds for them. */
+export async function modelListOrgsOf(db: Executor, userId: string): Promise<string[]> {
   const rows = await db
     .selectDistinct({ orgId: schema.providerCredentials.orgId })
     .from(schema.providerCredentials)
@@ -287,7 +318,12 @@ export async function endpointOrgsOf(db: Executor, userId: string): Promise<stri
         eq(schema.organizationMembers.userId, userId),
       ),
     )
-    .where(and(eq(schema.providerCredentials.provider, "custom"), isNull(schema.providerCredentials.revokedAt)));
+    .where(
+      and(
+        inArray(schema.providerCredentials.provider, ["custom", ...LISTED_PROVIDERS]),
+        isNull(schema.providerCredentials.revokedAt),
+      ),
+    );
   return rows.map((r) => r.orgId);
 }
 
@@ -316,6 +352,7 @@ export function pickerEndpoint(id: string, info: ModelInfo) {
   if (!credentialId) return {};
   return {
     endpoint: { credentialId, name: info.endpoint ?? "" },
+    ...(info.efforts ? { efforts: REASONING_EFFORTS.filter((e) => info.efforts?.includes(e)) } : {}),
     ...(info.unpriced ? { unpriced: true } : {}),
   };
 }

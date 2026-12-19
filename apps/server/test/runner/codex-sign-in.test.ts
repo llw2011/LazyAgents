@@ -1,15 +1,16 @@
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseCodexModels, readCodexAccount } from "../../runner/codex-account";
 import { codexAccountOf, codexLoginStatusOf } from "../../runner/codex-sign-in";
-import { cachedExecutors, detectExecutors } from "../../runner/executors";
+import { detectExecutors } from "../../runner/executors";
 import { removeDirs, tempDir } from "./helpers";
 
 const dirs: string[] = [];
 const ACCOUNT = process.env.FAKE_CODEX_ACCOUNT;
 const NO_APP = process.env.FAKE_CODEX_NO_APP;
 afterEach(() => {
+  delete process.env.FAKE_CODEX_MODELS;
   if (ACCOUNT === undefined) delete process.env.FAKE_CODEX_ACCOUNT;
   else process.env.FAKE_CODEX_ACCOUNT = ACCOUNT;
   if (NO_APP === undefined) delete process.env.FAKE_CODEX_NO_APP;
@@ -95,66 +96,20 @@ test.if(posix)("readCodexAccount asks the app-server, and says nothing where it 
   expect(await readCodexAccount({ bin, version: "codex-cli 0.169.0", timeoutMs: 3000 })).toBeNull();
 });
 
-test.if(posix)("Codex status and explicit models use separate requests in the same app-server", async () => {
+test.if(posix)("readCodexAccount lists Codex's own models in the same session, hidden ones left out", async () => {
   const bin = fakeCodex();
-  const log = path.join(path.dirname(bin), "requests.jsonl");
-  const env = { FAKE_CODEX_LOG: log, FAKE_CODEX_MODELS: "1", FAKE_CODEX_ACCOUNT: "none" };
-  const opts = { bin, env, version: "codex-cli 0.169.0" };
-  const methods = () =>
-    readFileSync(log, "utf8")
-      .trim()
-      .split("\n")
-      .map((line) => JSON.parse(line).rpc)
-      .filter(Boolean);
-  expect(await readCodexAccount(opts)).toEqual({ loggedIn: false });
-  expect(methods()).toEqual(["initialize", "account/read"]);
-  expect(await readCodexAccount({ ...opts, includeModels: true })).toEqual({
-    loggedIn: false,
+  process.env.FAKE_CODEX_MODELS = "1";
+  expect(await readCodexAccount({ bin, version: "codex-cli 0.169.0" })).toEqual({
+    loggedIn: true,
+    authMethod: "chatgpt",
+    plan: "plus",
     models: [
       { id: "gpt-9-nova", label: "GPT-9 Nova" },
       { id: "gpt-9-nova-mini", label: "GPT-9 Nova Mini" },
     ],
   });
-  expect(methods().slice(2)).toEqual(["initialize", "account/read", "model/list"]);
-  expect(await readCodexAccount({ ...opts, includeModels: true, env: { ...env, FAKE_CODEX_MODELS: "" } })).toEqual({
-    loggedIn: false,
-  });
-  expect(parseCodexModels({ data: [null, { model: "bad id" }, { model: "gpt-9" }, { id: "gpt-9" }] })).toEqual([
-    { id: "gpt-9" },
-  ]);
-});
-
-test("Codex discovery asks for models only on request and keeps a compatible list across status reads", async () => {
-  const root = tempDir("codex-list-");
-  dirs.push(root);
-  const file = path.join(root, "executors.json");
-  const calls: boolean[] = [];
-  let version = "0.169.0";
-  const models = [{ id: "test-model" }];
-  const cache = cachedExecutors({
-    file,
-    run: (command) => (command === "codex" ? { status: 0, stdout: version } : NOT_FOUND),
-    codexSignIn: async (_bin, _version, includeModels) => {
-      calls.push(Boolean(includeModels));
-      return { loggedIn: true, ...(includeModels ? { models } : {}) };
-    },
-  });
-  const cold = cache.ready();
-  const explicit = cache.fresh(undefined, true);
-  await Promise.all([cold, explicit]);
-  expect(calls).toEqual([false, true]);
-  expect(cache().codex?.models).toEqual(models);
-  await cache.ready();
-  await cache.fresh("grok", true);
-  expect(calls).toEqual([false, true]);
-  await cache.fresh("codex");
-  expect(calls).toEqual([false, true, false]);
-  expect(cachedExecutors({ file })().codex?.models).toEqual(models);
-  version = "0.170.0";
-  await cache.fresh("codex");
-  expect(cache().codex?.models).toBeUndefined();
-  await cache.fresh("codex", true);
-  expect(cache().codex?.models).toEqual(models);
+  expect(parseCodexModels(null)).toEqual([]);
+  expect(parseCodexModels({ data: [{ displayName: "no id" }, { model: "gpt-9" }] })).toEqual([{ id: "gpt-9" }]);
 });
 
 test("detection: the computer's own Codex says how it is signed in, only when asked", async () => {
@@ -184,6 +139,14 @@ test("detection: the computer's own Codex says how it is signed in, only when as
     version: "codex-cli 0.169.0",
     loggedIn: true,
     authMethod: "api_key",
+  });
+  // What it lists travels, signed out too: a signed-out Codex lists the models it ships with.
+  const models = [{ id: "gpt-9-nova", label: "GPT-9 Nova" }];
+  const listing = async () => ({ loggedIn: false, models });
+  expect((await detectExecutors(run, {}, {}, undefined, undefined, undefined, listing)).found.codex).toEqual({
+    version: "codex-cli 0.169.0",
+    loggedIn: false,
+    models,
   });
   const signedOut = (command: string, args: string[]) =>
     args[0] === "login" ? { status: 1, stdout: "Not logged in\n" } : run(command, args);

@@ -16,6 +16,7 @@ import {
 import { serverText } from "@agenteschat/i18n";
 import type { AppLocale } from "@agenteschat/i18n/locale";
 import { plainLines } from "@agenteschat/ui/markdown";
+import { notifiedIds } from "./approvals";
 import { type AuthorityRun, runAuthority, samePrincipal } from "./authority";
 import { confidentialThreadSql, threadIsConfidential } from "./confidential";
 import { answersHandOffs, consultationOrigin, settleHandedWorkTrace } from "./consultations";
@@ -51,6 +52,7 @@ import { maskCredentials } from "./tool-detail";
 const {
   agentConsultations,
   agentQuestions,
+  approvals,
   agentRunSteps,
   agentWorks,
   agentRuns,
@@ -75,6 +77,8 @@ export const WORK_LIMITS = {
   updateMax: 500,
   titleMax: 80,
   planMax: 12,
+  /** The agent's progress note (`progress_note`): what it reads again when its earlier steps are summarized. */
+  noteMax: 4000,
   /** Between two updates, unless one is `important` (then at most one a minute). */
   minGapMs: 5 * 60_000,
   importantGapMs: 60_000,
@@ -146,6 +150,43 @@ const plainText = (s: unknown, max: number) =>
     max,
   );
 
+/** A progress note as the agent gave it (`progress_note`), credentials masked; null: none given. */
+export const cleanProgressNote = (s: unknown, max: number = WORK_LIMITS.noteMax) =>
+  typeof s === "string" && s.trim() ? cutText(maskCredentials(s).trim(), max) : null;
+
+/** A progress note as a run reads it again: its own words from earlier, data like any other saved text. */
+export const progressNoteText = (note: string) =>
+  `Your progress note on this work (you wrote it earlier; keep it current with progress_note):\n${note}`;
+
+/**
+ * The progress note a run keeps: its work's, else the mission's of its thread that its agent runs
+ * (`missions.progress_note`; another agent brought into the thread has none); null: none.
+ */
+export async function progressNoteOf(
+  db: Database,
+  run: { orgId: string; agentId: string; workId?: string | null; threadRootId?: string | null },
+): Promise<string | null> {
+  if (run.workId) {
+    const [w] = await db
+      .select({ note: agentWorks.progressNote })
+      .from(agentWorks)
+      .where(and(eq(agentWorks.orgId, run.orgId), eq(agentWorks.id, run.workId)));
+    return w?.note ?? null;
+  }
+  if (!run.threadRootId) return null;
+  const [m] = await db
+    .select({ note: schema.missions.progressNote })
+    .from(schema.missions)
+    .where(
+      and(
+        eq(schema.missions.orgId, run.orgId),
+        eq(schema.missions.threadRootId, run.threadRootId),
+        eq(schema.missions.agentId, run.agentId),
+      ),
+    );
+  return m?.note ?? null;
+}
+
 /** Moves and releases count live works against the caps one at a time per workspace (§7). */
 const lockWorkCaps = (tx: Executor, orgId: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`agent-works:${orgId}`}))`);
@@ -186,6 +227,11 @@ export interface WorkView {
   lastUpdate: { text: string; at: string; seq: number } | null;
   /** Waiting on an answer: what its run asked (the first if it asked several), and the message that holds the card. */
   question: { text: string; messageId: string | null; requestedForUserId: string | null } | null;
+  /**
+   * Waiting on an approval: who it was asked of (`notifiedIds`, as its inbox item and push went), so the apps say "your
+   * approval" only to them (ADR 0084 addendum of 2026-12-18), never to whoever only asked for the work.
+   */
+  approval: { askedOf: string[] } | null;
   plan: WorkPlanItem[];
   issue: { id: string; number: number } | null;
   resultMessageId: string | null;
@@ -250,6 +296,20 @@ export async function workViews(db: Executor, orgId: string, ids: string[]): Pro
     )
     .orderBy(desc(agentRuns.createdAt));
   const asking = runs.filter((r) => r.status === "waiting_input" && !r.code && !r.waitingMachineId).map((r) => r.id);
+  const approving = runs.filter((r) => r.status === "waiting_approval").map((r) => r.id);
+  const askedOf = new Map<string, Set<string>>();
+  if (approving.length) {
+    const pending = await db
+      .select()
+      .from(approvals)
+      .where(and(eq(approvals.orgId, orgId), inArray(approvals.runId, approving), eq(approvals.status, "pending")));
+    for (const a of pending) {
+      if (!a.runId) continue;
+      const ids = askedOf.get(a.runId) ?? new Set<string>();
+      for (const id of await notifiedIds(db, a)) ids.add(id);
+      askedOf.set(a.runId, ids);
+    }
+  }
   const questions = asking.length
     ? await db
         .select({
@@ -385,6 +445,7 @@ export async function workViews(db: Executor, orgId: string, ids: string[]): Pro
             requestedForUserId: asked.requestedForUserId,
           }
         : null,
+      approval: state === "waiting_approval" && run ? { askedOf: [...(askedOf.get(run.id) ?? [])].sort() } : null,
       plan: w.plan,
       issue: w.issueId && numbers.has(w.issueId) ? { id: w.issueId, number: numbers.get(w.issueId) as number } : null,
       resultMessageId: w.resultMessageId,
@@ -881,12 +942,15 @@ export async function postWorkUpdate(
     important?: boolean;
     /** Names a work that has no title yet (a move the server made that nothing could name); else ignored. */
     title?: string;
+    /** Replaces the agent's progress note (`cleanProgressNote`), even when the line isn't posted. */
+    progressNote?: string | null;
   },
   now = new Date(),
 ): Promise<UpdateOutcome> {
   const text = plainText(input.text, WORK_LIMITS.updateMax);
   const title = plainText(input.title, WORK_LIMITS.titleMax);
-  if (!text) return { ok: false, reason: "Write the update: one plain line." };
+  if (!text && !input.progressNote) return { ok: false, reason: "Write the update: one plain line." };
+  const noted = input.progressNote ? "Note saved. " : "";
   const out = await deps.db.transaction(async (tx) => {
     const work = await workOfRun(tx, runId);
     if (!work || (work.status !== "live" && work.status !== "queued"))
@@ -898,6 +962,11 @@ export async function postWorkUpdate(
       };
     const [locked] = await tx.select().from(agentWorks).where(eq(agentWorks.id, work.id)).for("update");
     if (!locked) return { ok: false as const, reason: "This work ended." };
+    // The note is the agent's own: saved whatever happens to the line, like the plan below.
+    if (input.progressNote)
+      await tx.update(agentWorks).set({ progressNote: input.progressNote }).where(eq(agentWorks.id, locked.id));
+    // A note alone is saved quietly: no line for people.
+    if (!text) return { ok: false as const, quiet: true, reason: "Note saved; nothing posted. Keep working." };
     const since = now.getTime() - (locked.updateSeq > 0 ? locked.lastUpdateAt.getTime() : 0);
     const gap = input.important ? WORK_LIMITS.importantGapMs : WORK_LIMITS.minGapMs;
     if (locked.updateSeq > 0 && since < gap) {
@@ -914,7 +983,7 @@ export async function postWorkUpdate(
         ok: false as const,
         quiet: true,
         planned,
-        reason: `${planned ? "Plan saved; the line was not posted" : "Not posted"}: your last update went out ${Math.floor(since / 60_000)} min ago, which still covers it. Keep working; the next is due at ${due.toISOString().slice(11, 16)} UTC.${input.important ? "" : " A blocker or an early result can't wait: send it with important."}`,
+        reason: `${noted}${planned ? "Plan saved; the line was not posted" : "Not posted"}: your last update went out ${Math.floor(since / 60_000)} min ago, which still covers it. Keep working; the next is due at ${due.toISOString().slice(11, 16)} UTC.${input.important ? "" : " A blocker or an early result can't wait: send it with important."}`,
       };
     }
     const [run] = await tx.select().from(agentRuns).where(eq(agentRuns.id, runId));
@@ -1458,9 +1527,11 @@ export async function followUpWork(
           body: "Asks passed on to a background work that ended.",
           notice: {
             kind: "work_follow_up",
-            text: quoted.map((q) => cutMarked(q.text, ASK_QUOTE_MAX)).join("\n\n"),
+            // Each with its id: the run it wakes answers each one before it may pass (`passedOnAsks`).
+            text: quoted.map((q) => `(message ${q.id}) ${cutMarked(q.text, ASK_QUOTE_MAX)}`).join("\n\n"),
             refs: {
               workId: work.id,
+              asks: quoted.map((q) => q.id).join(","),
               endRunId: run.id,
               personId,
               ...(work.title ? { title: work.title } : {}),

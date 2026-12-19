@@ -825,7 +825,6 @@ export async function listWaitingJoinRequests(db: Database, actorId: string, org
       note: requests.note,
       linkId: requests.linkId,
       verified: sql<boolean>`${requests.verifiedAt} is not null or coalesce(${users.id} = ${requests.userId} and ${users.emailVerified}, false)`,
-      confirmed: sql<boolean>`coalesce(${users.emailVerified} and ${accountInUse} and (${requests.verifiedAt} is not null or ${users.id} = ${requests.userId}), false)`,
       suggestedBy: sql<string | null>`(select s.name from ${users} s where s.id = ${requests.suggestedByUserId})`,
       outsideOf: requests.outsideOf,
       createdAt: requests.createdAt,
@@ -848,7 +847,6 @@ export async function listWaitingJoinRequests(db: Database, actorId: string, org
     return {
       ...r,
       verified: Boolean(r.verified),
-      confirmed: Boolean(r.confirmed),
       suggestedBy: r.suggestedBy ?? null,
       link: found
         ? {
@@ -1303,7 +1301,6 @@ export async function createInviteLink(
     .values({
       id,
       orgId,
-      role: "member",
       tokenHash: sha256(token),
       createdByUserId: actorId,
       expiresAt: new Date(now.getTime() + INVITE_LINK_TTL_DAYS * DAY_MS),

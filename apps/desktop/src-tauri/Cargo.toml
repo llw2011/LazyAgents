@@ -1,6 +1,6 @@
 [package]
 name = "agentes-desktop"
-version = "0.0.1-beta.20"
+version = "0.0.1-beta.21"
 description = "LazyAgents for macOS, Windows and Linux: your server and agents on this computer"
 license = "AGPL-3.0-only"
 edition = "2021"

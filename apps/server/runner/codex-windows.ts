@@ -6,7 +6,6 @@ import { accountEnv } from "./accounts";
 import { consoleText } from "./console-text";
 import {
   type CliRun,
-  codexExeBehindShim,
   codexRefusal,
   envValue,
   findOnWindowsPath,
@@ -38,6 +37,31 @@ import {
  *   system (`brain-codex.ts`): no one's own Codex rules (an allow there runs a command outside the sandbox, unasked:
  *   `codexRulesNear`), no network and no folder beyond the agent's, whatever the Codex home's config says.
  */
+
+/** Where npm puts the native Codex for each Windows CPU (`@openai/codex`'s platform packages). */
+const NPM_TARGETS: Record<string, { pkg: string; triple: string }> = {
+  x64: { pkg: "codex-win32-x64", triple: "x86_64-pc-windows-msvc" },
+  arm64: { pkg: "codex-win32-arm64", triple: "aarch64-pc-windows-msvc" },
+};
+
+/**
+ * The `codex.exe` npm's `codex.cmd` runs (through `node` and the package's launcher): in the platform package, nested
+ * in `@openai/codex` as a global install puts it, or beside it, or in the package's own `vendor` folder. It finds its
+ * helpers (the sandbox's, the code mode host, `rg`) next to itself, so it works started directly. Null: laid out
+ * some other way.
+ */
+export function codexExeBehindShim(shim: string, arch: string = process.arch, exists = isFile): string | null {
+  const target = NPM_TARGETS[arch];
+  if (!target) return null;
+  const dir = path.win32.dirname(shim);
+  const main = path.win32.join(dir, "node_modules", "@openai", "codex");
+  const exes = [
+    path.win32.join(main, "node_modules", "@openai", target.pkg),
+    path.win32.join(dir, "node_modules", "@openai", target.pkg),
+    main,
+  ].map((pkg) => path.win32.join(pkg, "vendor", target.triple, "bin", "codex.exe"));
+  return exes.find((exe) => exists(exe)) ?? null;
+}
 
 /** cmd.exe's longest line (8,191 characters), with room to spare. */
 const CMD_LINE_MAX = 8000;
@@ -131,7 +155,6 @@ export const sandboxCheckArgs = (sandbox: CodexWindowsSandbox) => [
   "--",
   "cmd.exe",
   "/d",
-  "/q",
   "/c",
   "echo",
   sandboxMark(sandbox),
@@ -254,7 +277,7 @@ export const knownCodexSandbox = (version: string, bin?: string): CodexSandbox |
 /**
  * `executors.codex` as `hello` and `executors.changed` say it on a Windows computer (`CODEX_UNELEVATED_PROTOCOL`): with
  * what holds Codex's commands there once a choice was made, never waited for (the check starts Codex, up to a minute
- * each sandbox). An explicit check where Codex may run starts a choice in the background when due (another
+ * each sandbox). Where Codex may run (`may`: its switch on), a choice is made in the background when due (another
  * version, or `WINDOWS_SANDBOX_RETRY_MS` since the last), and `onChange` follows its answer so the server hears.
  */
 export function codexSandboxReport(opts: {
@@ -262,14 +285,14 @@ export function codexSandboxReport(opts: {
   onChange: () => void;
   now?: () => number;
   choose?: (version: string) => Promise<unknown>;
-}): (codex: RunnerExecutorInfo, check: boolean) => RunnerExecutorInfo {
+}): (codex: RunnerExecutorInfo, may: boolean) => RunnerExecutorInfo {
   const now = opts.now ?? Date.now;
   const choose =
     opts.choose ?? ((version: string) => windowsCodexSandbox({ runnerHome: opts.runnerHome, version, wait: true }));
   let looked: { version: string; at: number } | undefined;
-  return (codex, check) => {
+  return (codex, may) => {
     const { version } = codex;
-    if (check && (looked?.version !== version || now() - looked.at >= WINDOWS_SANDBOX_RETRY_MS)) {
+    if (may && (looked?.version !== version || now() - looked.at >= WINDOWS_SANDBOX_RETRY_MS)) {
       looked = { version, at: now() };
       void choose(version).then(opts.onChange, () => undefined);
     }

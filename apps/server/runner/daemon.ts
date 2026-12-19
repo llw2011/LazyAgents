@@ -19,7 +19,6 @@ import {
   type AccountKind,
   type AgentScope,
   ALL_AGENTS,
-  type CliName,
   DISK_PARTS_MS,
   type DiskParts,
   isAccountId,
@@ -77,7 +76,13 @@ import {
   writeAgents,
 } from "./access";
 import { AccountBrains } from "./account-brains";
-import { accountSelfCheck, SELF_CHECK_DEFERRED, SELF_CHECK_EVERY_MS, SELF_CHECK_RETRY_MS } from "./account-check";
+import {
+  accountSelfCheck,
+  SELF_CHECK_DEFERRED,
+  SELF_CHECK_EVERY_MS,
+  SELF_CHECK_RETRY_MS,
+  SELF_CHECK_SETTLE_RETRY_MS,
+} from "./account-check";
 import { AccountManager, grokSandboxFails, lchownTree, SYSTEM_ACCOUNTS_ROOT } from "./accounts";
 import { ActivityLog } from "./activity";
 import { agentsCopy, agentsReach, type RunAs } from "./agent-reach";
@@ -103,9 +108,11 @@ import {
 import { AppControl } from "./apps";
 import { BrainManager, readyRoom } from "./brain";
 import { CodexAppServers } from "./brain-codex-app";
+import { reclaimIdleCli } from "./brain-route";
 import { BrowserManager } from "./browser";
 import { ensureBrowserBindPolicy, prepareAgents } from "./browser-bind-policy";
 import { BrowserViews } from "./browser-views";
+import { ChromeForTesting } from "./chrome-for-testing";
 import {
   CLI_COMMAND,
   CLI_OF_BRAIN,
@@ -150,7 +157,7 @@ import {
 } from "./egress-relay";
 import { EgressShare } from "./egress-share";
 import { NetworkChangingError, RUNNER_VERSION, RunnerError } from "./errors";
-import { cachedExecutors, type ExecutorRun, inHomeDirs, setCodexForAgents } from "./executors";
+import { cachedExecutors, EXECUTORS_TTL_MS, type ExecutorRun, inHomeDirs, setCodexForAgents } from "./executors";
 import { systemGitCache } from "./git";
 import { closeIdleUnderPressure, type HandlerContext, type RequestObserver, type RequestOutcome } from "./handlers";
 import { Holds } from "./holds";
@@ -183,7 +190,7 @@ import { type DeviceGrant, devicePair, type FetchFn, LINK_CODE, PairingError, un
 import { ackPark, takePark } from "./park";
 import { agentId8, agentWorkspace } from "./paths";
 import { iphonesWifiFileOf, PhoneManager, type PhoneManagerOptions } from "./phones";
-import { agentSecrets, dropStoredSiteSecrets, secretValue } from "./secrets";
+import { agentSecrets, secretValue } from "./secrets";
 import { AGENTS_CGROUP, systemdBooted } from "./service";
 import {
   ensureSingleShared,
@@ -197,7 +204,7 @@ import {
   withShared,
 } from "./shared-folder";
 import { ackStandby, readStandby, refusesStandby, STANDBY_POLL_MS, standbyOn, watchStandby } from "./standby";
-import { prepareSystemStartPage } from "./start-page";
+import { prepareSystemStartPage, type StartPageData } from "./start-page";
 import { DataSockets, RELAYED_FILE, RelayCount } from "./streams";
 import {
   launchWorker,
@@ -239,6 +246,8 @@ const MEMORY_READ = process.platform === "linux";
 /** How often the tasks' room is read for the server (sent only when it changed). */
 const TASK_ROOM_REPORT_MS = 15_000;
 const IDLE_TMP_SWEEP_MS = 60 * 60_000;
+/** How often the desktops' packages are looked at again: a person who just installed them waits on the app. */
+const SCREENS_LOOK_MS = 60_000;
 
 /**
  * Background tasks at once, sized to the computer's memory: one per 1.5 GiB left after 4 GiB for the system and the
@@ -264,7 +273,10 @@ export const DEFAULT_LIMITS = {
   ...brainLimitsFor(process.platform),
 } as const;
 
-/** Codex app-servers aren't closed for memory (`reclaimIdle` is Claude Code's): they keep the shorter limits. */
+/**
+ * Codex app-servers close for memory only after every idle Claude Code (`CodexAppServers.reclaimIdle` is the fallback),
+ * so they keep the shorter limits.
+ */
 const CODEX_DEFAULT_LIMITS = {
   brainIdleMinutes: MEMORY_READ ? 20 : 3,
   brainMaxProcesses: MEMORY_READ ? 2 : 1,
@@ -480,6 +492,8 @@ export interface DaemonOptions {
   selfCheck?: () => Promise<string | null>;
   /** Tests: how soon a failed self-check runs again (`SELF_CHECK_RETRY_MS`). */
   selfCheckRetryMs?: number;
+  /** Tests: how often the desktops' packages are looked at again (`SCREENS_LOOK_MS`). */
+  screensLookMs?: number;
   /** Tests: what `hello.toolchains` says instead of a look at the computer's tools. */
   toolchains?: () => RunnerToolchains | undefined;
   /** Tests: whether macOS's Screen Recording is on for the app (`screenAllowed`), and how often a wait is read again. */
@@ -606,9 +620,7 @@ export class RunnerDaemon implements RequestObserver {
   private readonly localTools: LocalToolsSeen;
   /** False until the first look on a new install: `hello` then leaves the CLIs out, so the server keeps "unknown". */
   private readonly executorsKnown: () => boolean;
-  private readonly initialExecutors: () => void;
-  private readonly checkCodexSandbox: () => void;
-  private readonly executorsFresh: (only?: CliName, includeModels?: boolean) => Promise<unknown>;
+  private readonly executorsFresh: () => Promise<unknown>;
   private readonly now: () => number;
   /** The computer brains' accounts (ADR 0041): machine-wide, kept across pairings and sessions. */
   readonly accounts: AccountManager;
@@ -638,6 +650,8 @@ export class RunnerDaemon implements RequestObserver {
   private phones: PhoneManager | null = null;
   /** The phones the last `hello` carried (JSON). */
   private toldPhones = "[]";
+  /** The desktops' and desktop use's availability the last `hello` carried (JSON). */
+  private toldScreens = "";
   /** What this computer builds with, cached (`hello.toolchains`); looked at from the first session on. */
   private toolchains: { get(): RunnerToolchains | undefined; stop(): void; lookApple?(): Promise<void> } | null = null;
   /** The Mac's side of an iPhone's setup (the desktop app asks), made on its first request. */
@@ -700,31 +714,30 @@ export class RunnerDaemon implements RequestObserver {
       // an unreadable config starts unpaired
     }
     setCodexForAgents(system);
-    const cache = opts.executors
-      ? undefined
-      : cachedExecutors({
-          file: path.join(opts.home, "executors.json"),
-          // A fake run (tests) never starts a real Codex app-server.
-          ...(opts.executorRun
-            ? { run: opts.executorRun }
-            : { codexSignIn: (bin, version, includeModels) => readCodexAccount({ bin, version, includeModels }) }),
-          onChange: () => this.executorsChanged(),
-          ...(process.platform === "win32"
-            ? { before: () => this.refreshPath?.(), gitMissing: () => gitBashPath() === null }
-            : system
-              ? {
-                  homeOnly: (bin: string) => inHomeDirs(bin) !== null,
-                  // A fake look (tests) is checked as the agents only with a fake of that too.
-                  ...(opts.executorRun && !opts.agentsRun
-                    ? {}
-                    : {
-                        reach: (found: NonNullable<RunnerInfo["executors"]>, only?: CliName) =>
-                          agentsReach(found, opts.home, opts.agentsRun, only),
-                      }),
-                }
-              : { before: () => addUsualDirs() }),
-        });
-    const exec = opts.executors ?? (() => cache?.());
+    const exec =
+      opts.executors ??
+      cachedExecutors({
+        file: path.join(opts.home, "executors.json"),
+        // A fake run (tests) never starts a real Codex app-server.
+        ...(opts.executorRun
+          ? { run: opts.executorRun }
+          : { codexSignIn: (bin: string, version: string) => readCodexAccount({ bin, version }) }),
+        onChange: () => this.executorsChanged(),
+        ...(process.platform === "win32"
+          ? { before: () => this.refreshPath?.(), gitMissing: () => gitBashPath() === null }
+          : system
+            ? {
+                homeOnly: (bin: string) => inHomeDirs(bin) !== null,
+                // A fake look (tests) is checked as the agents only with a fake of that too.
+                ...(opts.executorRun && !opts.agentsRun
+                  ? {}
+                  : {
+                      reach: (found: NonNullable<RunnerInfo["executors"]>) =>
+                        agentsReach(found, opts.home, opts.agentsRun),
+                    }),
+              }
+            : { before: () => addUsualDirs() }),
+      });
     const windows =
       opts.windows !== undefined ? opts.windows : process.platform === "win32" ? { build: os.release() } : null;
     this.windowsBuild = windows?.build ?? null;
@@ -744,25 +757,18 @@ export class RunnerDaemon implements RequestObserver {
       const servers = found.claude?.mcpServers;
       if (found.claude && servers) found.claude = { ...found.claude, mcpServers: this.localTools.add(servers) };
       for (const kind of ["grok", "antigravity", "cursor"] as const) {
-        const entry = found[kind];
-        if (!entry) continue;
-        const { models: _oldHostModels, ...cli } = entry;
         const models = this.accounts?.listedModels(kind);
-        found[kind] = models ? { ...cli, models } : cli;
+        const entry = found[kind];
+        if (entry && models) found[kind] = { ...entry, models };
       }
       // Each family's variants stay here: the turns pick one (`devinTurnModel`).
       const devin = this.accounts?.listedModels("devin")?.map(({ variants: _v, ...m }) => m);
       if (found.devin && devin) found.devin = { ...found.devin, models: devin };
-      if (found.codex && codexSandbox) found.codex = codexSandbox(found.codex, false);
+      if (found.codex && codexSandbox) found.codex = codexSandbox(found.codex, this.access().tools.codex);
       return found;
     };
-    this.checkCodexSandbox = () => {
-      const codex = exec()?.codex;
-      if (codex && this.access().tools.codex) codexSandbox?.(codex, true);
-    };
-    this.executorsKnown = () => cache?.known ?? true;
-    this.initialExecutors = () => void cache?.ready();
-    this.executorsFresh = cache?.fresh ?? (async () => this.executors());
+    this.executorsKnown = () => !("known" in exec) || exec.known === true;
+    this.executorsFresh = (exec as { fresh?: () => Promise<unknown> }).fresh ?? (async () => this.executors());
     const lent = system
       ? (opts.systemAccounts ?? {
           root: SYSTEM_ACCOUNTS_ROOT,
@@ -791,8 +797,8 @@ export class RunnerDaemon implements RequestObserver {
           // Git for Windows is wanted where Claude Code is, on Windows: its bash is Claude Code's shell there.
           inUse: (cli) =>
             this.accounts.snapshot()?.some((a) => CLI_OF_BRAIN[a.kind] === (cli === "git" ? "claude" : cli)) ?? false,
-          onChange: (cli) => {
-            void this.clisLook(cli === "git" ? "claude" : cli);
+          onChange: () => {
+            void this.clisLook().then(() => this.accounts.refresh(true).catch(() => undefined));
           },
           onFetch: (cli, fetch) => this.send({ type: "cli.fetch", cli, fetch }),
           ...(typeof opts.cliCopies === "object" ? opts.cliCopies : {}),
@@ -828,9 +834,7 @@ export class RunnerDaemon implements RequestObserver {
         this.queueStatus();
         // The server learns at once (a sign-in or removal from the desktop app, a status or usage that changed).
         const accounts = this.accounts.snapshot();
-        if (accounts) {
-          this.send({ type: "accounts.changed", accounts, ...this.ownUsage() });
-        }
+        if (accounts) this.send({ type: "accounts.changed", accounts, ...this.ownUsage() });
         // Grok Build's models come from its accounts' looks.
         this.executorsChanged();
         // One removed: its agents' workers close what still runs with it.
@@ -966,17 +970,18 @@ export class RunnerDaemon implements RequestObserver {
     this.sharedLoginRetry = null;
     // A failure can be the machine's own moment (a busy boot, a relay starting): waiting for the next 6-hourly run
     // would withhold the method that long. Waiting for an agent is asked again by the turn that makes one.
+    // While it settles, sign-ins and refusals' checks wait for it (`SHARED_LOGIN_WAIT_MS`): sooner then.
     if (verdict && verdict !== SELF_CHECK_DEFERRED && !this.stopped) {
       this.sharedLoginRetry = setTimeout(
         () => void this.checkSharedLogin(),
-        this.opts.selfCheckRetryMs ?? SELF_CHECK_RETRY_MS,
+        this.opts.selfCheckRetryMs ?? (this.sharedLoginSettling ? SELF_CHECK_SETTLE_RETRY_MS : SELF_CHECK_RETRY_MS),
       );
       this.sharedLoginRetry.unref?.();
     }
     if (verdict) this.opts.log(`Claude's own login for all agents: ${verdict}`);
     this.keepHosted(this.agents);
+    if (this.sharedLoginReady) void this.accounts.recheckSignedOut().catch(() => undefined);
     if (verdict !== before) {
-      if (this.sharedLoginReady) void this.accounts.recheckSignedOut("claude_code").catch(() => undefined);
       // A look taken before this answer couldn't ask the sign-ins' CLIs (status unknown) and would stand for the
       // list's whole TTL.
       this.accounts.invalidate();
@@ -1015,7 +1020,7 @@ export class RunnerDaemon implements RequestObserver {
     if (!session) {
       throw new RunnerError(
         "internal",
-        "This computer isn't connected to LazyAgents right now. Try again in a minute.",
+        "This computer isn't connected to agentes.chat right now. Try again in a minute.",
       );
     }
     const { tools } = this.access();
@@ -1083,6 +1088,13 @@ export class RunnerDaemon implements RequestObserver {
     }
     this.applyStored(stored, null, true);
     void this.accounts.recheckSignedOut().catch(() => undefined);
+    // ChatGPT's and Grok Build's logins, whatever Claude's self-check says (it only gates Claude's part).
+    const recheck = setInterval(
+      () => void this.accounts.recheckSignedOut().catch(() => undefined),
+      SELF_CHECK_EVERY_MS,
+    );
+    recheck.unref?.();
+    this.timers.push(recheck);
     if (this.accountUsers) {
       this.accountUsers.sweep();
       this.sharedLoginSince = this.now();
@@ -1101,13 +1113,19 @@ export class RunnerDaemon implements RequestObserver {
     const browsers = setInterval(() => this.browsersChanged(), BROWSER_STATE_POLL_MS);
     browsers.unref?.();
     this.timers.push(browsers);
-    if (this.copies) {
-      const copies = this.copies;
-      void copies.check();
-      const maintenance = setInterval(() => void copies.check(), 10 * 60_000);
-      maintenance.unref?.();
-      this.timers.push(maintenance);
-    }
+    // A CLI installed while the runner stays up: with no app asking for the status, nothing else looks again. The
+    // runner's own copies are checked as often (a fetch is due only where the CLI is wanted, ADR 0228 §6).
+    void this.copies?.check();
+    const clis = setInterval(() => {
+      this.executors();
+      void this.copies?.check();
+    }, EXECUTORS_TTL_MS);
+    clis.unref?.();
+    this.timers.push(clis);
+    // Packages for the desktops installed (or removed) while the runner stays up: only `hello` carries them.
+    const screens = setInterval(() => this.screensLook(), this.opts.screensLookMs ?? SCREENS_LOOK_MS);
+    screens.unref?.();
+    this.timers.push(screens);
     const sample = () => {
       const s = this.session;
       this.traffic.add((s?.supervisor ?? s?.browser)?.takeTraffic() ?? { up: 0, down: 0 });
@@ -1180,12 +1198,15 @@ export class RunnerDaemon implements RequestObserver {
     this.expireRequests();
   }
 
-  /** One idle Claude Code closes, the least recently used on this computer (any agent's in system mode). */
-  private reclaimIdleBrains(): Promise<boolean> {
+  /**
+   * One idle Claude Code closes, the least recently used on this computer (any agent's in system mode); with none, an
+   * idle Codex app-server.
+   */
+  private async reclaimIdleBrains(): Promise<boolean> {
     const s = this.session;
-    if (!s) return Promise.resolve(false);
+    if (!s) return false;
     if (s.supervisor) return s.accountBrains?.reclaim("") ?? s.supervisor.reclaimBrains();
-    return s.brains.reclaimIdle();
+    return reclaimIdleCli(s.brains, s.codexApp);
   }
 
   /**
@@ -1343,7 +1364,12 @@ export class RunnerDaemon implements RequestObserver {
         void this.session?.browser.closeAll();
       }
       // On: what the first command would install is installed now (system mode's comes with its installer).
-      if (prevAccess.tools.browser !== true && nextAccess.tools.browser === true && !this.session?.supervisor) {
+      if (
+        this.opts.mode !== "app" &&
+        prevAccess.tools.browser !== true &&
+        nextAccess.tools.browser === true &&
+        !this.session?.supervisor
+      ) {
         void this.session?.browser.prepareInBackground();
       }
       if (prevAccess.tools.desktop === true && nextAccess.tools.desktop !== true) void this.desktops.stopAll();
@@ -1576,8 +1602,6 @@ export class RunnerDaemon implements RequestObserver {
     this.measureDisk(true);
     this.shareFiles();
     const secretsDir = path.join(home, "secrets");
-    // Site passwords live in memory now (ADR 0144): one an older runner kept on disk goes.
-    void dropStoredSiteSecrets(secretsDir);
     const socketPath = mcpSocketPath(home);
     const mcpCommand = { socketPath, command: this.self.command };
     const tasks = new TaskManager({
@@ -1595,11 +1619,12 @@ export class RunnerDaemon implements RequestObserver {
       commitHost: () => this.workerState().commitHost,
       ...(this.opts.taskRoom ? { room: this.opts.taskRoom } : {}),
       pushHarder: config.pushHarder === true,
-      // A task without room closes idle CLIs, then idle browsers, as a turn does (system mode: the workers').
+      // A task without room closes idle CLIs, then idle Codex app-servers, then idle browsers, as a turn does (system
+      // mode: the workers').
       reclaim: async () => {
         const s = this.session?.supervisor;
         if (s) return (await s.reclaimBrains("")) || s.reclaimBrowsers();
-        return (await brains.reclaimIdle("")) || browser.reclaimIdle();
+        return (await reclaimIdleCli(brains, codexApp, "")) || browser.reclaimIdle();
       },
       ...(this.opts.caffeinate !== undefined ? { caffeinate: this.opts.caffeinate } : {}),
     });
@@ -1666,13 +1691,14 @@ export class RunnerDaemon implements RequestObserver {
       secret: (agent, name) => secretValue(secretsDir, agent, name),
       onChange: () => queueMicrotask(() => this.browsersChanged()),
       desktops: this.desktops,
-      startPageData: (agent) => ({
-        locale: this.agents.find((a) => a.id === agent.id)?.locale,
-        egress: this.egress.current,
-      }),
+      startPageData: (agent) => this.startPageData(agent.id),
       locale: (agent) => this.agents.find((a) => a.id === agent.id)?.locale,
       // System mode: the agents' workers serve the browser on the Chrome root installed, never a copy in root's home.
-      ...(config.mode === "system" ? { chromeForTesting: false as const } : {}),
+      ...(config.mode === "system"
+        ? { chromeForTesting: false as const }
+        : typeof this.opts.cliCopies === "object" && this.opts.cliCopies.preparedHome
+          ? { chromeForTesting: new ChromeForTesting({ home, log, preparedHome: this.opts.cliCopies.preparedHome }) }
+          : {}),
       // An older server drops it: its next hello carries the same.
       infoChanged: (info) => this.send({ type: "browser.changed", browser: info }),
     });
@@ -1762,10 +1788,7 @@ export class RunnerDaemon implements RequestObserver {
         denySchedulers(user.user);
         ensureBrowserBindPolicy({ ...user, ...effective }, this.self.command, policy);
         const known = this.agents.find((agent) => agent.id === user.id);
-        prepareSystemStartPage(user, known ?? { name: user.user, handle: user.user }, {
-          locale: known?.locale,
-          egress: this.egress.current,
-        });
+        prepareSystemStartPage(user, known ?? { name: user.user, handle: user.user }, this.startPageData(user.id));
         prepared.set(user.uid, networkKey(effective));
       };
       // All root children and the worker use one effective UID context, including while a desktop starts.
@@ -1773,11 +1796,7 @@ export class RunnerDaemon implements RequestObserver {
         const user = this.opts.workers?.user(agent) ?? users.ensure(agent);
         const effective = resolveNetwork(user);
         prepare(user, effective);
-        if (!this.opts.workers)
-          prepareSystemStartPage(user, agent, {
-            locale: this.agents.find((a) => a.id === agent.id)?.locale,
-            egress: this.egress.current,
-          });
+        if (!this.opts.workers) prepareSystemStartPage(user, agent, this.startPageData(agent.id));
         return { id: user.id, user: user.user, uid: user.uid, ...effective };
       };
       // Tests inject `workers`; a real guard (nft as root) belongs only to the real supervisor. On the
@@ -1887,7 +1906,9 @@ export class RunnerDaemon implements RequestObserver {
     };
     // Agents working as this runner's user: what their browsers' first command would install is installed now (in
     // system mode, the installer shares it with every agent).
-    if (!supervisor && this.access().tools.browser === true) void browser.prepareInBackground();
+    // The app offers to download a browser. When skipped, wait until someone actually asks for it.
+    if (this.opts.mode !== "app" && !supervisor && this.access().tools.browser === true)
+      void browser.prepareInBackground();
     this.toolchains ??= this.opts.toolchains
       ? { get: this.opts.toolchains, stop: () => {} }
       : cachedToolchains(path.join(home, TOOLCHAINS_FILE), undefined, {
@@ -1934,11 +1955,12 @@ export class RunnerDaemon implements RequestObserver {
       brains,
       ...(accountBrains ? { accountBrains } : {}),
       // System mode: root runs only the CLIs of sign-ins several agents share; the others are their workers'.
-      // Idle CLIs first (they restart in seconds), then idle agents' browsers (their logins stay on disk).
+      // Idle CLIs first (they restart in seconds), then idle Codex app-servers (their threads resume), then idle
+      // agents' browsers (their logins stay on disk).
       reclaimBrains: supervisor
         ? async (spare) =>
             (await (accountBrains?.reclaim(spare) ?? supervisor.reclaimBrains(spare))) || supervisor.reclaimBrowsers()
-        : async (spare) => (await brains.reclaimIdle(spare)) || browser.reclaimIdle(),
+        : async (spare) => (await reclaimIdleCli(brains, codexApp, spare)) || browser.reclaimIdle(),
       warmBrain: supervisor
         ? async (spare) => accountBrains?.warm(spare) || supervisor.warmBrain(spare)
         : async (spare) => brains.warm(spare),
@@ -1978,9 +2000,8 @@ export class RunnerDaemon implements RequestObserver {
       ...(this.phones ? { phones: this.phones } : {}),
       ...(this.holds && agentUser ? { keep: this.keepOps(this.holds, agentUser) } : {}),
       xcodeFix: (req) => this.xcodeFixer().handle(req),
-      clisCheck: async (only) => {
-        await this.clisLook(only, true);
-        if (!this.executorsKnown()) throw new RunnerError("internal", "The computer could not check its programs yet");
+      clisCheck: async () => {
+        await this.clisLook();
         return { executors: this.executors() };
       },
       cliInstall: (req) => this.cliInstaller().handle(req),
@@ -1997,7 +2018,7 @@ export class RunnerDaemon implements RequestObserver {
     // `hello` lists the accounts it already knows; a fresh look (each runs its CLI) never delays connecting:
     // it lands in `hello` if it finishes first, else comes after as `accounts.changed`. Nothing reaches the
     // server between `hello` and `welcome`, so what changed in that gap goes out with `welcome`.
-    if (!this.accounts.snapshot()) this.accounts.refresh(true).catch(() => undefined);
+    this.accounts.refresh(true).catch(() => undefined);
     /** The accounts and usage the last `hello` carried (JSON). */
     let told: string | undefined;
     const connection = new RunnerConnection({
@@ -2016,9 +2037,8 @@ export class RunnerDaemon implements RequestObserver {
           permissions: this.permissionNeeds.list(),
           ...this.info(workspaceReal),
           browser: browser.info(),
-          desktop: this.desktops.info(),
+          ...this.screens(desktopUse),
           terminal: this.terminals.info(),
-          desktopUse: desktopUse.info(),
           apps: apps.info(),
           ...(this.copies ? { clis: this.copies.info() } : {}),
           ...(accounts ? { accounts } : {}),
@@ -2359,13 +2379,18 @@ export class RunnerDaemon implements RequestObserver {
     }
   }
 
+  private startPageData(agentId: string): StartPageData {
+    const { locale, look, accent } = this.agents.find((a) => a.id === agentId) ?? {};
+    return { locale, look, accent, egress: this.egress.current };
+  }
+
   private updateStartPages() {
     if (!this.session) return;
     try {
       if (this.session.agentUser && !this.opts.workers) {
         for (const user of readAgentUsers(this.opts.home)) {
           const agent = this.agents.find((a) => a.id === user.id);
-          if (agent) prepareSystemStartPage(user, agent, { locale: agent.locale, egress: this.egress.current });
+          if (agent) prepareSystemStartPage(user, agent, this.startPageData(agent.id));
         }
       } else this.session.browser.updateStartPages();
     } catch {
@@ -2591,8 +2616,7 @@ export class RunnerDaemon implements RequestObserver {
 
   /** The coding CLIs for `hello`: the ones installed (whether each may run is `access.tools`). */
   private helloExecutors(): RunnerInfo["executors"] {
-    // Only a connection needs the initial inventory; tray/status reads are side-effect free.
-    this.initialExecutors();
+    // Asked first: asking is what starts a look, and a runner with no app has no other first one.
     const found = this.executors();
     if (!this.executorsKnown()) return undefined;
     // Claude Code installed or logged in since the last look: the app shows it.
@@ -2604,6 +2628,24 @@ export class RunnerDaemon implements RequestObserver {
     // Not filtered by the tools turned on: those reach the server on every change (`access.changed`),
     // while `hello` only goes out on connect, so a tool turned on later looked "not installed".
     return found;
+  }
+
+  /** `hello.desktop` and `hello.desktopUse` as they are now, kept as told. */
+  private screens(desktopUse: DesktopManager) {
+    const now = { desktop: this.desktops.info(), desktopUse: desktopUse.info() };
+    this.toldScreens = JSON.stringify(now);
+    return now;
+  }
+
+  /** The desktops became available (or not) since `hello`: a new one tells the server, which reads them nowhere else. */
+  private screensLook() {
+    const s = this.session;
+    if (!s || this.toldScreens === "") return;
+    const now = JSON.stringify({ desktop: this.desktops.info(), desktopUse: s.desktopUse.info() });
+    if (now === this.toldScreens) return;
+    this.opts.log("the agents' desktops changed on this computer: connecting again to say so");
+    this.toldScreens = now;
+    s.connection.reconnect();
   }
 
   /**
@@ -2795,8 +2837,9 @@ export class RunnerDaemon implements RequestObserver {
   }
 
   /** The app's "Check again": the PATH and the coding CLIs looked up now, then the status with what was found. */
-  async executorsCheck(only?: CliName): Promise<ControlStatus> {
-    await this.clisLook(only, true);
+  async executorsCheck(_tool?: string): Promise<ControlStatus> {
+    await this.copies?.pickPrepared();
+    await this.clisLook();
     return this.status();
   }
 
@@ -2812,11 +2855,9 @@ export class RunnerDaemon implements RequestObserver {
   }
 
   /** The PATH read again and the coding CLIs looked up now; a change reaches the server (`executors.changed`). */
-  private async clisLook(only?: CliName, explicit = false) {
-    if (process.platform !== "win32") this.refreshPath?.();
-    const checkCodex = explicit && (!only || only === "codex");
-    await this.executorsFresh(only, checkCodex);
-    if (checkCodex) this.checkCodexSandbox();
+  private async clisLook() {
+    this.refreshPath?.();
+    await this.executorsFresh();
   }
 
   /** Installing a coding CLI from the apps; once installed, looked up again at once, so the apps move on by themselves. */
@@ -2827,7 +2868,7 @@ export class RunnerDaemon implements RequestObserver {
       // System mode: never the vendor's installer as root, which would install for root alone.
       ...(copies?.forAgents ? { fetch: (tool) => copies.ensure(tool) } : {}),
       onDone: async (tool) => {
-        await this.clisLook(tool);
+        await this.clisLook();
         return Boolean(this.executors()[tool]);
       },
       ...this.opts.cliInstall,
@@ -3350,7 +3391,7 @@ export class RunnerDaemon implements RequestObserver {
       const byName = (typeof req.byName === "string" ? req.byName : "").slice(0, 80);
       this.emit({ kind: "access.allowed", tool, byName });
       this.opts.print?.(
-        `${byName || "Its owner"} turned on ${tool} from LazyAgents. To turn it off: agentes-runner tools disable ${tool}`,
+        `${byName || "Its owner"} turned on ${tool} from agentes.chat. To turn it off: agentes-runner tools disable ${tool}`,
       );
     }
     return { access: this.access() };
@@ -3476,6 +3517,8 @@ export class RunnerDaemon implements RequestObserver {
         return { kind: "write", summary: `wrote ${p(req.path)}`, said: { key: "wrote", path: p(req.path) } };
       case "list":
         return { kind: "list", summary: `looked at ${p(req.path)}`, said: { key: "looked", path: p(req.path) } };
+      case "search":
+        return { kind: "list", summary: `searched ${p(req.path)}`, said: { key: "looked", path: p(req.path) } };
       case "push":
         return { kind: "push", summary: `sent ${p(req.path)}`, said: { key: "sent", path: p(req.path) } };
       case "exec": {

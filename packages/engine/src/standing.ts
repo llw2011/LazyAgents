@@ -7,7 +7,7 @@ import { ForbiddenError } from "./errors";
 import { publishOrgEvent } from "./events";
 import type { Judge } from "./judge";
 import type { MachineHub } from "./machine-hub";
-import { notifyOrgStanding, resolveAgentHold } from "./notification-producers";
+import { notifyAgentHold, notifyOrgStanding, resolveAgentHold } from "./notification-producers";
 import { enqueue } from "./outbox";
 import { RIGHT_HAND } from "./right-hand";
 import { surfaceOn } from "./surfaces/config";
@@ -25,8 +25,28 @@ const {
   rightHandSeats,
 } = schema;
 
-/** An agent hold's kind: `network` (a network rule's, `network.…`) or `operator`. Never the reason itself. */
+let cloudNotices = false;
+
+/**
+ * From the server's own address at boot: on agentes.chat Cloud a restriction says `cloud: true` beside its code, with
+ * a held agent's or a blocked account's kind, and an agent hold tells its people, so the apps add the Terms section
+ * and how to contest it (ADR 0056 §9). Elsewhere its people read what they always read.
+ */
+export function setRestrictionNotices(publicUrl: string) {
+  cloudNotices = false;
+}
+
+/** `{ cloud: true }` on agentes.chat Cloud, nothing elsewhere: spread beside a restriction the apps put in words. */
+export const cloudNotice = () => (cloudNotices ? { cloud: true as const } : undefined);
+
+/**
+ * What the people a restriction meets read of its stored reason, on agentes.chat Cloud only: an agent hold is
+ * `network` (a network rule's, `network.…`) or `operator`, an account block `abuse` (a sign-up linked to an account
+ * closed for abuse), `legal` (a legal hold) or `other`. Never the reason itself.
+ */
 export const agentHoldKind = (reason: string | null) => (reason?.startsWith("network.") ? "network" : "operator");
+export const accountBlockKind = (reason: string | null) =>
+  reason === "abuse.resignup" ? "abuse" : reason === "legal_hold" ? "legal" : "other";
 
 /**
  * A workspace's standing (ADR 0056 §8), set by the people who run this server through the operator API and
@@ -100,21 +120,36 @@ const ON_HOLD = "This workspace is on hold: ";
 const SUSPENDED = "This workspace is suspended: ";
 const DELETING = "This workspace is being deleted.";
 const AGENT_PAUSED = "This agent is paused for now.";
-/** Followed by the hold's kind (from older runs): a run keeps it in its error. */
+/** On agentes.chat Cloud, followed by the hold's kind: a run keeps it in its error, so its line names the kind. */
 const AGENT_HELD = "This agent is paused: ";
+
+const FLAGGED = "automated checks flagged activity that seems to involve ";
+/**
+ * On agentes.chat Cloud, what its automatic hold flagged (`review.<category>`) in the apps' English words
+ * (`standing.cloud.reviewWhat`), in the standing's text, which people read in an error's message and in a computer's
+ * refused call. A run keeps the words in its error, and `standingErrorDetail` reads the reason back from them.
+ */
+const REVIEW_FLAGGED = new Map<string, string>();
+
+/** The told reason in a standing's text: back from the words of `REVIEW_FLAGGED`, else as it was written. */
+const reasonIn = (said: string) => [...REVIEW_FLAGGED].find(([, words]) => words === said)?.[0] ?? said;
 
 /** What the workspace reads when work is refused; silent, only that it is paused. */
 export function standingText(s: Pick<OrgStanding, "state" | "reason" | "notice">): string {
   const reason = toldReason(s);
-  const said = reason;
+  const said = reason && ((cloudNotices && REVIEW_FLAGGED.get(reason)) || reason);
   if (s.state === "suspended") return said ? `${SUSPENDED}${said}` : UNAVAILABLE;
   return said ? `${ON_HOLD}${said}` : PAUSED;
 }
 
-/** The app's code of a run refused by its standing, with the reason told or the hold's kind; null for any other error. */
+/**
+ * The app's code of a run refused by its standing, with the reason told or the hold's kind, and on agentes.chat Cloud
+ * `cloud` ("true": a run's values are text); null for any other error.
+ */
 export function standingErrorDetail(error: string): { errorCode: string; errorParams?: Record<string, string> } | null {
   const told = (errorCode: string, values: Record<string, string> = {}) => {
-    return Object.keys(values).length > 0 ? { errorCode, errorParams: values } : { errorCode };
+    const errorParams = cloudNotices ? { ...values, cloud: "true" } : values;
+    return Object.keys(errorParams).length > 0 ? { errorCode, errorParams } : { errorCode };
   };
   if (error === AGENT_PAUSED) return told("run.agent_paused");
   if (error.startsWith(AGENT_HELD)) return told("run.agent_paused", { kind: error.slice(AGENT_HELD.length) });
@@ -122,8 +157,9 @@ export function standingErrorDetail(error: string): { errorCode: string; errorPa
   if (error === DELETING) return { errorCode: "run.org_deleting" };
   if (error === PAUSED) return told("run.org_paused");
   if (error === UNAVAILABLE) return told("run.org_suspended");
-  if (error.startsWith(ON_HOLD)) return told("run.org_paused", { reason: error.slice(ON_HOLD.length) });
-  if (error.startsWith(SUSPENDED)) return told("run.org_suspended", { reason: error.slice(SUSPENDED.length) });
+  if (error.startsWith(ON_HOLD)) return told("run.org_paused", { reason: reasonIn(error.slice(ON_HOLD.length)) });
+  if (error.startsWith(SUSPENDED))
+    return told("run.org_suspended", { reason: reasonIn(error.slice(SUSPENDED.length)) });
   return null;
 }
 
@@ -134,22 +170,26 @@ export class OrgPausedError extends ForbiddenError {
 
   constructor(readonly standing: WorkspaceStanding) {
     const reason = toldReason(standing);
+    const params = { ...(reason ? { reason } : {}), ...cloudNotice() };
     super(
       standingText(standing),
       standing.state === "suspended" ? "org.suspended" : "org.paused",
-      reason ? { reason } : undefined,
+      Object.keys(params).length > 0 ? params : undefined,
     );
     this.name = "OrgPausedError";
   }
 }
 
-/** Work refused because this agent is held (`agent.paused`, 403). The workspace never reads why. */
+/**
+ * Work refused because this agent is held (`agent.paused`, 403). The workspace never reads why: on agentes.chat Cloud
+ * only the hold's kind (`agentHoldKind`).
+ */
 export class AgentHeldError extends ForbiddenError {
   /** Like `OrgPausedError`: a job that hits it fails at once. */
   readonly retryable = false;
 
-  constructor() {
-    super(AGENT_PAUSED, "agent.paused");
+  constructor(kind?: string) {
+    super(kind ? `${AGENT_HELD}${kind}` : AGENT_PAUSED, "agent.paused", kind ? { kind, cloud: true } : undefined);
     this.name = "AgentHeldError";
   }
 }
@@ -269,7 +309,7 @@ export async function standingRefusal(
   if (refusal) return refusal;
   const hold = agentId ? await agentHold(db, orgId, agentId) : null;
   if (!hold) return null;
-  return new AgentHeldError();
+  return new AgentHeldError(cloudNotices ? agentHoldKind(hold.reason) : undefined);
 }
 
 /** Throws `standingRefusal`'s refusal: the workspace isn't active or is being deleted, or the agent given is held. */
@@ -355,6 +395,8 @@ export async function setBillingHold(
   deps: StandingDeps,
   orgId: string,
   hold: BillingHold | null,
+  /** `payer`: the account that paid, when the billing service knows it (product analytics' `plan_started`). */
+  opts: { payer?: string | null } = {},
 ): Promise<{ applied: boolean; standing: OrgStanding } | null> {
   const done = await deps.db.transaction(async (tx) => {
     const [before] = await lockStanding(tx, orgId);
@@ -388,6 +430,7 @@ export async function setBillingHold(
   // A first plan is a start, not a return: the person paying just saw it, and nobody else is in yet to tell.
   const firstPlan = hold === null && done.before.reason === "payment";
   await standingWritten(deps, orgId, done.written, { notify: !firstPlan });
+
   return { applied: true, standing: done.written.after };
 }
 
@@ -450,11 +493,13 @@ async function standingWritten(
     await publishOrgEvent(deps.pubsub, {
       type: "org.broadcast",
       orgId,
-      event: { type: "org.standing", orgId, state: after.state, reason: toldReason(after) },
+      event: { type: "org.standing", orgId, state: after.state, reason: toldReason(after), ...cloudNotice() },
     });
   }
   if (notify && moved && after.notice === "shown") {
-    await notifyOrgStanding(deps, orgId, { ...after, billing: isBillingHold(after) }).catch(() => {});
+    await notifyOrgStanding(deps, orgId, { ...after, billing: isBillingHold(after) }).catch(
+      () => {},
+    );
   }
   // Every time, not only on the move: setting it again (a retry after a failure) finishes the job.
   if (after.state === "suspended") {
@@ -496,23 +541,28 @@ export async function setAgentHold(
   if (!row) return null;
   caches.standing.delete(`${orgId}:${agentId}`);
   caches.agents.delete(`${orgId}:${agentId}`);
-  const { heldAt, reason } = row;
+  const { heldAt, reason, name } = row;
   const deps = { db, pubsub };
   const kind = agentHoldKind(reason);
   // The notice says the kind its refusals and runs say: another kind while held replaces it, the same one keeps it.
   const was = before?.heldAt ? agentHoldKind(before.reason) : null;
   if (!heldAt || (was && was !== kind)) await resolveAgentHold(deps, orgId, agentId).catch(() => {});
+  if (heldAt && cloudNotices && was !== kind)
+    await notifyAgentHold(deps, { orgId, agentId, name, kind, at: new Date() }).catch(() => {});
   return { heldAt, reason };
 }
 
-/** Whether this account is blocked (null: it isn't); its sign-in never says why. */
+/**
+ * Whether this account is blocked (null: it isn't), and what its sign-in may say of why: on agentes.chat Cloud the
+ * block's kind (`accountBlockKind`) with `cloud: true`, never the reason.
+ */
 export async function accountBlock(db: Executor, userId: string) {
   const [row] = await db
     .select({ blockedAt: users.blockedAt, reason: users.blockedReason })
     .from(users)
     .where(eq(users.id, userId));
   if (!row?.blockedAt) return null;
-  return {};
+  return cloudNotices ? { kind: accountBlockKind(row.reason), cloud: true as const } : {};
 }
 
 /** Whether this account is blocked (`setUserBlocked`). */

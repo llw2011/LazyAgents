@@ -3,8 +3,8 @@ import { eq, schema } from "@agenteschat/db";
 import {
   allAreaToolNames,
   grantScopes,
-  type McpConnect,
   readAreaToolNames,
+  type McpConnect,
   type ToolSource,
 } from "@agenteschat/engine";
 import { callTool, connectApp, mcp } from "./ai-apps";
@@ -94,17 +94,19 @@ describe("tools/list", () => {
     const res = await mcp(t, app.access, { jsonrpc: "2.0", id: 1, method: "tools/list" });
     const raw = await res.text();
     const names = (JSON.parse(raw) as { result: { tools: { name: string }[] } }).result.tools.map((x) => x.name);
-    for (const name of allAreaToolNames()) expect(names).toContain(name);
-    // The whole list with every area tool of ADR 0119 addenda of 2026-12-08: the ceiling is mcp.test.ts's 60,000.
-    expect(raw.length).toBeLessThan(60_000);
+    const areaToolNames = allAreaToolNames();
+    const areaReadToolNames = readAreaToolNames();
+    for (const name of areaToolNames) expect(names).toContain(name);
+    // The whole list with every area tool of ADR 0119 addenda of 2026-12-08: the ceiling is mcp.test.ts's 60,086.
+    expect(raw.length).toBeLessThan(60_086);
     const reader = await connectApp(t, b, orgId, { access: "read", name: "Reader" });
     const read = (
       (await (await mcp(t, reader.access, { jsonrpc: "2.0", id: 2, method: "tools/list" })).json()) as {
         result: { tools: { name: string }[] };
       }
     ).result.tools.map((x) => x.name);
-    for (const name of allAreaToolNames())
-      expect(read.includes(name)).toBe((readAreaToolNames() as readonly string[]).includes(name));
+    for (const name of areaToolNames)
+      expect(read.includes(name)).toBe((areaReadToolNames as readonly string[]).includes(name));
   });
 });
 

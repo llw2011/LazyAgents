@@ -15,6 +15,7 @@ import {
   changeMemberRole,
   clearPassword,
   closedRefusal,
+  cloudNotice,
   countUsers,
   createInvitation,
   type DeletionDeps,
@@ -271,6 +272,7 @@ export function accountRoutes(deps: AppDeps) {
       waitingInvitations(db, config.AGENTES_SECRET, user),
     ]);
     if (verified === null) return null;
+    // What the workspaces' events go by, which no request of theirs may be behind.
     const onboardingOf = (orgId: string) => unfinished.find((u) => u.organization.id === orgId);
     const deletions = await workspaceDeletions(
       db,
@@ -295,6 +297,8 @@ export function accountRoutes(deps: AppDeps) {
         locale: account.locale,
         localeAuto: account.localeAuto,
         workArea: isWorkAreaAnswer(account.workArea) ? account.workArea : null,
+        
+        
         canCreateWorkspace: creates && !account.deletionDueAt,
         ...(account.deletionDueAt
           ? {
@@ -323,7 +327,9 @@ export function accountRoutes(deps: AppDeps) {
           agentStyle: m.agentStyle ?? null,
           chatPrefs: m.chatPrefs ?? {},
           mode: m.mode ?? "team",
-          ...(m.standing ? { standing: { state: m.standing.state, reason: toldReason(m.standing) } } : {}),
+          ...(m.standing
+            ? { standing: { state: m.standing.state, reason: toldReason(m.standing), ...cloudNotice() } }
+            : {}),
           ...(setup
             ? { onboarding: { step: setup.organization.onboardingStep, generalChannelId: setup.general.id } }
             : {}),
@@ -409,6 +415,10 @@ export function accountRoutes(deps: AppDeps) {
               description: "No account yet, and only the owner link (`OWNER_CLAIM_SHA256`) creates the first one.",
             }),
             passwordReset: z.boolean().openapi({ description: 'Offer "forgot password" (e-mail is configured).' }),
+            ownerOnItsComputer: z.boolean().openapi({
+              description:
+                "The server's owner signs in on the computer that runs it, with no password (`OWNER_KEY_SHA256`): elsewhere the sign-in offers the code from Open on another device.",
+            }),
             termsUrl: z
               .string()
               .nullable()
@@ -421,7 +431,8 @@ export function accountRoutes(deps: AppDeps) {
               description: "Where people write to whoever runs this server (SUPPORT_EMAIL): hold, suspension.",
             }),
             feedback: z.boolean().openapi({
-              description: "The apps offer the feedback form (FEEDBACK_EMAIL is set): `POST /api/app/feedback`.",
+              description:
+                "The apps offer the feedback form (FEEDBACK_EMAIL is set): `POST /api/app/feedback`.",
             }),
             workspaceComputer: z.boolean().openapi({
               description:
@@ -434,6 +445,10 @@ export function accountRoutes(deps: AppDeps) {
             referralsUrl: z.string().nullable().openapi({
               description:
                 "The referral service (REFERRALS_URL, ADR 0192): a signed-in person opens it through `POST /api/app/referrals-link`. Null: no referrals.",
+            }),
+            cloud: z.boolean().openapi({
+              description:
+                "One of agentes.chat's own servers (`cloud` in `GET /api/instance`): the apps show no About screen there, which every other server shows.",
             }),
             turnstileSiteKey: z.string().nullable().openapi({
               description:
@@ -464,6 +479,23 @@ export function accountRoutes(deps: AppDeps) {
               description:
                 "A Chatwoot-compatible support chat (`SUPPORT_CHAT_*`): the apps offer Chat with us, which opens `{url}/widget` signed in through `GET /api/app/support-chat/identity`. Null: no chat, and nothing loads from it.",
             }),
+            analytics: z
+              .object({
+                cookiePrefix: z.string(),
+                cookieDomain: z.string().nullable(),
+                asks: z.boolean().openapi({
+                  description:
+                    "The law asks first where this request came from (the EEA, the UK, Switzerland, or a place this server can't tell): with nobody signed in, the apps don't track.",
+                }),
+                scriptUrl: z.string().nullable().openapi({
+                  description: "The web app's extra analytics script (`disabled`). Null: none.",
+                }),
+              })
+              .nullable()
+              .openapi({
+                description:
+                  "Always null in this fork: nothing is collected, and the apps neither track nor show the switch.",
+              }),
             localOnly: z.boolean().openapi({
               description:
                 "A computer's own install (`INSTALL_MODE` desktop or native) whose `PUBLIC_URL` only that computer answers: invitation links and other links it hands out open nowhere else, so the apps say so where people invite.",
@@ -499,6 +531,7 @@ export function accountRoutes(deps: AppDeps) {
         dsn ? { dsn, environment: config.SENTRY_ENVIRONMENT, release: releaseOf(config) } : null;
       const host = c.req.header("host");
       const look = await hostLook(db, host);
+      const analytics = null;
       const chat = supportChatOf(config);
       return c.json(
         {
@@ -510,6 +543,7 @@ export function accountRoutes(deps: AppDeps) {
           firstRun: users === 0 && !ownerWaits,
           ownerClaim: users === 0 && Boolean(config.OWNER_CLAIM_SHA256),
           passwordReset: deps.adapters.email.delivers === true,
+          ownerOnItsComputer: Boolean(config.OWNER_KEY_SHA256),
           workspaceComputer: config.MACHINE_PROVISIONING === "external",
           billingUrl: config.BILLING_URL ?? null,
           referralsUrl: config.REFERRALS_URL ?? null,
@@ -519,6 +553,7 @@ export function accountRoutes(deps: AppDeps) {
           desktopErrorReports: reportsTo(config.SENTRY_DESKTOP_DSN ?? config.SENTRY_WEB_DSN),
           mobileErrorReports: reportsTo(config.SENTRY_MOBILE_DSN ?? config.SENTRY_WEB_DSN),
           supportChat: chat && { url: chat.url, websiteToken: chat.websiteToken },
+          analytics: null,
           surface: surfaceOn() !== null,
           localOnly: localOnly(config),
           host: look && {
@@ -966,6 +1001,7 @@ export function accountRoutes(deps: AppDeps) {
       return c.body(null, 204);
     },
   );
+
 
   app.openapi(
     createRoute({

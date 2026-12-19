@@ -5,6 +5,7 @@
  *
  *   bun run --filter @agenteschat/web build
  *   bun run check:shifts [--web <dist>] [--report <file>] [--shots <dir> [--frames <screen>]]
+ *   bun run check:shifts --thread-approval [--shots <dir>]   (just the DM → thread → approval round trip)
  *   bun run check:shifts --self-test   (the fixture's twins alone: no build, no server)
  *
  * Each screen opens at a desktop and a phone size, every request answered `LATENCY_MS` late (data arrives in steps, as
@@ -22,6 +23,9 @@
  * (placeholders, then real sizes, measured on a phone-size DM: rows reported 24 px off, no frame showing them there) and
  * reports the unpainted first place.
  * A screen over `LIMIT` fails. Before the screens, the fixture's twins prove both measures (`shifts-fixture.html`).
+ * A page that never settles (`SETTLE_MAX_MS`), a step past its time (`STEP_MAX_MS`) or the whole check past its own
+ * (`TOTAL_MAX_MS`) fails at once with where it was and what the page was still doing (`stuck`): requests unanswered or
+ * coming, what kept changing, layout moving, ResizeObserver loops, endless animations. Each step's time is logged.
  *
  * Then a long channel is scrolled through, a wheel's worth a frame (`SCROLL`), up to its first message and back down:
  * what is on screen must move by the scroll alone, and older messages must be asked for early enough to be answered
@@ -47,6 +51,16 @@ export const LIMIT = 0.002;
 /** How long nothing may change (DOM, requests) before a screen counts as settled, and the most a screen gets. */
 const QUIET_MS = 800;
 const SETTLE_MAX_MS = 15_000;
+/**
+ * The most one step may take (a screen with what opens it), a scroll through the long channel or a rest there
+ * (`PHASE_MAX_MS`), and the whole check: inside CI's 12 minutes for it, where a run takes about 6.
+ */
+const STEP_MAX_MS = 90_000;
+const PHASE_MAX_MS = 180_000;
+const TOTAL_MAX_MS = 600_000;
+const STARTED = Date.now();
+/** Each step's time (`openTab`'s `at`): the slowest are named when the check runs out of its own. */
+const took: { step: string; ms: number }[] = [];
 
 export const SIZES = [
   { name: "desktop", width: 1440, height: 900, mobile: false },
@@ -61,6 +75,9 @@ export const SIZES = [
  *   side).
  *   Rows gliding (an entrance that moves them) are motion on purpose and skipped; a row only fading in still counts.
  *   Positions are relative to the list, so a panel sliding in moves nothing.
+ * `__shift.why(ms)` watches the page for `ms` when a step never ends (`stuck`), and says where it is, what changed
+ * (element and attribute, or `childList`), how often layout moved, its ResizeObserver loops and endless animations.
+ * Only then: watching all along would change the timing of what it is there to catch.
  */
 export const MEASURE = String.raw`(() => {
   if (window.__shift) return;
@@ -90,7 +107,13 @@ export const MEASURE = String.raw`(() => {
         const at = row && firstPainted.get(row);
         return at !== undefined && at !== null && at >= e.startTime - 1;
       };
-      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x))) continue;
+      // A day's divider that leaves for the top of its day as an older page of that day lands above, as jumps read it
+      // below: which day the sample's older messages fall on follows the clock, so its move is no shift either.
+      const divider = (x) => {
+        const el = x.node && x.node.nodeType === 3 ? x.node.parentElement : x.node;
+        return Boolean(el && el.closest('.channel__messages > .ac-divider'));
+      };
+      if (e.sources && e.sources.length > 0 && e.sources.every((x) => stayed(x) || fresh(x) || divider(x))) continue;
       const box = (r) => [r.x, r.y, r.width, r.height].map(Math.round).join(',');
       // Where the conversation's list stood then (scrolled to, how tall, what it holds first): what moved it.
       const list = document.querySelector('.channel__messages');
@@ -100,15 +123,24 @@ export const MEASURE = String.raw`(() => {
       s.entries.push({ at: Math.round(e.startTime), value: e.value, where, sources: (e.sources || []).map((x) => label(x.node) + ' [' + box(x.previousRect) + ']→[' + box(x.currentRect) + ']') });
     }
   }).observe({ type: 'layout-shift', buffered: true });
-  const watch = () => new MutationObserver(() => { s.lastChange = performance.now(); })
-    .observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-busy', 'data-loading', 'src'] });
+  // What a screen waits on to settle, and what why names when it never does.
+  const changing = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'aria-busy', 'data-loading', 'src'] };
+  const watch = () => new MutationObserver(() => { s.lastChange = performance.now(); }).observe(document, changing);
   if (document.documentElement) watch(); else addEventListener('DOMContentLoaded', watch);
   const gliding = (row) => row.getAnimations().some((a) => a.effect && a.effect.getKeyframes().some((k) => 'transform' in k || 'translate' in k || 'top' in k));
+  // Where the last painted frame had the rows, where this frame has them so far, and the jump this frame counted.
   let before = new Map();
+  let seen = new Map();
+  let jump = null;
   const firstPainted = new WeakMap();
-  const sample = () => {
+  // sample(true): an observer ran after this frame's sample and before its paint, so the frame is read again.
+  const sample = (again) => {
+    if (!again) {
+      before = seen;
+      jump = null;
+    }
     const now = performance.now();
-    const seen = new Map();
+    seen = new Map();
     let area = 0;
     let far = 0;
     const moved = [];
@@ -134,20 +166,41 @@ export const MEASURE = String.raw`(() => {
         moved.push(label(row) + ' ' + Math.round(top - was) + 'px');
       }
     }
-    before = seen;
+    const at = s.jumps.indexOf(jump);
+    if (at >= 0) s.jumps.splice(at, 1);
+    jump = null;
     if (moved.length && now - s.lastInput > 500) {
       const value = Math.min(1, area / (innerWidth * innerHeight)) * Math.min(1, far / Math.max(innerWidth, innerHeight));
-      s.jumps.push({ at: Math.round(now), value, sources: moved.slice(0, 4) });
+      jump = { at: Math.round(now), value, sources: moved.slice(0, 4) };
+      s.jumps.push(jump);
     }
   };
   // Each frame as it is about to paint: a ResizeObserver made during the frame runs after the app's (the pin of a list
   // to its end) and before the paint. A task's change after a paint (rows a response just added, laid out before
-  // content-visibility draws them) is only read once a frame has drawn it.
+  // content-visibility draws them) is only read once a frame has drawn it. An app's observer made later in the frame
+  // (a view mounted from a frame callback, as a query cache that notifies once a frame) runs after the sample, still
+  // before the paint: the frame is sampled again after each one.
+  let sampled = false;
+  const NativeObserver = window.ResizeObserver;
+  if (NativeObserver)
+    window.ResizeObserver = class extends NativeObserver {
+      constructor(callback) {
+        super((entries, observer) => {
+          try {
+            callback(entries, observer);
+          } finally {
+            if (sampled) sample(true);
+          }
+        });
+      }
+    };
   const frame = () => requestAnimationFrame(() => {
+    sampled = false;
     if (!document.documentElement) return frame();
-    const ro = new ResizeObserver(() => {
+    const ro = new NativeObserver(() => {
       ro.disconnect();
-      sample();
+      sample(false);
+      sampled = true;
       frame();
     });
     ro.observe(document.documentElement);
@@ -160,6 +213,32 @@ export const MEASURE = String.raw`(() => {
     return out;
   };
   s.quietFor = () => performance.now() - s.lastChange;
+  s.why = (ms) => new Promise((ok) => {
+    const changes = [];
+    let moves = 0;
+    let loops = 0;
+    const mo = new MutationObserver((records) => {
+      for (const r of records) changes.push(label(r.target) + ' (' + (r.type === 'attributes' ? r.attributeName : r.type) + ')');
+    });
+    mo.observe(document, changing);
+    const po = new PerformanceObserver((list) => { moves += list.getEntries().length; });
+    po.observe({ type: 'layout-shift' });
+    const loop = (e) => { if (String(e.message).includes('ResizeObserver loop')) loops += 1; };
+    addEventListener('error', loop);
+    setTimeout(() => {
+      mo.disconnect();
+      po.disconnect();
+      removeEventListener('error', loop);
+      const endless = document.getAnimations().filter((a) => a.playState === 'running' && a.effect && a.effect.getTiming().iterations === Infinity);
+      ok({
+        path: location.pathname + location.search,
+        changes: changes.slice(-200),
+        moves,
+        loops,
+        animations: endless.map((a) => (a.animationName || a.id || 'animation') + ' on ' + label(a.effect.target)),
+      });
+    }, ms);
+  });
   s.click = (selector, text) => {
     const all = [...document.querySelectorAll(selector)].filter((e) => !text || (e.textContent || '').includes(text));
     const el = all.find((e) => e.getBoundingClientRect().height > 0);
@@ -372,7 +451,7 @@ export function scoreOf(taken: Taken) {
 type Browser = Awaited<ReturnType<typeof launch>>;
 
 /** A tab with the measure installed, a slow network, and the size given. */
-async function openTab(
+export async function openTab(
   browser: Browser,
   size: (typeof SIZES)[number],
   options: { cookies?: string; origin?: string; manualAnchor?: boolean },
@@ -412,19 +491,48 @@ async function openTab(
     const at = pair.indexOf("=");
     await s("Network.setCookie", { name: pair.slice(0, at), value: pair.slice(at + 1), url: options.origin });
   }
-  let inFlight = 0;
   let lastNetwork = Date.now();
-  // One tab at a time: every request is this tab's.
-  browser.on("Network.requestWillBeSent", (p) => {
-    if (p.type === "WebSocket") return;
-    inFlight += 1;
+  /**
+   * This tab's requests in flight, by id (a redirect goes on under its first one's), with the document that made each,
+   * and those answered lately: what a screen waits on to settle, and what `stuck` names.
+   */
+  const pending = new Map<string, { url: string; type: string; at: number; loader: string }>();
+  const answered: { url: string; at: number }[] = [];
+  browser.on("Network.requestWillBeSent", (p, from) => {
+    if (from !== sessionId || p.type === "WebSocket") return;
     lastNetwork = Date.now();
+    const request = p.request as { url: string; method: string };
+    const id = String(p.requestId);
+    pending.set(id, {
+      url: `${request.method} ${request.url}`,
+      type: String(p.type),
+      at: pending.get(id)?.at ?? lastNetwork,
+      loader: String(p.loaderId),
+    });
   });
   for (const done of ["Network.loadingFinished", "Network.loadingFailed"])
-    browser.on(done, () => {
-      inFlight = Math.max(0, inFlight - 1);
+    browser.on(done, (p, from) => {
+      if (from !== sessionId) return;
       lastNetwork = Date.now();
+      const request = pending.get(String(p.requestId));
+      if (!request) return;
+      pending.delete(String(p.requestId));
+      answered.push({ url: request.url, at: lastNetwork });
+      if (answered.length > 600) answered.splice(0, 300);
     });
+  // A request the page had in flight as it was left never ends for DevTools (measured: Chromium reports neither
+  // loadingFinished nor loadingFailed for a request its frame's navigation cut). Counted, it kept the tab from ever
+  // settling again; it can't change the page that came. Said with the step's time (`at`).
+  let cut: string[] = [];
+  browser.on("Page.frameNavigated", (p, from) => {
+    const frame = p.frame as { parentId?: string; loaderId: string };
+    if (from !== sessionId || frame.parentId) return;
+    for (const [id, r] of pending) {
+      if (r.loader === frame.loaderId) continue;
+      pending.delete(id);
+      cut.push(r.url);
+    }
+  });
   const run = async <T>(expression: string): Promise<T> => {
     const r = await s<{ result: { value: T }; exceptionDetails?: { exception?: { description?: string } } }>(
       "Runtime.evaluate",
@@ -433,16 +541,94 @@ async function openTab(
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? "evaluate failed");
     return r.result.value;
   };
-  /** Until nothing changed and nothing loaded for `QUIET_MS` (at most `SETTLE_MAX_MS`). */
-  const settle = async () => {
-    const end = Date.now() + SETTLE_MAX_MS;
+  const name = `${size.name}${options.manualAnchor ? " (no anchoring)" : ""}`;
+  /** The step under way (`at`): named when the check fails, timed by the watchdog below. */
+  let step = { label: "", since: Date.now(), most: STEP_MAX_MS };
+  const where = () => `${name} ${step.label || "opening"}`;
+  const short = (url: string) => url.replace(/^(\w+ )https?:\/\/[^/]+/, "$1").slice(0, 100);
+  const at = (label: string, most = STEP_MAX_MS) => {
+    if (label === step.label) return;
+    if (step.label) {
+      const ms = Date.now() - step.since;
+      took.push({ step: where(), ms });
+      const left = cut.length ? `, left in flight by the page it left: ${mostOf(cut.map(short))}` : "";
+      console.log(`${where()}: ${(ms / 1000).toFixed(1)} s${left}`);
+    }
+    cut = [];
+    step = { label, since: Date.now(), most };
+  };
+  /** What the page is still doing: requests unanswered or coming, what changes, layout moving, loops, animations. */
+  const stuck = async () => {
+    const now = Date.now();
+    const out = [
+      ...[...pending.values()]
+        .slice(0, 4)
+        .map((r) => `unanswered ${short(r.url)} (${r.type}, ${((now - r.at) / 1000).toFixed(1)} s)`),
+    ];
+    const lately = answered.filter((r) => now - r.at < 2000).map((r) => short(r.url));
+    if (lately.length) out.push(`answered in the last 2 s: ${mostOf(lately)}`);
+    const page = await Promise.race([
+      run<Why>("window.__shift.why(2000)").catch((e: Error) => e.message),
+      Bun.sleep(4000).then(() => null),
+    ]);
+    if (page === null) out.push("the page didn't answer for 4 s (a script that never ends)");
+    else if (typeof page === "string") out.push(`the page couldn't say (${page})`);
+    else {
+      out.unshift(`on ${page.path}`);
+      if (page.changes.length) out.push(`${page.changes.length} changes in 2 s: ${mostOf(page.changes)}`);
+      if (page.moves) out.push(`layout moved ${page.moves} times in 2 s`);
+      if (page.loops) out.push(`${page.loops} ResizeObserver loops in 2 s`);
+      if (page.animations.length) out.push(`${page.animations.length} endless animations: ${mostOf(page.animations)}`);
+    }
+    return out.join("; ");
+  };
+  /** Until nothing changed and nothing loaded for `QUIET_MS`; at `most`, the check fails with what kept it going. */
+  const settle = async (most = SETTLE_MAX_MS) => {
+    const end = Date.now() + most;
     await Bun.sleep(QUIET_MS);
+    let quiet = 0;
     while (Date.now() < end) {
-      const quiet = await run<number>("window.__shift ? window.__shift.quietFor() : 0").catch(() => 0);
-      if (inFlight === 0 && Date.now() - lastNetwork > QUIET_MS && quiet > QUIET_MS) return;
+      quiet = await run<number>("window.__shift ? window.__shift.quietFor() : 0").catch(() => 0);
+      if (pending.size === 0 && Date.now() - lastNetwork > QUIET_MS && quiet > QUIET_MS) return;
       await Bun.sleep(100);
     }
+    const waits = [
+      pending.size > 0 && "its requests",
+      Date.now() - lastNetwork <= QUIET_MS && "the network to rest",
+      quiet <= QUIET_MS && "the page to stop changing",
+    ].filter(Boolean);
+    if (!waits.length) return;
+    throw new Error(
+      `${where()}: never settled in ${most / 1000} s, waiting for ${waits.join(" and ")}: ${await stuck()}`,
+    );
   };
+  let stall: (error: Error) => void = () => {};
+  const stalled = new Promise<never>((_, fail) => {
+    stall = fail;
+  });
+  // Raced only once work starts (`guard`): a failure before that must not end the process unsaid.
+  stalled.catch(() => {});
+  const watchdog = setInterval(() => {
+    const ran = Date.now() - step.since;
+    const slowest = [...took]
+      .sort((a, b) => b.ms - a.ms)
+      .slice(0, 4)
+      .map((t) => `${t.step} ${Math.round(t.ms / 1000)} s`);
+    const over =
+      ran > step.most
+        ? `still at it after ${Math.round(ran / 1000)} s`
+        : Date.now() - STARTED > TOTAL_MAX_MS
+          ? `the check ran out of its ${TOTAL_MAX_MS / 60_000} minutes (slowest: ${slowest.join(", ")})`
+          : null;
+    if (!over) return;
+    clearInterval(watchdog);
+    void stuck().then((why) => {
+      const error = new Error(`${where()}: ${over}: ${why}`);
+      // Said at once: closing a tab that hangs could keep it from being said at all.
+      console.error(error.message);
+      stall(error);
+    });
+  }, 1000);
   const shot = async (file: string) => {
     const { data } = await s<{ data: string }>("Page.captureScreenshot", { format: "png" });
     mkdirSync(dirname(file), { recursive: true });
@@ -497,8 +683,35 @@ async function openTab(
     latency,
     filming,
     take: () => run<Taken>("window.__shift.take()"),
-    close: () => send("Target.closeTarget", { targetId }),
+    at,
+    /** `work`, failed by the watchdog when one of its steps runs past its time. */
+    guard: <T>(work: Promise<T>) => Promise.race([work, stalled]),
+    close: () => {
+      at("");
+      clearInterval(watchdog);
+      return send("Target.closeTarget", { targetId });
+    },
   };
+}
+
+/** What a page did lately (`MEASURE`'s `why`). */
+interface Why {
+  path: string;
+  changes: string[];
+  moves: number;
+  loops: number;
+  animations: string[];
+}
+
+/** "12× a, 3× b": the most frequent of `items`, at most three. */
+function mostOf(items: string[]) {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([item, n]) => `${n}× ${item}`)
+    .join(", ");
 }
 
 type Tab = Awaited<ReturnType<typeof openTab>>;
@@ -517,11 +730,20 @@ export const TWINS = [
   "good-shift--overflow",
   "bad-shift--fresh",
   "good-shift--fresh",
+  "bad-shift--late",
+  "good-shift--late",
   "bad-shift--stack",
   "good-shift--stack",
 ];
 
-/** The fixture's twins: each `bad-` case must score over the limit, each `good-` one stay under it. */
+/** `shifts-fixture.html`'s cases for `settle`: a page that never settles must fail naming what kept changing. */
+export const SETTLE_TWINS = ["bad-settle--churn", "good-settle--churn"];
+
+/**
+ * The fixture's twins: each `bad-` case must score over the limit, each `good-` one stay under it; a `bad-` page that
+ * never settles fails its settle naming what changed, a `good-` one settles. Then a page's request in flight is waited
+ * on until its page is left.
+ */
 async function selfTest(browser: Browser) {
   const tab = await openTab(browser, SIZES[0], {});
   const wrong: string[] = [];
@@ -541,6 +763,46 @@ async function selfTest(browser: Browser) {
       if (twin.startsWith("bad-") && !faults.length) wrong.push(`missed ${twin}`);
       if (twin.startsWith("good-") && faults.length) wrong.push(`flagged ${twin} (${faults.join(", ")})`);
     }
+    for (const twin of SETTLE_TWINS) {
+      await tab.navigate(`file://${join(HERE, "shifts-fixture.html")}?case=${twin}`);
+      const failed = await tab.settle(3000).then(
+        () => "",
+        (e: Error) => e.message,
+      );
+      if (twin.startsWith("bad-") && !/div\.box\.settle-churn.* \(class\)/.test(failed))
+        wrong.push(`missed ${twin} (${failed || "settled"})`);
+      if (twin.startsWith("good-") && failed) wrong.push(`flagged ${twin} (${failed})`);
+    }
+    // A request in flight keeps its page from settling, and is named; cut by a navigation, it keeps the next page no
+    // longer. Served here: a file's page can't keep a request waiting.
+    const slow = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: async (req) => {
+        if (new URL(req.url).pathname !== "/slow")
+          return new Response("<script>fetch('/slow')</script>", { headers: { "content-type": "text/html" } });
+        await Bun.sleep(5000);
+        return new Response("");
+      },
+    });
+    try {
+      await tab.navigate(`http://127.0.0.1:${slow.port}/`);
+      const held = await tab.settle(2000).then(
+        () => "",
+        (e: Error) => e.message,
+      );
+      if (!held.includes("unanswered GET /slow")) wrong.push(`missed a request in flight (${held || "settled"})`);
+      await tab.navigate(`http://127.0.0.1:${slow.port}/`);
+      await Bun.sleep(300);
+      await tab.navigate(`file://${join(HERE, "shifts-fixture.html")}?case=good-settle--churn`);
+      const cut = await tab.settle(3000).then(
+        () => "",
+        (e: Error) => e.message,
+      );
+      if (cut) wrong.push(`waited on a request its page's navigation cut (${cut})`);
+    } finally {
+      slow.stop(true);
+    }
   } finally {
     await tab.close();
   }
@@ -551,6 +813,54 @@ interface Result {
   size: string;
   screen: string;
   score: ReturnType<typeof scoreOf>;
+}
+
+/** A request arrives in the open DM. Visit its thread, then review and decide it over the DM. */
+async function threadApproval(tab: Tab, size: string, dm: string, ids: Awaited<ReturnType<typeof seed>>) {
+  const shots = flagValue("--shots");
+  tab.at("approval in another thread");
+  const request = await ids.askInThread();
+  await tab.settle();
+  const link = `a.wait-review__thread[href$="/threads/${ids.threadId}?m=${request.messageId}"]`;
+  const review = `a.wait-review__open[href$="/approvals?open=${request.id}"]`;
+  const button = `[data-approve="${request.id}"]`;
+  if (
+    !(await tab.run<boolean>(`(() => {
+    const dock = document.querySelector('.rq-dock__slot:not([hidden]) > .rq--docked');
+    return dock?.textContent.includes(${JSON.stringify(request.why)}) &&
+      dock.querySelector(${JSON.stringify(button)})?.getBoundingClientRect().height > 0 &&
+      dock.querySelector('.rq-dock__controls [aria-expanded="true"]') !== null;
+  })()`))
+  )
+    throw new Error("The approval did not arrive in the composer dock with its reason and controls");
+  if (shots) await tab.shot(join(shots, `${size}-approval-dm.png`));
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(link)}, 'Feira do livro')`)))
+    throw new Error("The open DM did not link to the thread by name and card");
+  await tab.settle();
+  if (shots) await tab.shot(join(shots, `${size}-approval-thread.png`));
+  const card = `[data-message-id="${request.messageId}"] ${button}`;
+  if (
+    !(await tab.run<boolean>(`[...document.querySelectorAll(${JSON.stringify(card)})].some(el => {
+    const { top, bottom, height } = el.getBoundingClientRect();
+    return height > 0 && top >= 0 && bottom <= innerHeight;
+  })`))
+  )
+    throw new Error("The thread did not open on the requested approval");
+  await tab.navigate(dm);
+  await tab.settle();
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(review)}, ${JSON.stringify(request.title)})`)))
+    throw new Error("The DM did not show the action for review");
+  await tab.settle();
+  if (shots) await tab.shot(join(shots, `${size}-approval-review.png`));
+  if ((await request.status()) !== "pending" || (await tab.run<string>("location.href")) !== dm)
+    throw new Error("Reviewing a request must leave the DM open and the decision pending");
+  if (!(await tab.run<boolean>(`window.__shift.click(${JSON.stringify(`.ap-dialog ${button}`)})`)))
+    throw new Error("The review did not open on the requested approval");
+  await tab.settle();
+  if ((await request.status()) !== "approved") throw new Error("The decision did not reach the server");
+  if (shots) await tab.shot(join(shots, `${size}-approval-decided.png`));
+  if (await tab.run<boolean>(`!!document.querySelector(${JSON.stringify(`${link}, ${review}`)})`))
+    throw new Error("The request is still shown in the DM after the decision");
 }
 
 /**
@@ -571,6 +881,7 @@ async function screens(
   const shots = flagValue("--shots");
   const filmed = flagValue("--frames");
   const measure = async (screen: string, act: () => Promise<unknown>, shot?: string) => {
+    tab.at(screen);
     await tab.take().catch(() => null);
     // With `--shots`, every screen is filmed and a failing one's frames are kept (`--frames <screen>`: kept anyway).
     const film = shots ? join(shots, `${size.name}-${screen}-frames`) : null;
@@ -601,9 +912,12 @@ async function screens(
     },
     shots,
   );
-  await measure("dm", () => tab.navigate(`${app}/org/${ids.orgId}/dm/agent/${ids.ninaId}`), shots);
+  const dm = `${app}/org/${ids.orgId}/dm/agent/${ids.ninaId}`;
+  await measure("dm", () => tab.navigate(dm), shots);
+  await threadApproval(tab, size.name, dm, ids);
   // Equipe › every agent picked › Mudar IA: the dialog opens on its preview, then the model goes Fable 5.2 → Haiku 5.5 →
   // Automático. Account, Model and Effort keep their place and size, and nothing under them moves.
+  tab.at("change-ai");
   await tab.navigate(`${app}/org/${ids.orgId}/team`);
   await tab.settle();
   const press = async (selector: string, text?: string) => {
@@ -614,6 +928,7 @@ async function screens(
   await press(".team-table__pick [role=checkbox]");
   await measure("change-ai", () => press(".ac-bulkbar__acts button"), shots);
   // The seed's agents think on a key that isn't the workspace's default: the account is picked first.
+  tab.at("change-ai-model");
   await press(".ac-dialog [role=combobox]");
   await press("[role=option]", "main");
   await measure(
@@ -626,20 +941,23 @@ async function screens(
     },
     shots,
   );
+  tab.at("connect-ai");
   await press(".ac-dialog .ac-close");
   // Settings › Usage, its AI accounts, then Add account: Connect an AI opens on the tab Claude's gate decides (the
   // seed's server has no computer: the key), never on the plan's first and then the key's.
-  await tab.navigate(`${app}/org/${ids.orgId}/settings/usage`);
+  await tab.navigate(`${app}/org/${ids.orgId}/settings/usage?tab=accounts`);
   await tab.settle();
   await measure("connect-ai", () => press("button", "Adicionar conta"), shots);
   if (!(await tab.run<boolean>("Boolean(document.querySelector('.ac-dialog'))")))
     throw new Error("connect-ai: Add account opened no dialog");
+  tab.at("voice-page");
   await press(".ac-dialog .ac-close");
   // What turns voice into text, for the server's owner (the seed's person, its first): Settings › Voice opened cold,
   // then the microphone's first press, whose dialog opens with its choice whole.
   await measure("voice-page", () => tab.navigate(`${app}/org/${ids.orgId}/settings/voice`), shots);
   if (!(await tab.run<boolean>("Boolean(document.querySelector('.voice-setup'))")))
     throw new Error("voice-page: no choice of what turns voice into text");
+  tab.at("voice-dialog");
   await tab.navigate(channel);
   await tab.settle();
   await measure(
@@ -653,6 +971,7 @@ async function screens(
   if (!(await tab.run<boolean>("Boolean(document.querySelector('.ac-dialog .voice-setup'))")))
     throw new Error("voice-dialog: the microphone's first press opened no setup");
   // Older pages: back in the channel, a person wheels up to its top; the page comes later than the input's window.
+  tab.at("older");
   await tab.navigate(channel);
   await tab.settle();
   const rows = () => tab.run<number>("document.querySelectorAll('.channel__messages .ac-msg').length");
@@ -703,6 +1022,7 @@ const LONG_CHANNEL = 260;
  * page to its first message, then back down a while.
  */
 async function scrolling(tab: Tab, app: string, ids: Awaited<ReturnType<typeof seed>>) {
+  tab.at("scroll", PHASE_MAX_MS);
   await tab.navigate(`${app}/org/${ids.orgId}/c/${ids.longChannelId}`);
   await tab.settle();
   const up = await tab.run<ScrollScore>(`window.__scroll(60, 2000, ${LONG_CHANNEL})`);
@@ -744,6 +1064,7 @@ interface RestScore {
 async function resting(tab: Tab, app: string, ids: Awaited<ReturnType<typeof seed>>) {
   const out: RestScore[] = [];
   for (const at of REST) {
+    tab.at(`rest at ${at} px`, PHASE_MAX_MS);
     await tab.navigate(`${app}/org/${ids.orgId}/c/${ids.longChannelId}`);
     await tab.settle();
     const score = { at, off: 0, worst: 0, rows: 0 };
@@ -810,6 +1131,7 @@ async function typing(tab: Tab, app: string, ids: Awaited<ReturnType<typeof seed
   ];
   const faults: string[] = [];
   for (const kind of kinds) {
+    tab.at(`typing in ${kind.name}`);
     await kind.open();
     await tab.settle();
     const scope = (await tab.run<boolean>("Boolean(document.querySelector('.thread-panel .ac-composer textarea'))"))
@@ -910,6 +1232,21 @@ async function main() {
     });
     try {
       const ids = await seed(t, "http://localhost:3999");
+      if (process.argv.includes("--thread-approval")) {
+        const origin = "http://localhost:3999";
+        const dm = `${origin}/org/${ids.orgId}/dm/agent/${ids.ninaId}`;
+        for (const size of SIZES) {
+          const tab = await openTab(browser, size, { cookies: ids.cookie, origin });
+          try {
+            await tab.navigate(dm);
+            await tab.settle();
+            await tab.guard(threadApproval(tab, size.name, dm, ids));
+          } finally {
+            await tab.close();
+          }
+        }
+        return;
+      }
       const results: Result[] = [];
       const scrolls: {
         size: string;
@@ -926,17 +1263,17 @@ async function main() {
         let rests: RestScore[];
         let typed: string[];
         try {
-          if (!manualAnchor) results.push(...(await screens(tab, size, "http://localhost:3999", ids)));
-          score = await scrolling(tab, "http://localhost:3999", ids);
-          rests = await resting(tab, "http://localhost:3999", ids);
-          typed = await typing(tab, "http://localhost:3999", ids);
+          if (!manualAnchor) results.push(...(await tab.guard(screens(tab, size, "http://localhost:3999", ids))));
+          score = await tab.guard(scrolling(tab, "http://localhost:3999", ids));
+          rests = await tab.guard(resting(tab, "http://localhost:3999", ids));
+          typed = await tab.guard(typing(tab, "http://localhost:3999", ids));
         } finally {
           await tab.close();
         }
         if (!manualAnchor) {
           const pictures = await openTab(browser, size, options);
           try {
-            results.push(...(await screens(pictures, size, "http://localhost:3999", ids, true)));
+            results.push(...(await pictures.guard(screens(pictures, size, "http://localhost:3999", ids, true))));
           } finally {
             await pictures.close();
           }

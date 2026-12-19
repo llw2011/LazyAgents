@@ -2523,6 +2523,7 @@ export const MISSION_TOOL_NAMES = [
   "read_file",
   "write_file",
   "list_files",
+  "search_files",
   "list_tasks",
   "task_status",
   "cancel_task",

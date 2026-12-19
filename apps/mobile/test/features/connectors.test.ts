@@ -11,7 +11,7 @@ import {
 } from "@agenteschat/client";
 import { connectedItems, isMcpItem, itemName } from "@agenteschat/client/lib/connected";
 import { isServerUrl } from "@agenteschat/client/lib/custom-tools";
-import { knownErrorText } from "@agenteschat/client/lib/errors";
+import { knownErrorText, oauthReturnText } from "@agenteschat/client/lib/errors";
 import {
   appAccountsText,
   githubAppName,
@@ -34,7 +34,6 @@ import {
   brandOf,
   capabilityLines,
   catalogShelves,
-  categoryIcon,
   connectHow,
   connectionOf,
   doneFinishing,
@@ -44,11 +43,10 @@ import {
   isFinishing,
   isHttpsUrl,
   markFinishing,
-  monogram,
   needsKeyText,
   ownMarkUri,
-  relatedServices,
-  searchConnectors,
+  packageHandoffLink,
+  searchStore,
   serviceFacts,
   shelfColumns,
   shownMailboxes,
@@ -73,6 +71,12 @@ const def = (id: string, over: Partial<ConnectorDef> = {}): ConnectorDef => ({
   tools: [],
   ...over,
 });
+
+/** The store's search rows (a service each), and their ids, best first. */
+const rows = (list: ConnectorDef[]) => list.map((d) => ({ def: d }));
+const ids = (list: { def: ConnectorDef }[]) => list.map((r) => r.def.id);
+/** Whether the language has a key, as `i18n.exists` says on the phone. */
+const existsIn = (t: TFunction) => (key: string) => (t as unknown as (k: string) => string)(key) !== key;
 
 const conn = (connector: string, over: Partial<Connection> = {}): Connection => ({
   id: `c-${connector}`,
@@ -146,15 +150,19 @@ describe("connectors gallery", () => {
     expect(shelfColumns([])).toEqual([]);
   });
 
-  test("the gallery: what is connected a grouped list, the catalog in shelves of rows that open the service", () => {
-    const gallery = readFileSync(join(import.meta.dir, "../../src/features/connectors/ConnectorsScreen.tsx"), "utf8");
-    expect(gallery).toMatch(/<GroupedHeader>\{`\$\{t\("mobile\.connectors\.connected"\)\} · \$\{connectedCount\}`\}/);
-    expect(gallery).toContain("const shelves = useMemo(() => catalogShelves(offered), [offered]);");
-    // The suggested services are featured cards above what is connected: those that open here, six at most, each
-    // opening its page (no button of their own).
-    expect(gallery).toContain("return suggestionsOf(list, items, FEATURED * 2, plugins)");
-    expect(gallery).toContain(".filter((d) => opens.has(d.id))");
-    expect(gallery).toMatch(/<FeaturedCards\s+defs=\{featured\}[\s\S]*?onOpen=\{open\}/);
+  test("Apps: what is connected a grouped list; the app store: the catalog in shelves of rows that open the service", () => {
+    // Apps and the app store (ADR 0016, addendum of 2026-12-13): the catalog left Apps for the store, read together.
+    const [gallery = "", store = ""] = ["ConnectorsScreen.tsx", "AppStoreScreen.tsx"].map((file) =>
+      readFileSync(join(import.meta.dir, "../../src/features/connectors", file), "utf8"),
+    );
+    expect(gallery).toMatch(/\{`\$\{t\("mobile\.connectors\.connected"\)\} · \$\{connectedCount\}`\}/);
+    expect(gallery).not.toContain("catalogShelves(");
+    expect(store).toContain("const shelves = useMemo(() => catalogShelves(offered), [offered]);");
+    // The suggested services are featured cards at the store's top: those that open here, six at most, each opening
+    // its page (no button of their own).
+    expect(store).toContain("return suggestionsOf(list, items, FEATURED * 2, plugins)");
+    expect(store).toContain(".filter((d) => opens.has(d.id))");
+    expect(store).toMatch(/<FeaturedCards\s+defs=\{featured\}[\s\S]*?onOpen=\{open\}/);
     const cards = readFileSync(join(import.meta.dir, "../../src/features/connectors/FeaturedCards.tsx"), "utf8");
     expect(cards).toContain("snapToInterval={card + GAP}");
     // Each card on its brand's art, as the web's features: the brand's light, its mark huge behind.
@@ -169,11 +177,13 @@ describe("connectors gallery", () => {
     expect(row).toContain("<Disclosure />");
     expect(row).not.toContain("<Button");
     // No filter chips and no flat list of every service under them: the shelves are the catalog.
-    expect(gallery).not.toContain("<Filters");
-    expect(gallery).not.toContain("mobile.connectors.allServices");
+    for (const screen of [gallery, store]) {
+      expect(screen).not.toContain("<Filters");
+      expect(screen).not.toContain("mobile.connectors.allServices");
+    }
   });
 
-  test("'Em breve': a vendor that hasn't approved LazyAgents yet is last, greyed with a lock, and opens nothing", () => {
+  test("'Em breve': a vendor that hasn't approved agentes.chat yet is last, greyed with a lock, and opens nothing", () => {
     const asana = def("asana", { kind: "remote_mcp", available: false, soon: true });
     const slack = def("slack", { available: false });
     expect(
@@ -213,36 +223,66 @@ describe("connectors gallery", () => {
     expect(items[0]?.account).toBeNull();
   });
 
+  test("a vendor that keeps services like agentes.chat out, and a sign-in back from another server: said plainly, in the phone's words", async () => {
+    const closed = new ApiError(400, "connector.closed_to_gateways", "HeyGen doesn't let gateways sign in", {
+      name: "HeyGen",
+    });
+    const pt = await translator("pt-BR");
+    expect(knownErrorText(pt, closed)).toBe(
+      "HeyGen ainda não deixa serviços como o agentes.chat entrarem, então não dá para conectar aqui.",
+    );
+    const en = await translator("en");
+    expect(knownErrorText(en, closed)).toBe(
+      "HeyGen doesn't let services like agentes.chat sign in yet, so it can't be connected here.",
+    );
+    expect(oauthReturnText(en, "connector.wrong_issuer")).toBe(
+      "That sign-in came back from a different server than the one it started at, so it was stopped. Connect again.",
+    );
+    expect(oauthReturnText(en, "connector.missing_issuer")).toBe(
+      "The sign-in came back without the server's name, which that server says it always sends, so it was stopped. Ask whoever runs the server to fix its sign-in.",
+    );
+    // A vendor that would let this server in by its CIMD document, out of reach of a private or http PUBLIC_URL.
+    expect(needsKeyText(en, { status: "needs_key", reason: "not_approved", cimdUnreachable: true }, "Example")).toBe(
+      "Example lets in apps it can look up online, but this server's address isn't public https. Whoever runs this server can set PUBLIC_URL to a public https address.",
+    );
+    // The shared copy marks PUBLIC_URL as code for the web; the phone's plain line shows it without the backticks.
+    expect(needsKeyText(pt, { status: "needs_key", reason: "not_approved", cimdUnreachable: true }, "Example")).toBe(
+      "Example deixa entrar apps que consegue consultar na internet, mas o endereço deste servidor não é https público. Quem cuida deste servidor pode definir o PUBLIC_URL com um endereço https público.",
+    );
+  });
+
   test("a server whose OAuth only lets in apps it approved says so; one with no sign-in just asks for a key", async () => {
     const pt = await translator("pt-BR");
     expect(needsKeyText(pt, { status: "needs_key", reason: "not_approved" }, "Asana")).toBe(
-      "Asana só deixa entrar apps que aprovou, e o LazyAgents ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.",
+      "Asana só deixa entrar apps que aprovou, e o agentes.chat ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.",
     );
     expect(needsKeyText(pt, { status: "needs_key" }, "Asana")).toBe("Esse servidor pede uma chave.");
     const en = await translator("en");
     expect(needsKeyText(en, { status: "needs_key", reason: "not_approved" }, "Asana")).toBe(
-      "Asana only lets apps it approved sign in, and LazyAgents isn't approved yet. If it gives you an API key, you can connect with that.",
+      "Asana only lets apps it approved sign in, and agentes.chat isn't approved yet. If it gives you an API key, you can connect with that.",
     );
     // The server's own words under ours: which one refused and why.
     const said = { status: "needs_key", reason: "not_approved", detail: "invalid_redirect_uri: not allowed" } as const;
     expect(needsKeyText(pt, said, "Asana")).toBe(
-      "Asana só deixa entrar apps que aprovou, e o LazyAgents ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.\nO servidor respondeu: invalid_redirect_uri: not allowed",
+      "Asana só deixa entrar apps que aprovou, e o agentes.chat ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.\nO servidor respondeu: invalid_redirect_uri: not allowed",
     );
     expect(needsKeyText(en, said, "Asana").split("\n")[1]).toBe(
       "The server answered: invalid_redirect_uri: not allowed",
     );
     // Who may give the workspace its own OAuth app is pointed there, the server's words still under ours.
     expect(needsKeyText(en, said, "Meta Ads", false, true)).toBe(
-      "Meta Ads only lets in apps it approved, and LazyAgents isn't one yet. You can connect it with your own app there.\nThe server answered: invalid_redirect_uri: not allowed",
+      "Meta Ads only lets in apps it approved, and agentes.chat isn't one yet. You can connect it with your own app there.\nThe server answered: invalid_redirect_uri: not allowed",
     );
   });
 
-  test("search covers the name, id, description and the translated text", () => {
-    const list = [def("github"), def("stripe", { description: "Payments" })];
-    expect(searchConnectors(list, "pay").map((d) => d.id)).toEqual(["stripe"]);
-    const shown = (d: ConnectorDef) => (d.id === "stripe" ? "Cobranças" : "");
-    expect(searchConnectors(list, "cobrança", shown).map((d) => d.id)).toEqual(["stripe"]);
-    expect(searchConnectors(list, "  ")).toHaveLength(2);
+  test("search: the web's ranking over the name, what it does in the phone's language and its words, best first", async () => {
+    const pt = await translator("pt-BR");
+    const list = rows([def("github"), def("stripe", { description: "Payments", category: "payments" })]);
+    // Its description in English, its words in Portuguese (one of many, no accent), its name with a slip of the keys.
+    expect(ids(searchStore(pt, existsIn(pt), list, "pay"))).toEqual(["stripe"]);
+    expect(ids(searchStore(pt, existsIn(pt), list, "assinatura"))).toEqual(["stripe"]);
+    expect(ids(searchStore(pt, existsIn(pt), list, "gihtub"))).toEqual(["github"]);
+    expect(searchStore(pt, existsIn(pt), list, "  ")).toEqual([]);
   });
 
   test("how it connects on the phone", () => {
@@ -250,6 +290,26 @@ describe("connectors gallery", () => {
     expect(connectHow(def("sentry", { oauthConfigured: false }))).toBe("key");
     expect(connectHow(def("drive", { auth: ["oauth"] }))).toBe("signIn");
     expect(connectHow(def("linear", { kind: "remote_mcp" }))).toBe("signIn");
+  });
+
+  test("ElevenLabs on the phone: found by what it does in the phone's language, its plain lines, signing in only", async () => {
+    const pt = await translator("pt-BR");
+    const elevenlabs = def("elevenlabs", {
+      label: "ElevenLabs",
+      kind: "remote_mcp",
+      category: "marketing",
+      description: "ElevenLabs voices, speech and voice agents.",
+      auth: ["oauth"],
+    });
+    const list = [def("github"), elevenlabs];
+    expect(ids(searchStore(pt, existsIn(pt), rows(list), "agentes de voz"))).toEqual(["elevenlabs"]);
+    const tr = pt as unknown as (k: string) => string;
+    const exists = (k: string) => tr(k) !== k;
+    expect(capabilityLines(tr, exists, elevenlabs, () => "").map((l) => l.text)).toEqual([
+      "Ver agentes de voz e suas conversas",
+      "Gerar fala e criar agentes de voz",
+    ]);
+    expect(connectHow(elevenlabs)).toBe("signIn");
   });
 
   test("what agents could do: our plain lines when we have them (ask last), else the scopes", () => {
@@ -275,6 +335,28 @@ describe("connectors gallery", () => {
       { text: "Read issues", asks: false },
       { text: "Resolve issues", asks: true },
     ]);
+  });
+
+  test("Mailchimp and Ramp on the phone: found by what they do in the phone's language, their plain lines, what asks last", async () => {
+    const pt = await translator("pt-BR");
+    const tile = (id: string, label: string, description: string) =>
+      def(id, { label, kind: "remote_mcp", category: "marketing", description, auth: ["oauth", "api_key"] });
+    const mailchimp = tile("mailchimp", "Mailchimp", "Mailchimp audiences, campaigns and reports.");
+    const ramp = tile("ramp", "Ramp", "Ramp spend, cards, receipts, bills and reimbursements, read only.");
+    const list = [def("github"), mailchimp, ramp];
+    expect(ids(searchStore(pt, existsIn(pt), rows(list), "públicos"))).toEqual(["mailchimp"]);
+    expect(ids(searchStore(pt, existsIn(pt), rows(list), "reembolsos"))).toEqual(["ramp"]);
+    const tr = pt as unknown as (k: string) => string;
+    const exists = (k: string) => tr(k) !== k;
+    expect(capabilityLines(tr, exists, mailchimp, () => "")).toEqual([
+      { text: "Ver públicos, campanhas e resultados", asks: false },
+      { text: "Criar segmentos e rascunhos de campanha", asks: false },
+      { text: "Emails de teste e agendamentos pedem sua aprovação", asks: true, said: true },
+    ]);
+    expect(capabilityLines(tr, exists, ramp, () => "").map((l) => l.text)).toEqual([
+      "Ver gastos, recibos e contas a pagar",
+    ]);
+    expect(connectHow(mailchimp)).toBe("signIn");
   });
 
   test("the connected row leaves out sign-ins still pending", () => {
@@ -316,34 +398,34 @@ describe("the browser round trip", () => {
   test("the state in the authorize URL, and the answer the browser brings back", () => {
     expect(stateOf("https://github.com/login/oauth/authorize?state=abc&client_id=x")).toBe("abc");
     expect(stateOf("not a url")).toBeNull();
-    expect(authAnswerOf("lazyagents://connectors/oauth?state=abc&code=123")).toEqual({
+    expect(authAnswerOf("agenteschat://connectors/oauth?state=abc&code=123")).toEqual({
       kind: "code",
       state: "abc",
       code: "123",
     });
-    expect(authAnswerOf("lazyagents://connectors/oauth?error=access_denied")).toEqual({
+    expect(authAnswerOf("agenteschat://connectors/oauth?error=access_denied")).toEqual({
       kind: "error",
       error: "access_denied",
     });
-    expect(authAnswerOf("lazyagents://connectors/oauth?state=abc")).toBeNull();
+    expect(authAnswerOf("agenteschat://connectors/oauth?state=abc")).toBeNull();
   });
 
-  test("the LazyAgents GitHub app's install comes back with its installation, finished with the app's session", () => {
-    expect(authAnswerOf("lazyagents://connectors/oauth?state=abc&code=123&installation_id=42")).toEqual({
+  test("the agentes.chat GitHub app's install comes back with its installation, finished with the app's session", () => {
+    expect(authAnswerOf("agenteschat://connectors/oauth?state=abc&code=123&installation_id=42")).toEqual({
       kind: "code",
       state: "abc",
       code: "123",
       installationId: 42,
     });
     // Asked of the account's owner: no installation yet, said as news.
-    expect(authAnswerOf("lazyagents://connectors/oauth?error=requested")).toEqual({
+    expect(authAnswerOf("agenteschat://connectors/oauth?error=requested")).toEqual({
       kind: "error",
       error: "requested",
     });
     // Only a whole positive number is an installation.
     for (const bad of ["", "0", "-3", "4.5", "abc", "9007199254740993"]) {
       expect(installationIdOf(bad)).toBeUndefined();
-      expect(authAnswerOf(`lazyagents://connectors/oauth?state=s&code=c&installation_id=${bad}`)).toEqual({
+      expect(authAnswerOf(`agenteschat://connectors/oauth?state=s&code=c&installation_id=${bad}`)).toEqual({
         kind: "code",
         state: "s",
         code: "c",
@@ -361,24 +443,22 @@ describe("the browser round trip", () => {
   });
 });
 
-test("icons only from our own path; brand colors only as #rrggbb; monograms; https addresses", () => {
-  expect(iconUri("https://agents.example.org", "/connectors/github.svg")).toBe(
-    "https://agents.example.org/connectors/github.svg",
+test("icons only from our own path; brand colors only as #rrggbb; https addresses", () => {
+  expect(iconUri("https://app.agentes.chat", "/connectors/github.svg")).toBe(
+    "https://app.agentes.chat/connectors/github.svg",
   );
-  expect(iconUri("https://agents.example.org", "https://evil.example/x.svg")).toBeNull();
-  expect(iconUri("https://agents.example.org", null)).toBeNull();
+  expect(iconUri("https://app.agentes.chat", "https://evil.example/x.svg")).toBeNull();
+  expect(iconUri("https://app.agentes.chat", null)).toBeNull();
   // A mark in its maker's colors (PayPal's, Canva's) is drawn as it is, never tinted, and only a file of ours.
-  expect(ownMarkUri("https://agents.example.org", "/brands/paypal.svg")).toBe(
-    "https://agents.example.org/brands/paypal.svg",
+  expect(ownMarkUri("https://app.agentes.chat", "/brands/paypal.svg")).toBe(
+    "https://app.agentes.chat/brands/paypal.svg",
   );
-  expect(iconUri("https://agents.example.org", "/brands/paypal.svg")).toBeNull();
-  expect(ownMarkUri("https://agents.example.org", "/connectors/github.svg")).toBeNull();
-  expect(ownMarkUri("https://agents.example.org", "/brands/../x.svg")).toBeNull();
-  expect(ownMarkUri("https://agents.example.org", "https://evil.example/brands/x.svg")).toBeNull();
+  expect(iconUri("https://app.agentes.chat", "/brands/paypal.svg")).toBeNull();
+  expect(ownMarkUri("https://app.agentes.chat", "/connectors/github.svg")).toBeNull();
+  expect(ownMarkUri("https://app.agentes.chat", "/brands/../x.svg")).toBeNull();
+  expect(ownMarkUri("https://app.agentes.chat", "https://evil.example/brands/x.svg")).toBeNull();
   expect(brandOf("#1a2b3c")).toBe("#1a2b3c");
   expect(brandOf("red")).toBeNull();
-  expect(monogram("Google Drive")).toBe("GD");
-  expect(monogram("acme")).toBe("A");
   expect(isHttpsUrl("https://mcp.acme.dev/sse")).toBe(true);
   expect(isHttpsUrl("http://mcp.acme.dev")).toBe(false);
   // A custom server's address may be http:// too: a self-hosted server reaches one on a host its operator listed.
@@ -452,7 +532,7 @@ describe("a connection's screen and the gallery, at a finger's reach", () => {
   });
 });
 
-describe("GitHub through the LazyAgents app (ADR 0156), as the web shows it", () => {
+describe("GitHub through the agentes.chat app (ADR 0156), as the web shows it", () => {
   const install = (login: string, over: Partial<GitHubAppInstallation> = {}): GitHubAppInstallation => ({
     id: `i-${login}`,
     installationId: login.length,
@@ -643,30 +723,33 @@ describe("GitHub through the LazyAgents app (ADR 0156), as the web shows it", ()
           ? {
               reach: ["Todos os repositórios", "Repositórios escolhidos", "Suspenso no GitHub"],
               remove:
-                "O app LazyAgents é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
-              last: "O app LazyAgents é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele. É a última, então os agentes ficam sem GitHub até alguém instalar o app ou conectar uma conta.",
+                "O app agentes.chat é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
+              last: "O app agentes.chat é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele. É a última, então os agentes ficam sem GitHub até alguém instalar o app ou conectar uma conta.",
               removed: [
                 "App removido de acme e desinstalado no GitHub.",
                 "App removido daqui, mas o GitHub não confirmou a desinstalação de acme. Desinstale lá.",
               ],
-              row: ["Pelo app LazyAgents em acme", "Pelo app LazyAgents em org-0, org-1 e mais 10"],
-              appAlone: "O app LazyAgents também é desinstalado de acme no GitHub.",
-              account: "Os agentes continuam no GitHub pelo app LazyAgents em acme e octo-labs.",
+              row: ["Pelo app agentes.chat em acme", "Pelo app agentes.chat em org-0, org-1 e mais 10"],
+              appAlone: "O app agentes.chat também é desinstalado de acme no GitHub.",
+              account: "Os agentes continuam no GitHub pelo app agentes.chat em acme e octo-labs.",
               none: null,
               other: null,
             }
           : {
               reach: ["All repositories", "Selected repositories", "Suspended on GitHub"],
               remove:
-                "The LazyAgents app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it.",
-              last: "The LazyAgents app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it. It's the last one, so agents lose GitHub until someone installs the app or connects an account.",
+                "The agentes.chat app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it.",
+              last: "The agentes.chat app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it. It's the last one, so agents lose GitHub until someone installs the app or connects an account.",
               removed: [
                 "App removed from acme and uninstalled on GitHub.",
                 "App removed here, but GitHub didn't confirm the uninstall from acme. Uninstall it there.",
               ],
-              row: ["Through the LazyAgents app on acme", "Through the LazyAgents app on org-0, org-1, and 10 more"],
-              appAlone: "The LazyAgents app is also uninstalled from acme on GitHub.",
-              account: "Agents stay on GitHub through the LazyAgents app on acme and octo-labs.",
+              row: [
+                "Through the agentes.chat app on acme",
+                "Through the agentes.chat app on org-0, org-1, and 10 more",
+              ],
+              appAlone: "The agentes.chat app is also uninstalled from acme on GitHub.",
+              account: "Agents stay on GitHub through the agentes.chat app on acme and octo-labs.",
               none: null,
               other: null,
             },
@@ -764,23 +847,6 @@ describe("a service's own page", () => {
     const vendor = def("notion", { kind: "remote_mcp", serverUrl: "https://mcp.notion.example/mcp" });
     expect(serviceFacts(vendor)).toEqual({ tools: null, asks: 0, how: "signIn", host: "mcp.notion.example" });
     expect(serviceFacts(def("keyonly", { auth: ["api_key"], oauthConfigured: false })).how).toBe("key");
-    expect(categoryIcon("payments")).toBe("wallet");
-    expect(categoryIcon("dev")).toBe("code");
-  });
-
-  test("more in its category: the others it could connect, never itself, up to six", () => {
-    const offered = [
-      def("a"),
-      def("b", { category: "docs" }),
-      def("c"),
-      def("d"),
-      def("e"),
-      def("f"),
-      def("g"),
-      def("h"),
-    ];
-    expect(relatedServices(def("a"), offered).map((d) => d.id)).toEqual(["c", "d", "e", "f", "g", "h"]);
-    expect(relatedServices(def("b", { category: "docs" }), offered)).toEqual([]);
   });
 
   test("its page: the brand's art on top, its mark in tilted rows, as the web's service dialog", () => {
@@ -817,8 +883,8 @@ describe("strips that scroll sideways say so", () => {
     expect(strip).toContain(
       "const left = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, x.value / FADE)) }));",
     );
+    // A service's facts share the page's width instead (none hidden past its edge).
     for (const file of [
-      "features/connectors/ServicePage.tsx",
       "features/connectors/ConnectorsScreen.tsx",
       "features/connectors/FeaturedCards.tsx",
       "features/chats/PinnedStrip.tsx",
@@ -836,17 +902,14 @@ describe("strips that scroll sideways say so", () => {
 });
 
 describe("a service's page reads as one hierarchy", () => {
-  test("every section under the grouped header; capabilities as grouped rows; nothing the strip already says", () => {
+  test("every section under the grouped header; capabilities as plain rows; no facts strip, no shelf", () => {
     const page = readFileSync(join(import.meta.dir, "../../src/features/connectors/ServicePage.tsx"), "utf8");
     expect(page).not.toContain('<Text variant="title2">{t("mobile.connectors.page.canTitle")}</Text>');
     expect(page).toContain('<GroupedHeader>{t("mobile.connectors.page.canTitle")}</GroupedHeader>');
-    expect(page).toContain('leading={l.asks ? <IconTile icon="shield" tint="orange" /> : <IconTile icon="sparkle" />}');
-    // Informações repeated the strip: only the address stays, with its note.
+    expect(page).not.toContain("<IconTile");
     expect(page).not.toContain("mobile.connectors.page.info");
     expect(page).toContain('<GroupedHeader>{t("mobile.connectors.page.address")}</GroupedHeader>');
-    expect(page).toContain('<GroupedFooter>{t("mobile.connectors.page.addressNote")}</GroupedFooter>');
-    // The related shelf under the same header, with its whole category one tap away.
-    expect(page).toMatch(/<ShelfRow\s+grouped/);
+    expect(page).not.toContain("<ShelfRow");
   });
 });
 
@@ -863,13 +926,6 @@ describe("connectors' words at a large text size, and their fields' hints", () =
     );
   });
 
-  test("a fact's number grows in a box that grows with it, never over the captions", () => {
-    const page = read("ServicePage.tsx");
-    expect(page).toContain("const valueHeight = FACT_VALUE * useFontScale();");
-    expect(page).toContain("<View style={[styles.factValue, { height: valueHeight }]}>");
-    expect(page).not.toMatch(/factValue: \{ height: \d/);
-  });
-
   test("every field of ours with a hint colors it with a token, never the platform's theme (Android's hint color)", () => {
     const dir = join(import.meta.dir, "../../src/features/connectors");
     for (const file of readdirSync(dir).filter((f) => f.endsWith(".tsx"))) {
@@ -878,5 +934,58 @@ describe("connectors' words at a large text size, and their fields' hints", () =
         expect({ file, colored: field.includes("placeholderTextColor=") }).toEqual({ file, colored: true });
       }
     }
+  });
+});
+
+describe("a sign-in through the computer on the phone (ADR 0299)", () => {
+  test("a package's fallback reopens the receipt in this workspace with no account or agent parameters", () => {
+    const server = "https://app.example.com";
+    const org = crypto.randomUUID();
+    const id = crypto.randomUUID();
+    for (const place of ["c", "threads"]) {
+      const path = `/org/${org}/${place}/${crypto.randomUUID()}?m=${id}`;
+      expect(packageHandoffLink(`${server}/`, org, path)).toBe(`${server}${path}`);
+      expect(packageHandoffLink(server, crypto.randomUUID(), path)).toBeNull();
+      expect(packageHandoffLink(server, org, `https://other.example.com${path}`)).toBeNull();
+      expect(packageHandoffLink(server, org, `${path}&personal=false`)).toBeNull();
+    }
+    expect(packageHandoffLink(server, org)).toBeNull();
+  });
+
+  const read = (path: string) => readFileSync(join(import.meta.dir, "../../src/features/connectors", path), "utf8");
+
+  test("no app on the phone catches it: the hand-off screen, never the phone's browser sheet", () => {
+    const connect = read("connect.tsx");
+    // Both ways in (a catalog service, a server by its address) hand it off before the browser sheet opens.
+    expect(connect).toContain(
+      "handOff(begun, name, { service: def.id }, again) ?? (await signInWith(begun.authorizeUrl",
+    );
+    expect(connect).toContain("handOff(res, input.name, to, again) ?? (await signInWith(res.authorizeUrl");
+    const handoff = read("ComputerHandoff.tsx");
+    // A computer whose app answered opens it there; else the link to this service (or this address) on the web.
+    expect(handoff).toContain('t("connectFlow.computer.openOn", { device: d.device })');
+    // Its port taken there, it opened nothing: never said as opened.
+    expect(handoff).toContain("busy.some((d) => d.deviceId === sentTo.deviceId)");
+    expect(handoff).toContain("if (sentBusy) setSentTo(null);");
+    expect(handoff).toContain(
+      "connectOnWebLink(server, orgId, { ...(service ? { service } : {}), ...(address ? { address } : {}) })",
+    );
+    // Refused, expired or gone: started again the same way.
+    expect(handoff).toContain('label={t("connectFlow.computer.startAgain")} onPress={() => void startAgain()}');
+    expect(handoff).toContain('t("connectFlow.computer.phone.copy")');
+    expect(handoff).toContain("Share.share({ message: link })");
+  });
+
+  test("its words, in the phone's languages", async () => {
+    const pt = await translator("pt-BR");
+    expect(pt("connectFlow.computer.phone.text", { name: "Canva" })).toBe(
+      "Canva só conecta por um app num computador. Abra o agentes.chat no seu computador para conectar.",
+    );
+    expect(pt("connectFlow.computer.openOn", { device: "Example Mac" })).toBe("Abrir em Example Mac");
+    const en = await translator("en");
+    expect(en("connectFlow.computer.phone.text", { name: "Canva" })).toBe(
+      "Canva only connects through an app on a computer. Open agentes.chat on your computer to connect.",
+    );
+    expect(en("connectFlow.computer.phone.copy")).toBe("Copy link");
   });
 });

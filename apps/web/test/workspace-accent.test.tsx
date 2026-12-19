@@ -3,7 +3,7 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import { accentPalette, accentSky } from "@agenteschat/ui";
+import { accentPalette, accentSky, ditherUrl } from "@agenteschat/ui";
 import { gradientOf } from "@agenteschat/ui/agent/engine";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import { ThemeProvider, useTheme, useWorkspaceAccent } from "@/lib/theme";
@@ -33,6 +33,15 @@ function twoWorkspaces(accent: string | null = PURPLE): FakeState {
 
 const click = async (el: Element) => {
   await act(async () => fireEvent.click(el));
+  await settle(4);
+};
+/** Radix menus open from the keyboard here (a pointer press, not a click, opens them with a mouse). */
+const openMenu = async (trigger: HTMLElement) => {
+  trigger.focus();
+  await act(async () => {
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    fireEvent.keyUp(trigger, { key: "Enter" });
+  });
   await settle(4);
 };
 
@@ -74,16 +83,15 @@ describe("the workspace shell paints its accent", () => {
     });
     await renderApp(`/org/${ORG_ID}/home`, { api: createFakeApi(state) });
     await settle(6);
-    await click(screen().getByRole("button", { name: "Menu do workspace Acme" }));
-    const tileColors = (name: string) => {
-      const item = screen().getByRole("menuitem", { name: new RegExp(name) });
-      return [...item.querySelectorAll('.ac-logo__mark [id$="-tile"] stop')].map((stop) =>
-        stop.getAttribute("stop-color"),
-      );
-    };
-    expect(tileColors("Acme")).toEqual(accentSky(PURPLE));
-    expect(tileColors("Globex")).toEqual(DEFAULT_SKY);
-    expect(tileColors("Initech")).toEqual(accentSky("#f97316"));
+    await openMenu(screen().getByRole("button", { name: "Menu do workspace Acme" }));
+    const dither = (name: string) =>
+      screen()
+        .getByRole("menuitem", { name: new RegExp(name) })
+        .querySelector(".ac-logo__dither")
+        ?.getAttribute("href");
+    expect(dither("Acme")).toBe(ditherUrl(accentSky(PURPLE), 12));
+    expect(dither("Globex")).toBe(ditherUrl(DEFAULT_SKY, 12));
+    expect(dither("Initech")).toBe(ditherUrl(accentSky("#f97316"), 12));
   });
 
   test("it follows the theme as it switches", async () => {

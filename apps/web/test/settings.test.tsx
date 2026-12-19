@@ -13,6 +13,7 @@ import {
   connectionLine,
   connectorDialog,
   openConnection,
+  openDialogs,
   openMenu,
   openRow,
   openService,
@@ -24,6 +25,7 @@ import {
   toasts,
 } from "./catalog";
 import { createFakeApi, OPENROUTER_KEY, OPENROUTER_MODELS, ORG_ID, seedState } from "./fake-api";
+import { apiBudgets } from "./fakes/usage-overview";
 import { pick as pickOption } from "./new-agent-flow";
 import { shareRow, usageTab } from "./plan-rows";
 import { renderApp, screen, settle, showIn } from "./render";
@@ -49,7 +51,8 @@ const go = async (state = seedState(), path = "settings") => {
 };
 const click = (el: Element) => act(async () => fireEvent.click(el));
 /** The connectors store's page. */
-const storeOf = () => document.querySelector(".store") as HTMLElement;
+/** The app store's dialog while it is open, else Settings › Apps' list. */
+const storeOf = () => (document.querySelector(".app-store") ?? document.querySelector(".store")) as HTMLElement;
 const type = (el: Element, value: string) => act(async () => fireEvent.change(el, { target: { value } }));
 /** The texts an element is described by, in order (an ⓘ's hidden text, a line under it). */
 const describedBy = (el: Element) =>
@@ -110,10 +113,85 @@ describe("Configurações do workspace", () => {
     expect(state.calls.findLast((c) => c.method === "orgs.updateSettings")?.args[1]).toEqual({ actionCheck: false });
   });
 
-  test("no usage statistics: this build has no telemetry card at all", async () => {
+  test("usage statistics: the installation's owner gets the switch and sees exactly what is sent", async () => {
+    const { state } = await go(
+      seedState({ telemetry: { enabled: true, envOff: false, report: { report: 1, people: { total: 3 } } } }),
+    );
+    const card = screen().getByRole("region", { name: "Estatísticas de uso" });
+    const toggle = within(card).getByRole("switch", { name: "Enviar estatísticas de uso anônimas ao agentes.chat" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    // What is counted is the ⓘ's; no line under the switch while it can be changed.
+    expect(describedBy(toggle)).toEqual([
+      "Contagens como pessoas, agentes, tamanho das máquinas, tokens de IA usados, o volume de dados que os navegadores dos agentes enviam e recebem e com que rapidez os apps abrem e respondem. Nunca mensagens, arquivos, nomes ou sites.",
+    ]);
+    expect(card.querySelector(".ac-setrow__status")).toBeNull();
+    await click(toggle);
+    await settle(4);
+    expect(state.calls.findLast((c) => c.method === "system.setTelemetry")?.args).toEqual([false]);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await click(within(card).getByRole("button", { name: "Ver o que é enviado" }));
+    const dialog = screen().getByRole("dialog", { name: "O que é enviado" });
+    expect(dialog.textContent).toContain('"total": 3');
+  });
+
+  test("usage statistics: with TELEMETRY=off the switch is off and the card says why; others never see it", async () => {
+    await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1 } } }));
+    const card = screen().getByRole("region", { name: "Estatísticas de uso" });
+    const toggle = within(card).getByRole("switch", { name: "Enviar estatísticas de uso anônimas ao agentes.chat" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(toggle.hasAttribute("disabled")).toBe(true);
+    // Locked: one line says where it was turned off.
+    expect(card.querySelector(".ac-setrow__status")?.textContent).toBe(
+      "Desligado nas configurações deste servidor (TELEMETRY=off).",
+    );
+    expect(describedBy(toggle)).toEqual([
+      "Contagens como pessoas, agentes, tamanho das máquinas, tokens de IA usados, o volume de dados que os navegadores dos agentes enviam e recebem e com que rapidez os apps abrem e respondem. Nunca mensagens, arquivos, nomes ou sites.",
+      "Desligado nas configurações deste servidor (TELEMETRY=off).",
+    ]);
+    cleanup();
+    // Run by the desktop app on its own computer: the switch that turned it off is in the app.
+    await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
+    const desktop = screen().getByRole("region", { name: "Estatísticas de uso" });
+    expect(desktop.querySelector(".ac-setrow__status")?.textContent).toBe(
+      "Desligado no app do agentes.chat no computador deste servidor (Configurações\u00a0›\u00a0Servidor neste Mac).",
+    );
+    expect(desktop.textContent).not.toContain("TELEMETRY=off");
+    cleanup();
+    // In that app, on that very computer: the line says so and the button opens its Server on this Mac, at the switch.
+    const win = window as { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
+    const asked: Record<string, unknown>[] = [];
+    win.__agentesDesktop = { version: "0.20.0", settings: 1 };
+    win.__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args: { request?: Record<string, unknown> }) => {
+        if (cmd !== "this_mac" || !args.request) return {};
+        asked.push(args.request);
+        return args.request.kind === "status" ? { orgs: [], agentsHere: true, local: true } : {};
+      },
+    };
+    try {
+      await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
+      const here = screen().getByRole("region", { name: "Estatísticas de uso" });
+      expect(here.querySelector(".ac-setrow__status")?.textContent).toBe(
+        "Desligado no app do agentes.chat deste computador.",
+      );
+      // Its way there on a line of its own under the row, not beside the switch.
+      expect(here.querySelector(".ac-setrow__under")?.textContent).toBe("Abrir Servidor neste Mac");
+      await click(within(here).getByRole("button", { name: "Abrir Servidor neste Mac" }));
+      expect(asked).toContainEqual({ kind: "settings", section: "server", focus: "telemetry" });
+      // An app from before This Mac's settings: its Preferences, on Servers.
+      cleanup();
+      win.__agentesDesktop = { version: "0.8.6" };
+      await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
+      const before = screen().getByRole("region", { name: "Estatísticas de uso" });
+      await click(within(before).getByRole("button", { name: "Abrir Servidor neste Mac" }));
+      expect(asked).toContainEqual({ kind: "prefs", tab: "servers" });
+    } finally {
+      delete win.__agentesDesktop;
+      delete win.__TAURI_INTERNALS__;
+    }
+    cleanup();
     await go();
     expect(screen().queryByRole("region", { name: "Estatísticas de uso" })).toBeNull();
-    expect(document.body.textContent).not.toContain("estatísticas de uso");
   });
 
   test("Notificações: no phone gets them yet, so the row opens the phone app with a code", async () => {
@@ -131,21 +209,36 @@ describe("Configurações do workspace", () => {
     expect(screen().getByRole("dialog", { name: "Abrir em outro dispositivo" })).toBeTruthy();
   });
 
-  test("Notificações in a browser: the Mac app's row offers the app, on the apps tab", async () => {
+  test("Notificações: the Mac app's row offers the app in a browser, its own settings in the app", async () => {
     await go(seedState(), "settings/notifications");
     const row = document.getElementById("notice-mac-help")?.closest(".ac-setrow") as HTMLElement;
     const get = within(row).getByRole("link", { name: "Baixar" });
     expect(get.getAttribute("href")).toBe(`/org/${ORG_ID}/settings/download`);
     // In the app itself there is nothing to download.
     cleanup();
-    const win = window as { __agentesDesktop?: unknown };
+    const win = window as { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
     win.__agentesDesktop = { version: "0.8.6" };
+    const asked: Record<string, unknown>[] = [];
     try {
       await go(seedState(), "settings/notifications");
       const inApp = document.getElementById("notice-mac-help")?.closest(".ac-setrow") as HTMLElement;
       expect(within(inApp).queryByRole("link")).toBeNull();
+      // An app with its own settings: the row opens them where its notifications are chosen.
+      cleanup();
+      win.__agentesDesktop = { version: "0.20.0", settings: 1 };
+      win.__TAURI_INTERNALS__ = {
+        invoke: async (cmd: string, args: { request?: Record<string, unknown> }) => {
+          if (cmd === "this_mac" && args.request) asked.push(args.request);
+          return args.request?.kind === "status" ? { orgs: [] } : {};
+        },
+      };
+      await go(seedState(), "settings/notifications");
+      const withSettings = document.getElementById("notice-mac-help")?.closest(".ac-setrow") as HTMLElement;
+      await click(within(withSettings).getByRole("button", { name: "Ajustes do app" }));
+      expect(asked.at(-1)).toEqual({ kind: "settings", section: "app", focus: "notifications" });
     } finally {
       delete win.__agentesDesktop;
+      delete win.__TAURI_INTERNALS__;
     }
   });
 
@@ -155,17 +248,17 @@ describe("Configurações do workspace", () => {
       "settings/connectors",
     );
     const section = document.querySelector(".store") as HTMLElement;
-    // Over the list, the way to the store: a few services and Browse connectors.
+    // Over the list, the way to the app store: a few services and Open the app store.
     expect(
-      within(section.querySelector(".store-band") as HTMLElement).getByRole("button", { name: "Ver conectores" }),
+      within(section.querySelector(".store-band") as HTMLElement).getByRole("button", { name: "Abrir a loja de apps" }),
     ).toBeTruthy();
     const github = screen().getByRole("region", { name: "Repositórios do GitHub" });
     expect(hintOf("Repositórios do GitHub", github).text).toBe(
-      "Onde o app LazyAgents está instalado, os agentes abrem pull requests, issues, comentários e commits como o app, com o nome do agente e de quem pediu.",
+      "Onde o app agentes.chat está instalado, os agentes abrem pull requests, issues, comentários e commits como o app, com o nome do agente e de quem pediu.",
     );
     expect(
       within(github)
-        .getAllByText(/^Onde o app LazyAgents está instalado/)
+        .getAllByText(/^Onde o app agentes.chat está instalado/)
         .map((el) => el.hidden),
     ).toEqual([true]);
     // A connected service is one line (its name, under it the account and its tools, who uses it) that opens its page.
@@ -192,14 +285,14 @@ describe("Configurações do workspace", () => {
     await settle(4);
     expect(state.calls.find((c) => c.method === "connectors.disconnect")?.args).toEqual([ORG_ID, "conn-gh"]);
     // Its dialog went with it: back on the list, which has nothing now.
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    expect(openDialogs()).toEqual([]);
     expect((document.querySelector(".store") as HTMLElement).textContent).toContain("Conecte os apps do seu time");
   });
 
   test("add a connector from the searchable store with an API key, then see what it does", async () => {
     const { state } = await go(seedState(), "settings/connectors");
     const store = await openStore();
-    expect(within(store).getByRole("heading", { name: "Conectores" })).toBeTruthy();
+    expect(within(store).getByRole("heading", { name: "Loja de apps" })).toBeTruthy();
     await searchStore(store, "sentry");
     // Only Sentry stays, with its own Connect.
     expect(within(store).getAllByRole("listitem")).toHaveLength(1);
@@ -216,8 +309,8 @@ describe("Configurações do workspace", () => {
       connector: "sentry",
       apiKey: "[redacted]",
     });
-    // Connecting ends in one notice; what it does is in its dialog, under Ajustar.
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    // Connecting ends in one notice, back on the store; what it does is in its dialog, under Ajustar.
+    expect(openDialogs()).toEqual(["store"]);
     expect(toasts().at(-1)).toStartWith("Sentry conectado.");
     await toastAction("Ajustar");
     await openRow("O que podem fazer");
@@ -228,9 +321,9 @@ describe("Configurações do workspace", () => {
     );
     await click(within(connectorDialog() as HTMLElement).getByRole("button", { name: "Fechar" }));
     await settle(2);
-    // In the store it now reads as connected; back in Settings it's on the list.
+    // In the store it now reads as connected; Manage apps closes it onto Settings, where it's on the list.
     expect(within(store).getByText("Conectado")).toBeTruthy();
-    await click(within(store).getByRole("link", { name: "Configurações" }));
+    await click(within(store).getByRole("link", { name: "Gerenciar aplicativos" }));
     await settle(6);
     expect(connectedNames()).toContain("Sentry");
   });
@@ -254,7 +347,7 @@ describe("Configurações do workspace", () => {
     await settle(2);
     // Its Connect goes straight there.
     await pick(storeOf(), "Google Drive");
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    expect(openDialogs()).toEqual(["store"]);
     expect(state.calls.find((c) => c.method === "customConnectors.connect")?.args[1]).toMatchObject({
       serverUrl: "https://backend.composio.dev/api/v3.1/toolkits/googledrive",
       label: "Google Drive",
@@ -265,15 +358,8 @@ describe("Configurações do workspace", () => {
   test("a key that isn't the chosen provider's: it asks whose it is (any sk- key could be several) and saves it there", async () => {
     const { state } = await go(seedState(), "settings/keys");
     const keys = screen().getByRole("region", { name: "Chaves de API" });
-    // Where the keys are kept is the title's ⓘ, not a line under it.
-    expect(hintOf("Chaves de API", keys).text).toBe(
-      "Ficam cifradas no servidor e nunca aparecem no navegador. Os agentes usam a chave que você escolher.",
-    );
-    expect(
-      within(keys)
-        .getAllByText(/^Ficam cifradas/)
-        .map((el) => el.hidden),
-    ).toEqual([true]);
+    // No reassurance under or beside the title.
+    expect(keys.textContent).not.toMatch(/cifrad/);
     await click(within(keys).getByRole("button", { name: "Adicionar chave" }));
     const add = screen().getByRole("dialog", { name: "Adicionar chave de API" });
     // Claude: the key's line says where to create it; the workspace ID is explained by its ⓘ, and its empty field
@@ -542,11 +628,14 @@ describe("Configurações do workspace", () => {
     await settle(2);
     await usageTab();
     const api = screen().getByRole("region", { name: "API do workspace" });
-    expect(api.textContent).toContain("23% do orçamento");
-    expect(api.textContent).toContain("US$\u00a011,50 de US$\u00a050,00 (padrão do workspace)");
-    expect(within(api).getByRole("meter", { name: "Orçamento usado de Atlas" }).getAttribute("aria-valuenow")).toBe(
-      "23",
-    );
+    // A row is the agent, its bar in its own colour, its share of the budget and the money: no other words.
+    expect([...api.querySelectorAll(".plan-api__row")].map((r) => r.textContent)).toEqual([
+      "Atlas23%US$\u00a011,50 de US$\u00a050,00",
+    ]);
+    const atlas = within(api).getByRole("meter", { name: "Orçamento usado de Atlas" });
+    expect(atlas.getAttribute("aria-valuenow")).toBe("23");
+    expect(atlas.dataset.fill).toBe("");
+    expect(atlas.style.getPropertyValue("--meter-deep")).not.toBe("");
     // Admins also see the API's spend by kind, and the default budget.
     const usage = screen().getByRole("region", { name: "Gastos da API por tipo" });
     expect(usage.textContent).toContain("Agentes154 chamadasUS$\u00a015,40");
@@ -633,11 +722,12 @@ describe("Configurações do workspace", () => {
     ).toEqual([
       // With their notifications, who approves for them and their AI apps (ADR 0119) as its tabs.
       "Sua conta",
+      "Aparência",
       // The people, where a member who may not invite suggests someone (ADR 0090).
       "Pessoas",
       // The AI accounts and their meters, in percentages (ADR 0063).
       "IA e uso",
-      "Conectores",
+      "Aplicativos",
       // Their own logins, keys and contacts (ADR 0144).
       "Cofre",
     ]);
@@ -647,9 +737,9 @@ describe("Configurações do workspace", () => {
     expect(
       within(nav)
         .getAllByRole("link")
-        .slice(5)
+        .slice(6)
         .map((l) => l.lastChild?.textContent),
-    ).toEqual(["Dispositivos", "Sobre o LazyAgents"]);
+    ).toEqual(["Dispositivos", "Sobre o agentes.chat"]);
     // Settings opens on their account: what the agents know of the workspace is not theirs to read.
     expect(screen().queryByLabelText("O que os agentes sabem da Acme")).toBeNull();
     expect(document.body.textContent).not.toContain("Acme builds rockets");
@@ -660,7 +750,7 @@ describe("Configurações do workspace", () => {
     expect(screen().queryByRole("button", { name: "Adicionar conector" })).toBeNull();
     cleanup();
     // IA e uso: the plans in percentages, never the workspace's keys, money or report.
-    await go(state, "settings/usage");
+    await go(state, "settings/usage?tab=accounts");
     expect(screen().queryByRole("region", { name: "Chaves de API" })).toBeNull();
     const plans = screen().getByRole("region", { name: "Contas" });
     expect(within(plans).getByRole("meter", { name: "5 horas" }).getAttribute("aria-valuenow")).toBe("62");
@@ -708,10 +798,10 @@ describe("Configurações do workspace", () => {
     expect(screen().getByRole("heading", { level: 2, name: "Sua conta" })).toBeTruthy();
   });
 
-  test("AI and usage: the accounts' card says what it lists behind its title's ⓘ; no card has a subtitle or footer", async () => {
-    await go(seedState(), "settings/usage");
+  test("AI and usage: the accounts' lists stand on the page, no card around them; no card has a subtitle or footer", async () => {
+    await go(seedState(), "settings/usage?tab=accounts");
     const plans = screen().getByRole("region", { name: "Contas" });
-    expect(hintOf("Contas", plans)).toMatchObject({ hidden: true });
+    expect(plans.closest(".ac-card")).toBeNull();
     expect(plans.querySelector(".ac-card__sub, .ac-card__foot")).toBeNull();
     await usageTab();
     expect(
@@ -719,6 +809,28 @@ describe("Configurações do workspace", () => {
     ).toBeNull();
     // Uso lists no plan accounts: they are Contas de IA's.
     expect(document.querySelector(".plan-rows:not(.aa-list)")).toBeNull();
+  });
+
+  test("AI and usage: the API card's percent turns amber near an agent's stop and red past it, each bar its agent's colour", async () => {
+    await go(apiBudgets(seedState()), "settings/usage");
+    const api = screen().getByRole("region", { name: "API do workspace" });
+    const rows = [...api.querySelectorAll<HTMLElement>(".plan-api__row")];
+    expect(rows.map((r) => r.querySelector(".plan-api__name")?.textContent)).toEqual(["Ada", "Atlas", "Bea", "Caio"]);
+    expect(rows.map((r) => r.querySelector<HTMLElement>(".plan-api__pct")?.dataset.level)).toEqual([
+      "over",
+      "almost",
+      undefined,
+      undefined,
+    ]);
+    // Past the budget the bar stays full in the agent's colour: the red is the percent's.
+    const meters = within(api).getAllByRole("meter");
+    expect(meters.map((m) => m.getAttribute("aria-valuenow"))).toEqual(["100", "84.2", "41", "3"]);
+    expect(meters.map((m) => m.dataset.over)).toEqual([undefined, undefined, undefined, undefined]);
+    // Ada is violet and Atlas sky: two agents, two colours.
+    const deep = meters.map((m) => m.style.getPropertyValue("--meter-deep"));
+    expect(deep[0]).not.toBe(deep[1]);
+    // The money gives a tiny spend its share: Caio's US$ 0,60 of US$ 20 reads 3%, not 0%.
+    expect(rows[3]?.textContent).toBe("Caio3%US$\u00a00,60 de US$\u00a020,00");
   });
 });
 
@@ -747,7 +859,7 @@ describe("a plan account's agents (IA e uso › Contas)", () => {
   };
 
   test("the bar split in each agent's color, then one list biggest share first, then when it renews and the month", async () => {
-    await renderApp(`/org/${ORG_ID}/settings/usage`, { api: crowded() });
+    await renderApp(`/org/${ORG_ID}/settings/usage?tab=accounts`, { api: crowded() });
     await settle(5);
     await click(screen().getByRole("button", { name: /^A conta que os seus agentes dividem/ }));
     const plans = screen().getAllByRole("dialog").at(-1) as HTMLElement;

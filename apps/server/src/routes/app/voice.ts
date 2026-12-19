@@ -1,11 +1,14 @@
 import { SPEECH_PROVIDERS } from "@agenteschat/adapters";
 import {
   acceptVoiceClip,
+  getVoiceReplyModel,
   type LocalSpeech,
   MAX_MESSAGE_LENGTH,
+  modelInfoFor,
   NotFoundError,
   pinnedOwner,
   requirePermission,
+  setVoiceReplyModel,
   type SpeechSettings,
   ValidationError,
   VOICE_MAX_BYTES,
@@ -251,6 +254,31 @@ export function voiceRoutes(deps: AppDeps) {
     },
   );
 
+  app.get("/organizations/:orgId/voice-reply-model", async (c) => {
+    const orgId = c.req.param("orgId");
+    await requirePermission(deps.db, c.get("user").id, orgId, "read");
+    const model = await getVoiceReplyModel(deps.db, orgId);
+    return c.json({ model }, 200);
+  });
+
+  app.put("/organizations/:orgId/voice-reply-model", async (c) => {
+    const orgId = c.req.param("orgId");
+    await requirePermission(deps.db, c.get("user").id, orgId, "configure");
+    const payload = (await c.req.json().catch(() => null)) as { model?: unknown } | null;
+    if (!payload || typeof payload !== "object") {
+      return apiError(c, 400, "invalid_request", "Invalid voice reply model payload");
+    }
+    const raw = payload.model;
+    const model = typeof raw === "string" && raw.trim() ? raw.trim() : null;
+    if (model) {
+      if (model.length > 200) return apiError(c, 400, "invalid_model", "Model id is too long");
+      const info = await modelInfoFor(deps.db, model, orgId);
+      if (!info) return apiError(c, 400, "invalid_model", `Unknown model ${model}`);
+    }
+    const saved = await setVoiceReplyModel(deps.db, orgId, model);
+    return c.json({ model: saved }, 200);
+  });
+
   return app;
 }
 
@@ -262,6 +290,7 @@ const KeyView = z
       description: "`invalid`: a saved key that doesn't open on this server (another `AGENTES_SECRET`).",
     }),
     envProviders: z.array(z.enum(SPEECH_PROVIDERS)).openapi({ description: "Engines set in the environment." }),
+    envLocalUrl: z.string().nullable().optional().openapi({ description: "`LOCAL_SPEECH_URL` set in the environment." }),
   })
   .openapi("SpeechKey");
 
@@ -308,6 +337,8 @@ export function speechKeyRoutes(deps: AppDeps) {
   const app = createAppRouter(deps);
   app.use("/speech-key", requireSession(deps.auth));
   app.use("/speech-local", requireSession(deps.auth));
+  app.use("/tts-config", requireSession(deps.auth));
+  app.use("/tts-voices", requireSession(deps.auth));
 
   const ownerOnly = async (userId: string): Promise<SpeechSettings> => {
     const speech = deps.extras?.speech;
@@ -327,7 +358,7 @@ export function speechKeyRoutes(deps: AppDeps) {
       security,
       responses: { 200: json(KeyView), 401: errors[401], 404: errors[404] },
     }),
-    async (c) => c.json(await (await ownerOnly(c.get("user").id)).view(), 200),
+    async (c) => c.json({ ...(await (await ownerOnly(c.get("user").id)).view()), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200),
   );
 
   app.openapi(
@@ -351,7 +382,7 @@ export function speechKeyRoutes(deps: AppDeps) {
       const speech = await ownerOnly(user.id);
       if (!(await allowed(user.id))) return apiError(c, 429, "rate_limited", "Too many tries. Wait a minute.");
       try {
-        return c.json(await speech.save(c.req.valid("json"), user.id), 200);
+        return c.json({ ...(await speech.save(c.req.valid("json"), user.id)), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200);
       } catch (error) {
         if (error instanceof ValidationError && error.code === "speech_key_invalid") {
           return apiError(c, 422, error.code, error.message);
@@ -371,7 +402,7 @@ export function speechKeyRoutes(deps: AppDeps) {
       security,
       responses: { 200: json(KeyView), 401: errors[401], 404: errors[404] },
     }),
-    async (c) => c.json(await (await ownerOnly(c.get("user").id)).remove(), 200),
+    async (c) => c.json({ ...(await (await ownerOnly(c.get("user").id)).remove()), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200),
   );
 
   const localOnly = async (userId: string): Promise<LocalSpeech> => {
@@ -419,6 +450,82 @@ export function speechKeyRoutes(deps: AppDeps) {
     }),
     async (c) => c.json(await (await localOnly(c.get("user").id)).remove(), 200),
   );
+
+  const ttsService = async (userId: string) => {
+    if ((await pinnedOwner(db)) !== userId) throw new NotFoundError();
+    const baseUrl = deps.config.VOICE_SERVICE_URL?.trim();
+    const token = deps.config.VOICE_SERVICE_TOKEN?.trim();
+    if (!baseUrl || !token) throw new NotFoundError();
+    return { baseUrl: baseUrl.replace(/\/+$/, ""), token };
+  };
+
+  app.get("/tts-config", async (c) => {
+    const { baseUrl, token } = await ttsService(c.get("user").id);
+    try {
+      const res = await fetch(`${baseUrl}/v1/tts-config`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await res.json().catch(() => ({ error: "tts_service_error" }));
+      return c.json(data, res.status as 200);
+    } catch (err) {
+      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+    }
+  });
+
+  app.get("/tts-voices", async (c) => {
+    const { baseUrl, token } = await ttsService(c.get("user").id);
+    try {
+      const res = await fetch(`${baseUrl}/v1/voices`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await res.json().catch(() => ({ voices: [] }));
+      return c.json(data, res.status as 200);
+    } catch (err) {
+      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+    }
+  });
+
+  app.put("/tts-config", async (c) => {
+    const user = c.get("user");
+    const { baseUrl, token } = await ttsService(user.id);
+    if (!(await allowed(user.id))) return apiError(c, 429, "rate_limited", "Too many tries. Wait a minute.");
+    const payload = await c.req.json().catch(() => null);
+    if (!payload || typeof payload !== "object") {
+      return apiError(c, 400, "invalid_request", "Invalid TTS config payload");
+    }
+    try {
+      const res = await fetch(`${baseUrl}/v1/tts-config`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const data = await res.json().catch(() => ({ error: "tts_config_invalid", message: "TTS test failed" }));
+      return c.json(data, res.status as 200);
+    } catch (err) {
+      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+    }
+  });
+
+  app.delete("/tts-config", async (c) => {
+    const { baseUrl, token } = await ttsService(c.get("user").id);
+    try {
+      const res = await fetch(`${baseUrl}/v1/tts-config`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10_000),
+      });
+      const data = await res.json().catch(() => ({ error: "tts_service_error" }));
+      return c.json(data, res.status as 200);
+    } catch (err) {
+      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+    }
+  });
 
   return app;
 }

@@ -38,7 +38,7 @@ export function promptFields(
   start = "",
 ): Pick<BrainTurnRequest, "prompt" | "promptFresh"> {
   const prompt = computerPrompt(turn, start);
-  if (!turn.session?.resume || (protocol ?? 0) < FRESH_PROMPT_PROTOCOL) return { prompt };
+  if (!turn.session?.resume || (protocol !== undefined && protocol < FRESH_PROMPT_PROTOCOL)) return { prompt };
   return { prompt, promptFresh: computerPrompt({ ...turn, session: { ...turn.session, resume: false } }, start) };
 }
 

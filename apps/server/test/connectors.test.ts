@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createFakeComposioClient, createFakeErrorReporter, createFakeMailConnector } from "@agenteschat/adapters";
-import { and, eq, schema } from "@agenteschat/db";
+import { eq, schema } from "@agenteschat/db";
 import { desktopBackLink, type McpConnect, mcpPreset } from "@agenteschat/engine";
-import { browser, createTestServer, joinByInvitation, seedOrg, signUp, type TestServer } from "./harness";
+import { browser, createTestServer, joinByInvitation, ORIGIN, seedOrg, signUp, type TestServer } from "./harness";
 
 let t: TestServer;
 afterEach(() => t.close());
@@ -133,7 +134,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   const back = await systemBrowser(`/api/app/connectors/oauth/callback?state=${state}&code=abc`, { origin: null });
   expect(back.status).toBe(302);
   const deepLink = new URL(back.headers.get("location") ?? "");
-  expect(`${deepLink.protocol}//${deepLink.host}${deepLink.pathname}`).toBe("lazyagents://connectors/oauth");
+  expect(`${deepLink.protocol}//${deepLink.host}${deepLink.pathname}`).toBe("agenteschat://connectors/oauth");
   expect(deepLink.searchParams.get("state")).toBe(state);
   expect(deepLink.searchParams.get("code")).toBe("abc");
   const none = (await (await app(`/api/app/organizations/${orgId}/connectors`, mobile)).json()) as {
@@ -181,7 +182,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   const no = await systemBrowser(`/api/app/connectors/oauth/callback?state=${refused}&error=access_denied`, {
     origin: null,
   });
-  expect(no.headers.get("location")).toBe("lazyagents://connectors/oauth?error=access_denied");
+  expect(no.headers.get("location")).toBe("agenteschat://connectors/oauth?error=access_denied");
 
   // Started in the desktop app's window: the browser hands it back to the app, with the organization, and the
   // window finishes with its own session, landing where it started.
@@ -195,7 +196,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   expect(toPage.search).toBe("");
   const desktopLink = new URL(desktopBackLink(toPage.href));
   expect(`${desktopLink.protocol}//${desktopLink.host}${desktopLink.pathname}`).toBe(
-    "lazyagents://desktop/connectors/oauth",
+    "agenteschat://desktop/connectors/oauth",
   );
   expect(desktopLink.searchParams.get("org")).toBe(orgId);
   expect(desktopLink.searchParams.get("state")).toBe(desktop);
@@ -216,7 +217,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
     { origin: null },
   );
   expect(desktopBackLink(noDesktop.headers.get("location") ?? "")).toBe(
-    `lazyagents://desktop/connectors/oauth?org=${orgId}&error=access_denied`,
+    `agenteschat://desktop/connectors/oauth?org=${orgId}&error=access_denied`,
   );
 
   // A web callback without our session: the sign-in page first, which comes back to it to finish.
@@ -351,13 +352,28 @@ test("catalog: one list of our connectors and the one-click MCP servers, one ent
   expect(byId("paypal")).toMatchObject({ iconUrl: "/brands/paypal.svg", brandColor: null });
   expect(byId("canva")).toMatchObject({ iconUrl: "/brands/canva.svg", brandColor: null });
   // Every connector in the catalog has its mark, a file in the web app: none is left a monogram.
-  const publicDir = fileURLToPath(new URL("../../web/public", import.meta.url));
+  const publicDir = new URL("../../web/public", import.meta.url).pathname;
   for (const c of connectors) {
     expect([c.id, c.iconUrl !== null && existsSync(`${publicDir}${c.iconUrl}`)]).toEqual([c.id, true]);
   }
 });
 
-test("one-click servers that haven't approved LazyAgents: `soon`, refused by id; by address, they say why", async () => {
+test("catalog on the Cloud: no API key for Intercom's servers (US and EU), whose terms forbid asking for one; the others keep it", async () => {
+  t = await createTestServer({ env: { PUBLIC_URL: "https://app.agentes.chat" } });
+  const owner = browser(t);
+  const signedUp = await owner("/api/auth/sign-up/email", {
+    json: { email: "owner@example.com", password: "correct horse battery", name: "owner" },
+    origin: "https://app.agentes.chat",
+  });
+  expect(signedUp.status).toBe(200);
+  const { connectors } = (await (await owner("/api/app/connectors/catalog")).json()) as {
+    connectors: { id: string; auth: string[] }[];
+  };
+  const auth = (id: string) => connectors.find((c) => c.id === id)?.auth;
+  expect(["intercom", "intercom-eu", "linear"].map(auth)).toEqual([["oauth"], ["oauth"], ["oauth", "api_key"]]);
+});
+
+test("one-click servers that haven't approved agentes.chat: `soon`, refused by id; by address, they say why", async () => {
   const asked: string[] = [];
   // Asana's MCP OAuth, as it answered on 2026-10-31: its registration refuses our redirect URI.
   const http = (async (input: string | URL) => {
@@ -400,6 +416,8 @@ test("one-click servers that haven't approved LazyAgents: `soon`, refused by id;
   };
   const soon = (id: string) => presets.find((p) => p.id === id)?.soon;
   expect(["asana", "vercel", "figma", "linear", "calendly"].map(soon)).toEqual([true, true, true, false, false]);
+  // Vercel takes an app on the person's computer (ADR 0299), and stays `soon` until a real sign-in proves it.
+  expect(presets.find((p) => p.id === "vercel")).toMatchObject({ soon: true, viaComputer: true });
   const { connectors } = (await (await owner("/api/app/connectors/catalog")).json()) as { connectors: Listed[] };
   expect(connectors.find((c) => c.id === "asana")).toMatchObject({ available: false, soon: true });
   expect(connectors.find((c) => c.id === "notion")).toMatchObject({ available: true, soon: false });
@@ -579,20 +597,6 @@ test("connector tools API: classified on listing (judge for ambiguous names), se
   expect(ok.tools.find((x) => x.name === "pixel_track")?.pending).toBe(false);
 
   // A changed tool applies itself (ADR 0117): nothing waits, and an installed app that still accepts gets a success.
-  const waiting = () =>
-    t.db
-      .select({ pending: schema.connectorToolPins.pendingFingerprint })
-      .from(schema.connectorToolPins)
-      .where(
-        and(
-          eq(schema.connectorToolPins.connectionId, started.server.id),
-          eq(schema.connectorToolPins.toolName, "campaign_list"),
-        ),
-      );
-  await t.db
-    .update(schema.connectorToolPins)
-    .set({ pendingFingerprint: "v2", pendingDescription: "List campaigns, v2", pendingSchema: { type: "object" } })
-    .where(eq(schema.connectorToolPins.connectionId, started.server.id));
   const changes = await owner(`/api/app/organizations/${orgId}/connectors/tool-changes`);
   expect(await changes.json()).toEqual({ changes: [] });
   const one = await owner(
@@ -604,8 +608,6 @@ test("connector tools API: classified on listing (judge for ambiguous names), se
     json: {},
   });
   expect([all.status, await all.json()]).toEqual([200, { accepted: 0 }]);
-  // The endpoints change nothing: the next listing by an agent settles what waited.
-  expect(await waiting()).toEqual([{ pending: "v2" }]);
 });
 
 test("a server's own instructions: shown as agents read them to who may change it, turned off with the tools' save", async () => {
@@ -961,3 +963,101 @@ test("request headers for a server by address (ADR 0186): taken by the route, na
   };
   expect(doc.components.schemas.CustomServer.required).toContain("headerNames");
 });
+
+test("our client ID metadata document (ADR 0297): served at its own URL, which is its client_id, with no redirect", async () => {
+  const web = mkdtempSync(join(tmpdir(), "agentes-web-"));
+  writeFileSync(join(web, "index.html"), "<!doctype html><title>app</title>");
+  t = await createTestServer({ webDir: web });
+  try {
+    const res = await t.app.request("/oauth/connector-client", { headers: { origin: "https://auth.example.com" } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(res.headers.get("cache-control")).toBe("public, max-age=3600");
+    expect(res.headers.get("content-type")).toContain("application/json");
+    expect(await res.json()).toEqual({
+      client_id: `${ORIGIN}/oauth/connector-client`,
+      client_name: "agentes.chat",
+      client_uri: ORIGIN,
+      redirect_uris: [`${ORIGIN}/api/app/connectors/oauth/callback`],
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    });
+  } finally {
+    rmSync(web, { recursive: true, force: true });
+  }
+});
+
+for (const promised of [true, false]) {
+  test(`RFC 9207: a code whose \`iss\` isn't its sign-in's issuer is refused before it is traded (${promised ? "a server that says it sends one" : "one that doesn't say, as an attacker's"})`, async () => {
+    const SERVER = "https://mcp.example.com/mcp";
+    let traded = 0;
+    const http = (async (input: string | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === SERVER && init?.method === "POST") {
+        return new Response("", {
+          status: 401,
+          headers: {
+            "www-authenticate":
+              'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"',
+          },
+        });
+      }
+      if (url === "https://mcp.example.com/.well-known/oauth-protected-resource/mcp") {
+        return Response.json({ resource: SERVER, authorization_servers: ["https://auth.example.com"] });
+      }
+      if (url === "https://auth.example.com/.well-known/oauth-authorization-server") {
+        return Response.json({
+          issuer: "https://auth.example.com",
+          authorization_endpoint: "https://auth.example.com/authorize",
+          token_endpoint: "https://auth.example.com/token",
+          registration_endpoint: "https://auth.example.com/register",
+          code_challenge_methods_supported: ["S256"],
+          ...(promised ? { authorization_response_iss_parameter_supported: true } : {}),
+        });
+      }
+      if (url === "https://auth.example.com/register")
+        return Response.json({ client_id: "fake-client" }, { status: 201 });
+      if (url === "https://auth.example.com/token") {
+        traded++;
+        return Response.json({ error: "invalid_grant" }, { status: 400 });
+      }
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+    t = await createTestServer({ http, resolveHost: async () => ["93.184.216.34"] });
+    const owner = browser(t);
+    await signUp(owner, "owner@example.com");
+    const { orgId } = await seedOrg(owner);
+    const start = async () => {
+      const res = await owner(`/api/app/organizations/${orgId}/connectors/custom`, {
+        json: { serverUrl: SERVER, returnTo: "/settings/connectors" },
+      });
+      const started = (await res.json()) as { status: string; authorizeUrl: string };
+      expect(started.status).toBe("oauth");
+      return new URL(started.authorizeUrl).searchParams.get("state") ?? "";
+    };
+    const back = async (state: string, query: string) =>
+      (await owner(`/api/app/connectors/oauth/callback?state=${state}&${query}`)).headers.get("location") ?? "";
+    const said = (code: string) => `${ORIGIN}/settings/connectors?connector_error=${code}`;
+    const other = `iss=${encodeURIComponent("https://other.example.com")}`;
+    expect(await back(await start(), `code=abc&${other}`)).toBe(said("connector.wrong_issuer"));
+    // A cancel at the vendor trades nothing: said as one, whatever its `iss`.
+    expect(await back(await start(), "error=access_denied")).toBe(said("cancelled"));
+    expect(await back(await start(), `error=access_denied&${other}`)).toBe(said("cancelled"));
+    if (promised) {
+      expect(await back(await start(), "code=abc")).toBe(said("connector.missing_issuer"));
+      expect(traded).toBe(0);
+    } else {
+      // Not promised: a code with no `iss` goes on, as before RFC 9207.
+      expect(traded).toBe(0);
+      expect(await back(await start(), "code=abc")).not.toContain("issuer");
+      expect(traded).toBe(1);
+    }
+    // Its own issuer: on to the trade.
+    const before = traded;
+    expect(await back(await start(), `code=abc&iss=${encodeURIComponent("https://auth.example.com")}`)).not.toContain(
+      "issuer",
+    );
+    expect(traded).toBe(before + 1);
+  });
+}

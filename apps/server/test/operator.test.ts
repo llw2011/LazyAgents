@@ -2,7 +2,15 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { orgTopic } from "@agenteschat/adapters";
 import { testConfig } from "@agenteschat/config";
 import { desc, eq, inArray, schema, sql } from "@agenteschat/db";
-import { countComposio, countToolCall, enableOperatorEvents, purgeWorkspace, wantMachine } from "@agenteschat/engine";
+import {
+  countComposio,
+  countToolCall,
+  createJevKey,
+  enableOperatorEvents,
+  purgeWorkspace,
+  setRestrictionNotices,
+  wantMachine,
+} from "@agenteschat/engine";
 import { createLogger } from "../src/logger";
 import { createOperatorApp, type OperatorDeps, serveOperatorApi } from "../src/operator/app";
 import { type Browser, browser, createTestServer, deletionCode, seedOrg, signUp, type TestServer } from "./harness";
@@ -298,6 +306,31 @@ test("health, with the bot check: off without its keys, else its state, since wh
   });
 });
 
+test("Jev check: off without a key; else a real call says out of credit or working again, and the key is used again", async () => {
+  const check = (app: ReturnType<typeof createOperatorApp>, authorization = BEARER) =>
+    app.request("/api/operator/v1/jev/check", { method: "POST", headers: { authorization } });
+  expect(await body(await check(createOperatorApp(deps, TOKEN)))).toEqual({ state: "off", via: null });
+
+  let status = 402;
+  const jev = createJevKey({
+    db: t.db,
+    keyWrapper: t.adapters.keyWrapper,
+    keyWrappers: [t.adapters.keyWrapper],
+    envKey: "test-typesafe-key",
+    fetch: (async () => Response.json(status === 200 ? { answers: {} } : {}, { status })) as unknown as typeof fetch,
+  });
+  const app = createOperatorApp({ ...deps, jev }, TOKEN);
+  expect(await body(await check(app))).toEqual({ state: "no_credit", via: "typesafe" });
+  expect(jev.usable()).toBe(false);
+  status = 200;
+  expect(await body(await check(app))).toEqual({ state: "ok", via: "typesafe" });
+  expect(jev.usable()).toBe(true);
+  // A limit says nothing about the key.
+  status = 429;
+  expect(await body(await check(app))).toEqual({ state: "ok", via: "typesafe" });
+  expect((await check(app, "Bearer nope")).status).toBe(401);
+});
+
 test("org search: by id, part of the name or of a member's email, any case; no wildcards", async () => {
   const names = async (q: string) =>
     (await body<Page>(await op(`/orgs?q=${encodeURIComponent(q)}`))).orgs.map((o) => o.name).sort();
@@ -404,6 +437,8 @@ test("org detail: owners and admins, and counts of what is in it", async () => {
       uploadBytesPerDay: null,
       platformUsdPerMonth: null,
       connectorUsdPerMonth: null,
+      biggerComputer: null,
+      biggerDisk: null,
       updatedAt: null,
     },
     meters: {
@@ -621,6 +656,29 @@ test("user block: signed out at once, refused everywhere, no sign-in; unblocked,
   expect((await signIn()).status).toBe(200);
   expect((await members()).status).toBe(200);
   expect(await body(await op(`/users/${biaId}`))).toMatchObject({ blockedAt: null, blockedReason: null });
+});
+
+test("on agentes.chat Cloud a blocked sign-in says the block's kind, never its reason", async () => {
+  setRestrictionNotices("https://agentes.chat");
+  try {
+    const cid = browser(t);
+    await signUp(cid, "cid@acme.test");
+    const [row] = await t.db
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.email, "cid@acme.test"));
+    if (!row) throw new Error("no user");
+    await put(`/users/${row.id}/block`, { blocked: true, reason: "abuse.resignup" });
+    const refused = await cid("/api/auth/sign-in/email", {
+      json: { email: "cid@acme.test", password: "correct horse battery" },
+    });
+    expect(refused.status).toBe(403);
+    const said = await refused.json();
+    expect(said).toMatchObject({ code: "ACCOUNT_BLOCKED", kind: "abuse", cloud: true });
+    expect(JSON.stringify(said)).not.toContain("resignup");
+  } finally {
+    setRestrictionNotices("http://localhost:3000");
+  }
 });
 
 test("external provisioning: requests, progress, the workspace's computer and its single-use code", async () => {
@@ -963,6 +1021,8 @@ test("limits: set them all, read back with what the workspace uses; any standing
     uploadBytesPerDay: 10 * 1024 ** 3,
     platformUsdPerMonth: 10,
     connectorUsdPerMonth: 4.35,
+    biggerComputer: { cpus: 16, memoryGb: 32 },
+    biggerDisk: { gb: 1000 },
   };
   for (const bad of [
     {},
@@ -975,6 +1035,8 @@ test("limits: set them all, read back with what the workspace uses; any standing
     { ...limits, platformUsdPerMonth: 100_001 },
     { ...limits, platformUsdPerMonth: "10" },
     { ...limits, connectorUsdPerMonth: -1 },
+    { ...limits, biggerComputer: { cpus: 0, memoryGb: 32 } },
+    { ...limits, biggerDisk: { gb: 0 } },
   ]) {
     expect({ bad, status: (await put(`/orgs/${orgId}/limits`, bad)).status }).toEqual({ bad, status: 400 });
   }
@@ -1011,6 +1073,8 @@ test("limits: set them all, read back with what the workspace uses; any standing
     membersMax: null,
     payerUserId: null,
     connectorUsdPerMonth: null,
+    biggerComputer: null,
+    biggerDisk: null,
     updatedAt: expect.any(String),
   });
   expect(heard).toEqual([{ type: "org.limits", orgId }]);

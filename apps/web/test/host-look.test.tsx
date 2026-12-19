@@ -40,14 +40,15 @@ describe("the sign-in page", () => {
     const logo = screen().getByRole("img", { name: "Northwind Studio" });
     expect(logo.getAttribute("src")).toBe(NORTHWIND.logoUrl);
     expect(document.querySelector(".auth--host")).not.toBeNull();
-    expect(screen().queryByRole("img", { name: "LazyAgents" })).toBeNull();
-    const powered = screen().getByRole("link", { name: "Feito com LazyAgents" });
+    expect(screen().queryByRole("img", { name: "agentes" })).toBeNull();
+    const powered = screen().getByRole("link", { name: "Feito com agentes.chat" });
     expect(powered.getAttribute("href")).toBe(DOCS_SITE);
     expect(screen().queryByRole("button", { name: /Continuar com/ })).toBeNull();
     expect(agentVar()).toBe(accentPalette(NORTHWIND.accent).light.agent);
     // On a Cloud server too: no line naming the product's service, no way to its chooser.
     await settle(4);
     expect(document.querySelector(".auth__place")).toBeNull();
+    expect(screen().queryByRole("button", { name: "Trocar de servidor" })).toBeNull();
   });
 
   test("on a registered host whose logo has light ink: the lockup says so, for its plate", async () => {
@@ -74,19 +75,18 @@ describe("the sign-in page", () => {
   test("on a registered host whose operator turned the powered-by line off: its look without the line", async () => {
     await signInPage({ ...NORTHWIND, poweredBy: false }, false);
     expect(screen().getByRole("img", { name: "Northwind Studio" })).toBeTruthy();
-    expect(screen().queryByRole("link", { name: "Feito com LazyAgents" })).toBeNull();
+    expect(screen().queryByRole("link", { name: "Feito com agentes.chat" })).toBeNull();
     expect(document.querySelector(".auth__powered")).toBeNull();
   });
 
   test("anywhere else: exactly as before", async () => {
     await signInPage(null);
-    expect(screen().getByRole("img", { name: "LazyAgents" })).toBeTruthy();
+    expect(screen().getByRole("img", { name: "agentes" })).toBeTruthy();
     expect(document.querySelector(".auth--host, .auth__powered")).toBeNull();
     expect(screen().getByRole("button", { name: /Continuar com GitHub/ })).toBeTruthy();
     expect(agentVar()).toBe("");
     await settle(4);
-    expect(document.querySelector(".auth__place")?.textContent).toContain(window.location.host);
-    expect(document.querySelector(".auth__place")?.textContent).not.toContain("Cloud");
+    expect(screen().getByRole("button", { name: "Trocar de servidor" })).toBeTruthy();
   });
 });
 
@@ -135,11 +135,11 @@ test("a suspended workspace's screen keeps the workspace's accent, on any host, 
 test("the tab's title names the host where it names the product, in every language and on every page", async () => {
   const i18n = createI18n("en");
   translateTabTitle(i18n);
-  expect(document.title).toContain("LazyAgents");
+  expect(document.title).toContain("agentes.chat");
   brandTabTitle("Northwind Studio");
   expect(document.title).toBe("Northwind Studio · Your team and your agents, in the same conversation");
   await act(async () => {
-    document.title = "#general · Acme · LazyAgents";
+    document.title = "#general · Acme · agentes.chat";
     await Promise.resolve();
   });
   expect(document.title).toBe("#general · Acme · Northwind Studio");
@@ -151,7 +151,7 @@ test("the tab's title names the host where it names the product, in every langua
   // A name with "$" is taken as written.
   brandTabTitle("Cash $& Co.");
   await act(async () => {
-    document.title = "LazyAgents";
+    document.title = "agentes.chat";
     await Promise.resolve();
   });
   expect(document.title).toBe("Cash $& Co.");

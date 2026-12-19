@@ -11,6 +11,7 @@ import {
   connectedNames,
   connectionLine,
   openConnection,
+  openDialogs,
   openMenu,
   openService,
   openStore,
@@ -58,7 +59,7 @@ const OCTO = installation("octo-labs", {
   repositorySelection: "selected",
   manageUrl: "https://github.com/settings/installations/109",
 });
-/** GitHub through the LazyAgents app alone: the connection the server makes with the first installation. */
+/** GitHub through the agentes.chat app alone: the connection the server makes with the first installation. */
 const appOnly = (accounts: string): Connection => ({
   id: "conn-gh",
   connector: "github",
@@ -72,7 +73,7 @@ const appOnly = (accounts: string): Connection => ({
 });
 const NO_APP: GitHubAppSetup = { source: null, slug: null, htmlUrl: null, state: "off", canCreate: true };
 
-describe("Conectores › GitHub with the LazyAgents app", () => {
+describe("Conectores › GitHub with the agentes.chat app", () => {
   test("each account: what it reaches, Gerenciar no GitHub on its page there, and Remover uninstalls it after asking", async () => {
     const { state } = await go(seedState({ githubApp: { installable: true, installations: [ACME, OCTO] } }));
     const section = panel();
@@ -88,7 +89,7 @@ describe("Conectores › GitHub with the LazyAgents app", () => {
     const ask = screen().getByRole("dialog", { name: "Remover o app de acme?" });
     // An account is connected too: GitHub stays, nothing about losing it.
     expect(ask.textContent).toContain(
-      "O app LazyAgents é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
+      "O app agentes.chat é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
     );
     expect(ask.textContent).not.toContain("É a última");
     await click(within(ask).getByRole("button", { name: "Remover" }));
@@ -130,9 +131,9 @@ describe("Conectores › GitHub with the LazyAgents app", () => {
     setNavigateAway((url) => left.push(url));
     const { state } = await go(seedState({ githubApp: { installable: true, installations: [] } }));
     expect(panel().textContent).toContain(
-      "Hoje os agentes aparecem no GitHub como acme. Instale o app para eles aparecerem como o app LazyAgents.",
+      "Hoje os agentes aparecem no GitHub como acme. Instale o app para eles aparecerem como o app agentes.chat.",
     );
-    await click(within(panel()).getByRole("button", { name: "Instalar o app LazyAgents" }));
+    await click(within(panel()).getByRole("button", { name: "Instalar o app agentes.chat" }));
     await settle(4);
     expect(state.calls.find((c) => c.method === "githubApp.install")?.args).toEqual([ORG_ID, CONNECTORS]);
     expect(left[0]).toStartWith("https://github.com/apps/agentes-chat/installations/new");
@@ -148,7 +149,7 @@ describe("Conectores › GitHub with the LazyAgents app", () => {
     await go(state);
     // Its dialog: the accounts the app is on stand under its name, with no Reconnect (nothing to sign in again).
     const dialog = await openConnection("GitHub");
-    expect(dialog.querySelector(".ac-dialog__desc")?.textContent).toBe("Pelo app LazyAgents em acme e octo-labs");
+    expect(dialog.querySelector(".ac-dialog__desc")?.textContent).toBe("Pelo app agentes.chat em acme e octo-labs");
     expect(dialog.textContent).not.toContain("Conectado como");
     expect(dialog.querySelector(".ac-dialog__foot")).toBeNull();
     const menu = await openMenu("Mais ações de GitHub");
@@ -159,7 +160,7 @@ describe("Conectores › GitHub with the LazyAgents app", () => {
     await click(within(panel()).getByRole("button", { name: "Conectar uma conta do GitHub" }));
     await settle(4);
     // Asked for an account: no app choice, nothing to ask, GitHub's sign-in straight away.
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    expect(openDialogs()).toEqual([]);
     expect(state.calls.find((c) => c.method === "githubApp.install")).toBeUndefined();
     expect(state.calls.find((c) => c.method === "connectors.startOAuth")?.args.slice(0, 2)).toEqual([ORG_ID, "github"]);
     expect(left[0]).toStartWith("https://github.com/login/oauth/authorize");
@@ -181,22 +182,22 @@ describe("Conectores › GitHub with the LazyAgents app", () => {
       return screen().getByRole("dialog", { name: "Desconectar GitHub?" });
     };
     await go(seedState({ connections: [appOnly("acme")], githubApp: { installable: true, installations: [ACME] } }));
-    expect((await disconnect()).textContent).toContain("O app LazyAgents também é desinstalado de acme no GitHub.");
+    expect((await disconnect()).textContent).toContain("O app agentes.chat também é desinstalado de acme no GitHub.");
     cleanup();
     const { state } = await go(seedState({ githubApp: { installable: true, installations: [ACME, OCTO] } }));
     const ask = await disconnect();
-    expect(ask.textContent).toContain("Os agentes continuam no GitHub pelo app LazyAgents em acme e octo-labs.");
+    expect(ask.textContent).toContain("Os agentes continuam no GitHub pelo app agentes.chat em acme e octo-labs.");
     await click(within(ask).getByRole("button", { name: "Desconectar" }));
     await settle(4);
     expect(state.calls.find((c) => c.method === "connectors.disconnect")?.args).toEqual([ORG_ID, "conn-gh"]);
-    expect(toasts()).toContain("Conta do GitHub desconectada. Os agentes continuam no GitHub pelo app LazyAgents.");
+    expect(toasts()).toContain("Conta do GitHub desconectada. Os agentes continuam no GitHub pelo app agentes.chat.");
   });
 
   test("no app on this server: an admin is told its owner makes it, a member sees nothing", async () => {
     const admin = seedState({ githubApp: { installable: false, installations: [], ownerCreates: true } });
     meAsAdmin(admin);
     await go(admin);
-    expect(panel().textContent).toContain("O dono deste servidor pode criar o app do GitHub aqui em Conectores.");
+    expect(panel().textContent).toContain("O dono deste servidor pode criar o app do GitHub aqui em Aplicativos.");
     expect(within(panel()).queryByRole("button", { name: /Instalar/ })).toBeNull();
     expect(connectedNames()).not.toContain("App do GitHub deste servidor");
     cleanup();
@@ -300,9 +301,10 @@ describe("linking when the app lacks this server's callback URL (the server's ad
   });
 });
 
-describe("Conectar GitHub: the LazyAgents app first", () => {
-  const STORE = `/org/${ORG_ID}/connectors`;
-  /** Browse connectors, then GitHub's line in the store: its dialog. */
+describe("Conectar GitHub: the agentes.chat app first", () => {
+  /** Where installing comes back to: the page the store was over, marked as the store's return. */
+  const STORE = `/org/${ORG_ID}/settings/connectors?apps=back`;
+  /** Open the app store, then GitHub's line in it: its dialog. */
   const service = async (state: FakeState) => {
     const r = await go(state);
     return { ...r, dialog: await openService(await openStore(), "GitHub") };
@@ -316,7 +318,8 @@ describe("Conectar GitHub: the LazyAgents app first", () => {
     );
     await click(within(dialog).getByRole("button", { name: "Conectar GitHub" }));
     await settle(4);
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    // Nothing over the store while the person leaves for GitHub.
+    expect(openDialogs()).toEqual(["store"]);
     expect(state.calls.find((c) => c.method === "githubApp.install")?.args).toEqual([ORG_ID, STORE]);
     expect(state.calls.find((c) => c.method === "connectors.startOAuth")).toBeUndefined();
     expect(left[0]).toStartWith("https://github.com/apps/agentes-chat/installations/new");
@@ -335,7 +338,7 @@ describe("Conectar GitHub: the LazyAgents app first", () => {
     const how = within(flow).getByRole("radiogroup", { name: "Como os agentes entram no GitHub" });
     const [app, account] = within(how).getAllByRole("radio");
     expect(app?.textContent).toBe(
-      "O app LazyAgentsRecomendadoOs agentes aparecem como o app, e você escolhe os repositórios no GitHub.",
+      "O app agentes.chatRecomendadoOs agentes aparecem como o app, e você escolhe os repositórios no GitHub.",
     );
     expect(app?.getAttribute("aria-checked")).toBe("true");
     expect(account?.textContent).toBe(
@@ -345,7 +348,7 @@ describe("Conectar GitHub: the LazyAgents app first", () => {
     // The account's key is the account's other way in: not offered for the app, nor anything else to set.
     expect(within(flow).queryByRole("button", { name: "Configurações avançadas" })).toBeNull();
     expect(within(flow).queryByRole("radiogroup", { name: "Como entrar" })).toBeNull();
-    await click(within(flow).getByRole("button", { name: "Instalar o app LazyAgents" }));
+    await click(within(flow).getByRole("button", { name: "Instalar o app agentes.chat" }));
     await settle(4);
     expect(state.calls.find((c) => c.method === "githubApp.install")?.args).toEqual([ORG_ID, STORE]);
     expect(state.calls.find((c) => c.method === "connectors.startOAuth")).toBeUndefined();
@@ -354,7 +357,7 @@ describe("Conectar GitHub: the LazyAgents app first", () => {
     expect(toasts()).toEqual([]);
 
     await click(account as HTMLElement);
-    expect(within(flow).queryByRole("button", { name: "Instalar o app LazyAgents" })).toBeNull();
+    expect(within(flow).queryByRole("button", { name: "Instalar o app agentes.chat" })).toBeNull();
     // Opened from "Configurações avançadas", the account's own settings are in sight at once.
     expect(within(flow).getByRole("button", { name: "Ocultar configurações avançadas" })).toBeTruthy();
     expect(
@@ -373,13 +376,14 @@ describe("Conectar GitHub: the LazyAgents app first", () => {
     const { state } = await go(seedState({ connections: [] }));
     await pick(await openStore(), "GitHub");
     await settle(4);
-    expect(screen().queryAllByRole("dialog")).toEqual([]);
+    // Nothing over the store while the person leaves for GitHub.
+    expect(openDialogs()).toEqual(["store"]);
     expect(state.calls.find((c) => c.method === "connectors.startOAuth")?.args.slice(0, 2)).toEqual([ORG_ID, "github"]);
     expect(left[0]).toStartWith("https://github.com/login/oauth/authorize");
   });
 });
 
-describe("Conectores › App do GitHub deste servidor (its owner, off LazyAgents)", () => {
+describe("Conectores › App do GitHub deste servidor (its owner, off agentes.chat)", () => {
   const NAME = "App do GitHub deste servidor";
   /** Criar o app no GitHub, then who owns it (`org`: an organization's login), then Continuar no GitHub. */
   const create = async (org?: string) => {
@@ -510,7 +514,7 @@ describe("Conectores › App do GitHub deste servidor (its owner, off LazyAgents
       ]);
       cleanup();
       const { state } = await go(seedState({ githubApp: { installable: true, installations: [] } }));
-      await click(within(panel()).getByRole("button", { name: "Instalar o app LazyAgents" }));
+      await click(within(panel()).getByRole("button", { name: "Instalar o app agentes.chat" }));
       await settle(4);
       expect(state.calls.find((c) => c.method === "githubApp.install")?.args).toEqual([
         ORG_ID,
@@ -523,7 +527,7 @@ describe("Conectores › App do GitHub deste servidor (its owner, off LazyAgents
       await renderApp(`/desktop/connector?org=${ORG_ID}&state=github_app&code=installed`, { api: back });
       await settle(8);
       expect(window.location.pathname).toBe(CONNECTORS);
-      expect(toasts()).toContain("App LazyAgents instalado.");
+      expect(toasts()).toContain("App agentes.chat instalado.");
       expect(within(panel()).getByText("acme")).toBeTruthy();
       cleanup();
       await renderApp(`/desktop/connector?org=${ORG_ID}&state=github_app&error=not_visible`, {

@@ -9,6 +9,14 @@ import { PLUGIN_OTHER, pluginCapabilities } from "@agenteschat/client/lib/plugin
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import { connectorDescription, connectorName, scopeText } from "@agenteschat/client/lib/scopes";
 import {
+  connectorSearchDoc,
+  pluginSearchDoc,
+  rankStore,
+  type StoreHit,
+  type StoreSearchDoc,
+  storeAliases,
+} from "@agenteschat/client/lib/store-search";
+import {
   AgentSearching,
   Button,
   codeAndBold,
@@ -29,7 +37,7 @@ export { ConnectorIcon };
 
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import { BrandArt } from "@/components/BrandArt";
+import { BrandArt, brandCover } from "@/components/BrandArt";
 import { DatabaseIcon } from "@/components/DatabaseConnect";
 import { FlowTitle } from "@/components/FlowTitle";
 import { MailIcon, mailAuthKind, mailChoiceName } from "@/components/MailConnect";
@@ -62,10 +70,13 @@ export type StoreCategory = ConnectorCategory | "email" | PluginRecipe["category
 
 const PLUGIN_CATEGORIES = ["messaging", "appStores"] as const;
 
-/** Connector search over label, id and description, plus the text shown (`shown`: the name and description in the app's language). */
-export function searchCatalog(list: ConnectorDef[], query: string, shown: (d: ConnectorDef) => string = () => "") {
-  const q = query.trim().toLowerCase();
-  return q ? list.filter((d) => `${d.label} ${d.id} ${d.description} ${shown(d)}`.toLowerCase().includes(q)) : list;
+/**
+ * The catalog's search, the store's (`rankStore`): the services that match `query`, the closest first; every one of
+ * them, in order, with nothing typed.
+ */
+export function searchCatalog(t: TFunction, list: ConnectorDef[], query: string) {
+  if (!query.trim()) return list;
+  return rankStore(list, query, (d) => connectorSearchDoc(t, d)).map((hit) => hit.item);
 }
 
 /**
@@ -100,7 +111,7 @@ export interface CatalogEntry {
   available: boolean;
   /** Not connected, and the vendor hasn't approved LazyAgents yet: greyed out with a lock, its row opens nothing. */
   soon: boolean;
-  icon: (size: "md" | "lg") => ReactNode;
+  icon: (size: "sm" | "md" | "lg") => ReactNode;
   brandColor: string | null;
   /** Its mark and its brand's colors, for its art in the store. */
   look: BrandLook;
@@ -122,6 +133,8 @@ export interface CatalogEntry {
   /** Its connect form, for what connecting assumes (for whom, how to sign in); none when there is nothing to choose. */
   advanced?: () => void;
   plugin?: PluginEntry;
+  /** What the store's search reads of it (`findEntries`): its words in the person's language and the brand's own. */
+  search: StoreSearchDoc;
 }
 
 /** A category tab of the store, or its fixed one. */
@@ -216,6 +229,15 @@ export function useCatalogEntries({
   const { t, i18n } = useTranslation();
   const { org } = useOrg();
   const exists = (key: string) => i18n.exists(key);
+  const categoryName = (c: StoreCategory) => t(`connectors.category.${c}`);
+  // The search's words of a service the catalog doesn't list (a mailbox, the database, a plugin).
+  const doc = (key: string, name: string, description: string, c: StoreCategory, can: { text: string }[]) => ({
+    name,
+    aliases: [key, ...storeAliases(key)],
+    category: categoryName(c),
+    description,
+    words: can.map((line) => line.text),
+  });
   const entries: CatalogEntry[] = [
     ...(mail?.choices ?? []).map(
       (c): CatalogEntry => ({
@@ -235,6 +257,13 @@ export function useCatalogEntries({
         everyone: false,
         again: "add",
         pick: () => mail?.onPick?.(c),
+        search: doc(
+          `mail-${c}`,
+          mailChoiceName(t, c),
+          t(`mail.choice.${c}.text`),
+          "email",
+          capabilities(t, exists, `mail-${c}`),
+        ),
       }),
     ),
     ...(database
@@ -247,7 +276,7 @@ export function useCatalogEntries({
             connected: database.connected,
             available: true,
             soon: false,
-            icon: (size: "md" | "lg") => <DatabaseIcon size={size} />,
+            icon: (size: "sm" | "md" | "lg") => <DatabaseIcon size={size} />,
             brandColor: null,
             look: brandLook(POSTGRES_MARK, null),
             how: "addressPassword",
@@ -256,6 +285,13 @@ export function useCatalogEntries({
             everyone: false,
             again: "add",
             pick: () => database.onPick?.(),
+            search: doc(
+              "database",
+              t("database.name"),
+              t("database.cardText"),
+              "dev",
+              capabilities(t, exists, "database"),
+            ),
           } satisfies CatalogEntry,
         ]
       : []),
@@ -288,6 +324,7 @@ export function useCatalogEntries({
           again: d.kind === "remote_mcp" ? "add" : "reconnect",
           pick: () => onPick?.(d),
           ...(onAdvanced && !connected.has(d.id) && hasChoices?.(d) ? { advanced: () => onAdvanced(d) } : {}),
+          search: { ...connectorSearchDoc(t, d), soon: d.soon === true && !connected.has(d.id) },
         }),
       ),
     ...(plugins?.recipes ?? []).map((recipe): CatalogEntry => {
@@ -316,6 +353,7 @@ export function useCatalogEntries({
           other: other && connectors.some((d) => d.id === other && d.available) ? other : null,
           install: (agentId) => plugins?.onInstall?.(recipe, agentId),
         },
+        search: pluginSearchDoc(t, exists, recipe),
       };
     }),
   ];
@@ -329,29 +367,24 @@ export function useCatalogEntries({
   return { entries, categories: present, composioOff };
 }
 
-/** The store's search: a service's name, what it does, its category and a few words people type for it. */
-export function matchEntries(t: TFunction, entries: CatalogEntry[], query: string) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return entries;
-  return entries.filter((e) =>
-    `${e.key} ${e.name} ${e.description} ${t(`connectors.category.${e.category}`)} ${e.key === "database" ? "postgres postgresql sql" : ""} ${e.category === "email" ? "email" : ""}`
-      .toLowerCase()
-      .includes(needle),
-  );
-}
+/**
+ * The store's search (`rankStore`, shared with the phone): the services that match `query`, the closest first, each
+ * with where its name holds what was typed. Nothing typed finds nothing: the store shows its shelves then.
+ */
+export const findEntries = (entries: CatalogEntry[], query: string): StoreHit<CatalogEntry>[] =>
+  rankStore(entries, query, (e) => e.search);
 
 /**
  * A suggestion beside or under the large one: its mark on its brand's pixel sky, its name and what it does, and an
- * arrow. The whole card opens the service's dialog (its name is the control).
+ * arrow (the tab says they are featured: no eyebrow on each). The whole card opens the service's dialog (its name is
+ * the control).
  */
 function FeatureCard({ entry, onOpen }: { entry: CatalogEntry; onOpen: (entry: CatalogEntry) => void }) {
-  const { t } = useTranslation();
   return (
     <article className="store-role">
       <BrandArt look={entry.look} template="glow" surface="--card-well" />
       <span className="store-role__mark">{entry.icon("lg")}</span>
       <span className="store-role__text">
-        {!entry.plugin && <span className="store-kicker">{t("connectors.store.suggested")}</span>}
         <span className="store-namerow">
           <button type="button" className="store-open store-role__name" onClick={() => onOpen(entry)}>
             {entry.name}
@@ -395,7 +428,6 @@ export function StoreFeatured({
             <article className="store-hero">
               <BrandArt look={hero.look} template="glow" surface="--card-well" />
               <span className="store-hero__mark">{hero.icon("lg")}</span>
-              {!hero.plugin && <span className="store-kicker">{t("connectors.store.suggested")}</span>}
               <h3 className="store-hero__name store-namerow">
                 <button type="button" className="store-open" onClick={() => onOpen(hero)}>
                   {hero.name}
@@ -457,19 +489,16 @@ export function StoreFeatured({
 
 /**
  * Settings › Connectors' way to the store: a few services' marks (the suggestions first), how many this server
- * connects and "Browse connectors", on one line between hairlines.
+ * connects and "Browse connectors", on one line between hairlines. The marks say which: no line of their names.
  */
 export function StoreBand({ entries, onOpen }: { entries: CatalogEntry[]; onOpen: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const ready = entries.filter((e) => e.available && !e.connected);
   if (ready.length === 0) return null;
   const shown = [
     ...SUGGESTED.map((k) => ready.find((e) => e.key === k)).filter((e): e is CatalogEntry => !!e),
     ...ready.filter((e) => !SUGGESTED.includes(e.key)),
   ].slice(0, 5);
-  const names = new Intl.ListFormat(i18n.language, { type: "conjunction" }).format(
-    shown.slice(0, 4).map((e) => e.name),
-  );
   return (
     <div className="store-band">
       <span className="store-band__marks" aria-hidden="true">
@@ -479,7 +508,6 @@ export function StoreBand({ entries, onOpen }: { entries: CatalogEntry[]; onOpen
       </span>
       <span className="store-band__text">
         <b>{t("connectors.store.bandTitle", { count: ready.length })}</b>
-        <small>{t("connectors.store.bandText", { names })}</small>
       </span>
       <Button variant="primary" size="sm" onClick={onOpen}>
         {t("connectors.store.browse")}
@@ -661,9 +689,10 @@ export function StoreBack({ onBack }: { onBack: () => void }) {
 
 /**
  * A service's dialog in the store: its brand's art on top, its mark on the art's edge, its name with what it is and
- * what it does; a strip saying how it connects, who uses it and whether something asks a person; what agents could do
- * and what connecting changes; how it connects beside its one button. Connecting closes it and opens the connect flow.
- * A plugin's (ADR 0280) opens with what to know first, says what it needs, and installs on the agent its footer picks.
+ * what it does; a strip saying how it connects and who uses it; what agents could do (what asks a person marked) and
+ * what connecting changes; its one button, beside Advanced settings for whoever may change them. Each fact once.
+ * Connecting closes it and opens the connect flow. A plugin's (ADR 0280) opens with what to know first, says what it
+ * needs, and installs on the agent its footer picks.
  */
 export function ServiceDialog({
   entry,
@@ -682,7 +711,6 @@ export function ServiceDialog({
   if (entry.plugin) {
     return <PluginDialog entry={entry} plugin={entry.plugin} open={open} onClose={onClose} onOpenKey={onOpenKey} />;
   }
-  const asks = entry.can.some((c) => c.asks);
   const how = entry.how ?? "oneClick";
   const label = t(
     !entry.connected
@@ -700,7 +728,7 @@ export function ServiceDialog({
       description={<EntryDescription entry={entry} />}
       closeLabel={t("common.close")}
       className="store-dialog"
-      cover={<BrandArt look={entry.look} template="pattern" surface="--surface-raised" />}
+      cover={brandCover(entry.look)}
     >
       <DialogBody className="store-dialog__body">
         <dl className="store-strip">
@@ -712,12 +740,6 @@ export function ServiceDialog({
             <dt>{t("connectors.who")}</dt>
             <dd>{t(entry.everyone ? "connectors.store.whoAll" : "connectors.store.whoChoose")}</dd>
           </div>
-          {asks && (
-            <div>
-              <dt>{t("connectors.store.asksLabel")}</dt>
-              <dd>{t("connectors.store.asksSensitive")}</dd>
-            </div>
-          )}
         </dl>
         <EntryCan entry={entry} title={t("connectors.detail.can")} />
         {entry.after && (
@@ -729,7 +751,8 @@ export function ServiceDialog({
       </DialogBody>
       <DialogFooter
         note={
-          entry.advanced && entry.available ? (
+          entry.advanced &&
+          entry.available && (
             <Button
               variant="ghost"
               size="sm"
@@ -741,8 +764,6 @@ export function ServiceDialog({
             >
               {t("connectorUse.advanced")}
             </Button>
-          ) : (
-            t(`connectors.how.${how}`)
           )
         }
       >
@@ -853,7 +874,7 @@ function PluginDialog({
       description={<EntryDescription entry={entry} />}
       closeLabel={t("common.close")}
       className="store-dialog"
-      cover={<BrandArt look={entry.look} template="pattern" surface="--surface-raised" />}
+      cover={brandCover(entry.look)}
     >
       <DialogBody className="store-dialog__body">
         <PluginNotice recipe={plugin.recipe} onOther={other && onOpenKey ? () => onOpenKey(other) : undefined} />

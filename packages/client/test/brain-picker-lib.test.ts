@@ -174,6 +174,29 @@ describe("Quem pensa as one list (the new agent's step)", () => {
     expect(options.find((o) => o.value.endsWith("/beam-free"))?.description).toBe("brain.free");
   });
 
+  test("new agents get each ChatGPT login's models separately from the computer's", () => {
+    const codex = { ...codexOff, available: true, models: [{ value: "gpt-host", label: "Host" }] };
+    const options = brainPickOptions(t, "en", {
+      api: [],
+      machines: [{ ...MAC, options: [codex] }],
+      ownerIsMe: true,
+      accounts: ["gpt-6-luna", "gpt-6.3-astra"].map((id) => ({
+        ...goKey,
+        kind: "codex",
+        provider: null,
+        id,
+        codexModelIds: [id],
+      })),
+    });
+    const choices = options.filter((o) => o.value.startsWith("chatgpt@") && !o.value.endsWith("/auto"));
+    expect(choices.map((o) => o.value).sort()).toEqual([
+      "chatgpt@m1#gpt-6-luna/gpt-6-luna",
+      "chatgpt@m1#gpt-6.3-astra/gpt-6.3-astra",
+      "chatgpt@m1/gpt-host",
+    ]);
+    expect(choices.find((o) => o.value.endsWith("/gpt-6.3-astra"))?.label).toBe("GPT-6.3 Astra");
+  });
+
   test("search finds ChatGPT's rows by Codex, the CLI it thinks through, as the apps search", () => {
     const enI18n = i18next.createInstance();
     void enI18n.init({ lng: "en", resources, initAsync: false });
