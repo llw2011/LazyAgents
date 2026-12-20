@@ -7,8 +7,7 @@ import type { EmailWords } from "./index";
  * forms with `plural("nl", n, { one, few, many, other })` from `@agenteschat/i18n/format`.
  */
 export const words: EmailWords = {
-  sentBy: (host) =>
-    host ? atHost("Verstuurd door de LazyAgents-server", "op", host) : "Verstuurd door LazyAgents.",
+  sentBy: (host) => (host ? atHost("Verstuurd door de LazyAgents-server", "op", host) : "Verstuurd door LazyAgents."),
   fallback: "Werkt de knop niet? Kopieer dit adres naar je browser:",
   role: { owner: "eigenaar", member: "lid" },
   anAgent: "Een agent",
@@ -315,8 +314,7 @@ export const words: EmailWords = {
       { b: org },
       " te resetten. Agents, gesprekken, bestanden en geheugen worden meteen en definitief gewist, en hij begint opnieuw als een nieuwe werkruimte.",
     ],
-    whyReset: (org) =>
-      `Je krijgt deze e-mail omdat vanuit je account is gevraagd om ${org} op LazyAgents te resetten.`,
+    whyReset: (org) => `Je krijgt deze e-mail omdat vanuit je account is gevraagd om ${org} op LazyAgents te resetten.`,
     preheader: "Typ hem in LazyAgents om te bevestigen. Hij werkt 10 minuten.",
     headline: "Je code",
     workspace: (org) => [
@@ -670,8 +668,7 @@ export const words: EmailWords = {
         `Bevestig alleen als jij dit bent en je nu op ${surface} zit. De chat daar toont twee cijfers. Typ ze in de app om te koppelen.`,
       button: "App openen om te bevestigen",
       small: "Het verzoek werkt 10 minuten, met één poging. Was jij het niet? Negeer deze e-mail.",
-      why: (surface) =>
-        `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
+      why: (surface) => `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
     },
     shared: {
       subject: (surface) => `Er is nog een account gekoppeld aan je ${surface}`,
@@ -702,8 +699,7 @@ export const words: EmailWords = {
         ` op ${surface} vroeg om namens jou met je assistent te praten. Ben jij dat? Typ deze code dan daar in de chat.`,
       ],
       small: "Hij werkt 10 minuten. Geef hem aan niemand. Was jij het niet? Negeer deze e-mail.",
-      why: (surface) =>
-        `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
+      why: (surface) => `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
     },
     unavailable: {
       subject: (surface) => `Je assistent kan nog niet met je praten op ${surface}`,
@@ -717,8 +713,7 @@ export const words: EmailWords = {
         "Wil je hem gebruiken? Vraag een beheerder van je werkruimte om de assistent met je te laten praten. Vraag het daarna opnieuw vanuit de chat.",
       button: "LazyAgents openen",
       small: "Was jij het niet? Negeer deze e-mail.",
-      why: (surface) =>
-        `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
+      why: (surface) => `Je krijgt deze e-mail omdat iemand op ${surface} vroeg om je LazyAgents-account te koppelen.`,
       picture: "Je assistent, nog niet op je telefoon",
     },
   },

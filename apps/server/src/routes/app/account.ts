@@ -297,8 +297,7 @@ export function accountRoutes(deps: AppDeps) {
         locale: account.locale,
         localeAuto: account.localeAuto,
         workArea: isWorkAreaAnswer(account.workArea) ? account.workArea : null,
-        
-        
+
         canCreateWorkspace: creates && !account.deletionDueAt,
         ...(account.deletionDueAt
           ? {
@@ -431,8 +430,7 @@ export function accountRoutes(deps: AppDeps) {
               description: "Where people write to whoever runs this server (SUPPORT_EMAIL): hold, suspension.",
             }),
             feedback: z.boolean().openapi({
-              description:
-                "The apps offer the feedback form (FEEDBACK_EMAIL is set): `POST /api/app/feedback`.",
+              description: "The apps offer the feedback form (FEEDBACK_EMAIL is set): `POST /api/app/feedback`.",
             }),
             workspaceComputer: z.boolean().openapi({
               description:
@@ -1001,7 +999,6 @@ export function accountRoutes(deps: AppDeps) {
       return c.body(null, 204);
     },
   );
-
 
   app.openapi(
     createRoute({

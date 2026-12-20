@@ -3,7 +3,6 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import { CLOUD_SERVER } from "@agenteschat/client/lib/server";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -89,7 +88,7 @@ const switches = (el: HTMLElement) =>
       return on ? [[title, on]] : [];
     }),
   );
-const pairLink = (code: string) => `agenteschat://pair?server=${encodeURIComponent(FAKE_SERVER)}&link=${code}`;
+const pairLink = (code: string) => `lazyagents://pair?server=${encodeURIComponent(FAKE_SERVER)}&link=${code}`;
 const pairedWith = (store: DesktopStore, orgId: string) =>
   pairedHomes(store.getSnapshot()).some((h) => h.status?.org?.id === orgId);
 
@@ -132,14 +131,15 @@ test("a hidden web view signals only committed content, even when animation fram
 describe("pairing from the app", () => {
   test("a pair link as Rust hands it over: the server and the stored code", () => {
     expect(parsePairLink(pairLink("ABCDEFGH"))).toEqual({ server: FAKE_SERVER, code: "ABCDEFGH" });
-    expect(parsePairLink("agenteschat://pair/?link=abcd-efgh&server=https://app.agentes.chat")).toEqual({
-      server: CLOUD_SERVER,
+    expect(parsePairLink("lazyagents://pair/?link=abcd-efgh&server=https://agents.example.org")).toEqual({
+      server: "https://agents.example.org",
       code: "ABCDEFGH",
     });
     for (const bad of [
-      "agenteschat://connect?server=https%3A%2F%2Fapp.agentes.chat",
-      "agenteschat://pair?server=http%3A%2F%2Fagentes.example.com&link=ABCDEFGH",
-      "agenteschat://pair?server=https%3A%2F%2Fapp.agentes.chat&link=ABCDEFG",
+      "agenteschat://pair?server=https://agents.example.org&link=ABCDEFGH",
+      "lazyagents://connect?server=https%3A%2F%2Fagents.example.org",
+      "lazyagents://pair?server=http%3A%2F%2Fagentes.example.com&link=ABCDEFGH",
+      "lazyagents://pair?server=https%3A%2F%2Fagents.example.org&link=ABCDEFG",
     ])
       expect(parsePairLink(bad)).toBeNull();
   });
@@ -156,7 +156,7 @@ describe("pairing from the app", () => {
           { id: "o-guest", name: "Guests", logo: null, unread: 0, waiting: 0, pair: false },
         ],
       },
-      { server: CLOUD_SERVER, signedIn: false, agentsHere: true, orgs: [] },
+      { server: "https://agents.example.org", signedIn: false, agentsHere: true, orgs: [] },
       {
         server: "http://127.0.0.1:4310",
         signedIn: true,
@@ -352,8 +352,8 @@ describe("pairing from the app", () => {
       await act(async () => button(rowOf(el, "Screen Recording"), "Allow")?.click());
       await until(() => waits("Screen Recording") !== null);
       expect(waits("Screen Recording")).toBe(
-        "In the System Settings that opened, turn on agentes.chat in the list." +
-          "When macOS asks to Quit & Reopen, choose it. agentes.chat opens again right here.",
+        "In the System Settings that opened, turn on LazyAgents in the list." +
+          "When macOS asks to Quit & Reopen, choose it. LazyAgents opens again right here.",
       );
       expect(host.mac.panes).toEqual([]);
       // Asked once: Allow now opens its pane.
@@ -397,7 +397,7 @@ describe("pairing from the app", () => {
         expect(host.mac.notifyAsks).toBe(0);
         await until(() => rowOf(el, "Notifications")?.querySelector(".dk-sh__wait"));
         expect(rowOf(el, "Notifications")?.querySelector(".dk-sh__wait")?.textContent).toBe(
-          "In the System Settings that opened, allow notifications for agentes.chat.",
+          "In the System Settings that opened, allow notifications for LazyAgents.",
         );
         // Turned on there: read back live.
         host.mac.notifications = "granted";
@@ -424,7 +424,7 @@ describe("pairing from the app", () => {
         await until(() => end("Screen Recording") === "On");
         expect(rowOf(el, "Screen Recording")?.querySelector(".dk-sh__on")).toBeTruthy();
         await until(
-          () => el.querySelector(".dk-sh__help")?.textContent === "agentes.chat opened again with your changes.",
+          () => el.querySelector(".dk-sh__help")?.textContent === "LazyAgents opened again with your changes.",
         );
         expect(el.textContent).not.toContain("When macOS asks to Quit & Reopen");
         await act(async () => button(el, "Continue")?.click());
@@ -571,7 +571,7 @@ describe("pairing from the app", () => {
       expect(perms(el)?.querySelector("small")?.textContent).toBe(
         "Still off: Notifications, Screen Recording, and Full Disk Access.",
       );
-      expect(el.textContent).not.toContain("agentes.chat opened again");
+      expect(el.textContent).not.toContain("LazyAgents opened again");
       // Notifications first: the system's prompt once, never a Quit & Reopen.
       await act(async () => button(perms(el), "Allow")?.click());
       await until(
@@ -591,7 +591,7 @@ describe("pairing from the app", () => {
       <Settings />,
       async (_el, host) => {
         const el = document.body;
-        await until(() => el.textContent?.includes("agentes.chat opened again with your changes."));
+        await until(() => el.textContent?.includes("LazyAgents opened again with your changes."));
         expect(host.mac.setup).toBeNull();
       },
       {
@@ -635,9 +635,9 @@ describe("pairing from the app", () => {
         expect(rowOf(el, norte)?.querySelector('[role="switch"]')).toBeNull();
         // Allow says it: where it is, nothing more.
         expect(rowOf(el, norte)?.querySelector("small")?.textContent).toBe("agentes.tail1234.ts.net");
-        // agentes.chat's workspace too.
+        // LazyAgents's workspace too.
         expect(button(rowOf(el, "Oficina"), "Allow")).toBeTruthy();
-        expect(rowOf(el, "Oficina")?.querySelector("small")?.textContent).toBe("agentes.chat Cloud");
+        expect(rowOf(el, "Oficina")?.querySelector("small")?.textContent).toBe("agents.example.org");
         // Adding another workspace is the section's own action, not a row.
         expect(rowOf(el, "Another workspace")).toBeFalsy();
         const add = [...el.querySelectorAll<HTMLButtonElement>(".ac-section__action button")].find(

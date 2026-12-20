@@ -1400,6 +1400,57 @@ describe("hub", () => {
     const read = await hubB.call(paired.machineId, { op: "read", path: "notes.txt", maxBytes: 100 });
     expect(Buffer.from(read.base64 ?? "", "base64").toString()).toBe("hi");
     expect(failing).toBeLessThan(0);
+    expect(runner.sent.filter((s) => s.type === "request" && s.op === "read")).toHaveLength(1);
+  });
+
+  test("reply retries never replay a request or restore an already consumed screenshot", async () => {
+    f = await setup({ machines: true });
+    let writes = 0;
+    const consumed = Promise.withResolvers<void>();
+    const retried = Promise.withResolvers<void>();
+    const db = new Proxy(f.db, {
+      get(target, prop) {
+        const value = Reflect.get(target, prop, target);
+        if (prop !== "update") return typeof value === "function" ? value.bind(target) : value;
+        return (table: unknown) => {
+          const query = value.call(target, table);
+          if (table !== schema.machineRpc) return query;
+          return {
+            set: (data: { reply?: unknown }) => {
+              if (!data.reply) return query.set(data);
+              if (++writes === 1) throw new Error("write ECONNRESET");
+              return {
+                where: async (condition: unknown) => {
+                  await query.set(data).where(condition);
+                  if (writes === 2) {
+                    await consumed.promise;
+                    throw new Error("lost write acknowledgement");
+                  }
+                  retried.resolve();
+                },
+              };
+            },
+          };
+        };
+      },
+    });
+    const holder = createMachineHub({ db, pubsub: f.pubsub, replicaId: "replica-b", rpcPollMs: 20 });
+    hubs.push(holder);
+    const paired = await pair();
+    const runner = fakeRunner(holder);
+    await runner.hello(paired.token);
+    const caller = createMachineHub({ db: f.db, pubsub: f.pubsub, replicaId: "replica-c", rpcPollMs: 20 });
+    hubs.push(caller);
+    const { picture } = await caller.call(paired.machineId, {
+      op: "browser.picture",
+      agent: { id: f.agent.id, handle: f.agent.handle },
+    });
+    consumed.resolve();
+    await retried.promise;
+    expect(picture?.width).toBe(1);
+    expect(writes).toBe(3);
+    expect(runner.sent.filter((s) => s.type === "request" && s.op === "browser.picture")).toHaveLength(1);
+    expect((await f.db.select().from(schema.machineRpc))[0]).toMatchObject({ status: "done", reply: null });
   });
 
   test("a picture of a screen sent through machine_rpc is read once and not kept there", async () => {
@@ -1668,7 +1719,7 @@ describe("tools on a connected machine", () => {
     const out = await call(ctx, "run_code", { language: "bash", code: "ls" });
     expect(out).toMatchObject({ isError: true });
     expect(out.content).toContain(
-      "Commands are turned off on the computer Ana's Mac: you can only read, write, list and upload files there. Tell the people: whoever connected Ana's Mac turns commands on with the button under your reply, or in the agentes.chat app there (Preferences › Tools, Commands).",
+      "Commands are turned off on the computer Ana's Mac: you can only read, write, list and upload files there. Tell the people: whoever connected Ana's Mac turns commands on with the button under your reply, or in the LazyAgents app there (Preferences › Tools, Commands).",
     );
     expect(out.content).not.toContain("--no-exec");
     // The reply carries the switch: the chat shows its one click under the agent's words.

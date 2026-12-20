@@ -263,7 +263,12 @@
       "here": "이 {{device}}에서 무료로 실행",
       "company": "서버에 로그인",
       "foundTailnet": "내 네트워크에 LazyAgents이 있어요",
-      "foundHere": "이 {{device}}에서 LazyAgents이 실행 중이에요"
+      "foundHere": "이 {{device}}에서 LazyAgents이 실행 중이에요",
+      "lead": "AI 에이전트 팀이 채팅에서 나와 함께 일해요.",
+      "hereText": "데이터는 여기에 남아요. 클라우드 계정은 필요 없어요.",
+      "companyText": "내가 또는 팀이 운영하는 서버, 주소로 연결합니다.",
+      "install": "서버에 설치하시나요?",
+      "installLink": "방법 보기"
     },
     "run": {
       "flow": "로컬 설정",
@@ -315,7 +320,8 @@
       "password": "비밀번호를 설정하면 다른 컴퓨터에서도 로그인할 수 있습니다.",
       "open": "LazyAgents 열기"
     },
-    "looking": "이 {{device}}에서 LazyAgents를 찾는 중…"
+    "looking": "이 {{device}}에서 LazyAgents를 찾는 중…",
+    "addLead": "이미 있는 워크스페이스는 각자의 로그인으로 그대로 남습니다."
   },
   "reach": {
     "label": "휴대폰과 팀이 여기로 오는 방법",
@@ -356,7 +362,8 @@
     "here": "이 {{device}}",
     "box": "서버 또는 VPS",
     "goBox": "설치 방법 보기",
-    "goConnect": "연결하기"
+    "goConnect": "연결하기",
+    "haveOneLink": "주소로 로그인"
   },
   "install": {
     "title": "서버 또는 VPS에 설치",
@@ -366,10 +373,12 @@
     "copy": "안내 복사",
     "copied": "안내를 복사했어요",
     "text": "서버 또는 VPS(또는 Mac mini처럼 항상 켜져 있는 컴퓨터)에 LazyAgents을 설치하려면:\n\n1. 서버에서 터미널을 열고(또는 SSH로 접속하고) 이걸 붙여 넣으세요:\n{{command}}\n\n2. 마지막에 링크가 나와요. 저에게 보내 주세요. 앱에서 워크스페이스가 열려요.",
-    "releaseLead": "베타 버전을 다운로드하세요. 이 저장소에 접근할 수 있는 계정으로 GitHub에 로그인하세요.",
+    "releaseLead": "베타 버전을 다운로드하세요.",
     "releases": "릴리스 보기",
     "guideLead": "안내에 따라 설치한 다음, 설치 시 표시된 주소나 링크로 연결하세요.",
-    "guide": "설치 안내"
+    "guide": "설치 안내",
+    "lead": "한 번만 하면 돼요. 그다음에는 이 앱을 닫아도 혼자 계속 돌아가요.",
+    "noLink": "링크가 없나요?"
   },
   "connect": {
     "title": "이미 있는 워크스페이스에 로그인",
@@ -400,7 +409,8 @@
     "certificate": "{{host}}의 인증서가 유효하지 않아요. 서버 관리자에게 문의해 주세요.",
     "notAgentes": "{{host}}은(는) LazyAgents 서버가 아니에요. 주소를 확인해 주세요.",
     "serverTooOld": "{{host}}을(를) 이 앱에서 쓰려면 서버 업데이트가 필요해요.",
-    "appTooOld": "{{host}}을(를) 쓰려면 앱을 업데이트하세요."
+    "appTooOld": "{{host}}을(를) 쓰려면 앱을 업데이트하세요.",
+    "addressHint": "https 주소나 .ts.net으로 끝나는 Tailscale 주소예요."
   },
   "here": {
     "title": "이 {{device}}를 준비해요",
@@ -480,7 +490,8 @@
     "notALink": "LazyAgents 서버의 링크가 아니에요.",
     "chipTailnet": "Tailscale",
     "chipHere": "이 {{device}}",
-    "thisServer": "이 {{device}}의 LazyAgents"
+    "thisServer": "이 {{device}}의 LazyAgents",
+    "tailnetHelp": "Tailscale 네트워크에 있어요. 같은 계정으로 Tailscale에 연결된 기기에서만 열려요."
   },
   "servers": {
     "title": "서버",
@@ -602,7 +613,11 @@
     "keepAwake": "실행 중에는 잠자기 안 함",
     "keepAwakeText": "LazyAgents이 여기서 실행되는 동안 이 {{device}}는 깨어 있어요. LazyAgents을 시작하면 깨어 있어요.",
     "keepOn": "완료",
-    "keepOff": "아직 안 됨"
+    "keepOff": "아직 안 됨",
+    "stopNote": "중지하면 휴대폰을 포함해 모두의 접근이 끊겨요.",
+    "failingWhy": "자세한 내용에 이유가 있어요. 도와주는 사람에게 보내려면 복사하거나 로그를 확인하세요.",
+    "installedVersion": "설치된 패키지 버전",
+    "internalVersion": "서버 내부 버전"
   },
   "pair": {
     "title": "{{org}}의 에이전트가 이 {{device}}에서 일하게 할까요?",
@@ -948,7 +963,9 @@
       "installerNote": "다운로드한 파일을 여세요. 새 버전이 예전 버전 위에 설치돼요.",
       "whatsNew": "{{version}}의 새로운 기능",
       "copyDetails": "시스템 정보 복사",
-      "off": "이 빌드는 스스로 업데이트할 수 없어요. 이 포크의 릴리스에 접근할 수 없는 상태로 만들어졌어요. 릴리스 페이지에서 새 버전을 받으세요."
+      "off": "이 빌드는 스스로 업데이트할 수 없어요. 이 포크의 릴리스에 접근할 수 없는 상태로 만들어졌어요. 릴리스 페이지에서 새 버전을 받으세요.",
+      "lastCheck": "마지막 확인: {{time}}",
+      "keepNote": "서버와 설정은 그대로 남아요."
     },
     "activity": {
       "title": "활동",

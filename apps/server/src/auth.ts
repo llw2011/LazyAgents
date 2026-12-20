@@ -112,7 +112,7 @@ import { phoneBrowserSignIn, phoneFlowStarted } from "./phone-browser-sign-in";
  * any use ends it.
  */
 export function sessionIdleSeconds(config: Pick<Config, "SESSION_IDLE_DAYS" | "PUBLIC_URL">) {
-  const days = config.SESSION_IDLE_DAYS ?? (0);
+  const days = config.SESSION_IDLE_DAYS ?? 0;
   return 60 * 60 * 24 * (days || 400);
 }
 

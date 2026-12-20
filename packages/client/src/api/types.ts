@@ -75,7 +75,6 @@ export interface WorkspaceBoot {
   parts: Partial<Record<WorkspaceBootPart, { status: number; body: unknown }>>;
 }
 
-
 /** Where a problem report comes from (`POST /api/app/problem-reports/preview`). */
 export type ProblemReportPlace = "browser" | "computer" | "run" | "settings";
 
@@ -544,13 +543,6 @@ export interface User {
   localeAuto?: boolean;
   /** Their own area, asked once during the onboarding (`WORK_AREAS`), or `skipped`; null until asked. */
   workArea?: string | null;
-  /**
-   * The server sends product analytics about them where it has it (`AuthConfig.analytics`): what they
-   * chose, else on, but off where the law asks first. Absent (a server from before it): on.
-   */
-  
-  /** They didn't choose yet and the law asks first where they are: the onboarding asks. */
-  
 }
 
 /** ADR 0056 §8: `hold` pauses the agents, `suspended` closes the workspace. */
@@ -6370,9 +6362,10 @@ export interface Machine {
   protocol?: number;
   /**
    * Its runner is behind this server: `command`, its owner runs `agentes-runner update` there; `installer`, the
-   * install command again, as root. Null or absent (an older server): nothing to update from here.
+   * install command again, as root; `app`, update the desktop app; `either`, an older runner that doesn't say
+   * whether the app runs it. Null or absent (an older server): nothing to update from here.
    */
-  update?: "command" | "installer" | null;
+  update?: "command" | "installer" | "app" | "either" | null;
   /** The agentes.chat app runs it; `false`: installed from the Terminal. Absent from an older server. */
   app?: boolean;
   /** ADR 0110: its runner can hold browser profiles; `false`: update the computer. */

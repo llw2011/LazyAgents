@@ -8,8 +8,8 @@ import {
   NotFoundError,
   pinnedOwner,
   requirePermission,
-  setVoiceReplyModel,
   type SpeechSettings,
+  setVoiceReplyModel,
   ValidationError,
   VOICE_MAX_BYTES,
   type VoiceDeps,
@@ -290,7 +290,11 @@ const KeyView = z
       description: "`invalid`: a saved key that doesn't open on this server (another `AGENTES_SECRET`).",
     }),
     envProviders: z.array(z.enum(SPEECH_PROVIDERS)).openapi({ description: "Engines set in the environment." }),
-    envLocalUrl: z.string().nullable().optional().openapi({ description: "`LOCAL_SPEECH_URL` set in the environment." }),
+    envLocalUrl: z
+      .string()
+      .nullable()
+      .optional()
+      .openapi({ description: "`LOCAL_SPEECH_URL` set in the environment." }),
   })
   .openapi("SpeechKey");
 
@@ -358,7 +362,14 @@ export function speechKeyRoutes(deps: AppDeps) {
       security,
       responses: { 200: json(KeyView), 401: errors[401], 404: errors[404] },
     }),
-    async (c) => c.json({ ...(await (await ownerOnly(c.get("user").id)).view()), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200),
+    async (c) =>
+      c.json(
+        {
+          ...(await (await ownerOnly(c.get("user").id)).view()),
+          envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null,
+        },
+        200,
+      ),
   );
 
   app.openapi(
@@ -382,7 +393,13 @@ export function speechKeyRoutes(deps: AppDeps) {
       const speech = await ownerOnly(user.id);
       if (!(await allowed(user.id))) return apiError(c, 429, "rate_limited", "Too many tries. Wait a minute.");
       try {
-        return c.json({ ...(await speech.save(c.req.valid("json"), user.id)), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200);
+        return c.json(
+          {
+            ...(await speech.save(c.req.valid("json"), user.id)),
+            envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null,
+          },
+          200,
+        );
       } catch (error) {
         if (error instanceof ValidationError && error.code === "speech_key_invalid") {
           return apiError(c, 422, error.code, error.message);
@@ -402,7 +419,14 @@ export function speechKeyRoutes(deps: AppDeps) {
       security,
       responses: { 200: json(KeyView), 401: errors[401], 404: errors[404] },
     }),
-    async (c) => c.json({ ...(await (await ownerOnly(c.get("user").id)).remove()), envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null }, 200),
+    async (c) =>
+      c.json(
+        {
+          ...(await (await ownerOnly(c.get("user").id)).remove()),
+          envLocalUrl: deps.config.LOCAL_SPEECH_URL?.trim() || null,
+        },
+        200,
+      ),
   );
 
   const localOnly = async (userId: string): Promise<LocalSpeech> => {
@@ -469,7 +493,12 @@ export function speechKeyRoutes(deps: AppDeps) {
       const data = await res.json().catch(() => ({ error: "tts_service_error" }));
       return c.json(data, res.status as 200);
     } catch (err) {
-      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+      return apiError(
+        c,
+        503,
+        "tts_service_unreachable",
+        err instanceof Error ? err.message : "Voice service unreachable",
+      );
     }
   });
 
@@ -483,7 +512,12 @@ export function speechKeyRoutes(deps: AppDeps) {
       const data = await res.json().catch(() => ({ voices: [] }));
       return c.json(data, res.status as 200);
     } catch (err) {
-      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+      return apiError(
+        c,
+        503,
+        "tts_service_unreachable",
+        err instanceof Error ? err.message : "Voice service unreachable",
+      );
     }
   });
 
@@ -508,7 +542,12 @@ export function speechKeyRoutes(deps: AppDeps) {
       const data = await res.json().catch(() => ({ error: "tts_config_invalid", message: "TTS test failed" }));
       return c.json(data, res.status as 200);
     } catch (err) {
-      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+      return apiError(
+        c,
+        503,
+        "tts_service_unreachable",
+        err instanceof Error ? err.message : "Voice service unreachable",
+      );
     }
   });
 
@@ -523,7 +562,12 @@ export function speechKeyRoutes(deps: AppDeps) {
       const data = await res.json().catch(() => ({ error: "tts_service_error" }));
       return c.json(data, res.status as 200);
     } catch (err) {
-      return apiError(c, 503, "tts_service_unreachable", err instanceof Error ? err.message : "Voice service unreachable");
+      return apiError(
+        c,
+        503,
+        "tts_service_unreachable",
+        err instanceof Error ? err.message : "Voice service unreachable",
+      );
     }
   });
 

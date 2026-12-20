@@ -11,6 +11,7 @@ import {
   readFileSync,
   renameSync,
   statSync,
+  unlinkSync,
 } from "node:fs";
 import { chmod, lchown, lstat, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -193,6 +194,8 @@ const STATUS_TIMEOUT_MS = 10_000;
  */
 export const SHARED_LOGIN_WAIT_MS = 45_000;
 const SHARED_LOGIN_POLL_MS = 500;
+/** A refused login gets three automatic attempts. A fresh sign-in or a successful usage read can still recover it. */
+const RECOVERY_DELAYS = [6 * 3600_000, 12 * 3600_000, 24 * 3600_000] as const;
 /** The longest Claude code accepted (they are a few dozen characters). */
 const MAX_CODE_CHARS = 2000;
 const OUTPUT_KEEP = 16_000;
@@ -1714,6 +1717,8 @@ export class AccountManager {
   private readonly logins = new Map<string, Login>();
   private cache: { at: number; value: RunnerAccountInfo[] } | null = null;
   private listing: Promise<RunnerAccountInfo[]> | null = null;
+  /** Row changes that arrived after an in-flight list may have read its markers. */
+  private readonly reports = new Map<string, { kind: AccountKind; recovered: boolean }>();
   private announce = false;
   private closed = false;
   private readonly log: (line: string) => void;
@@ -2621,10 +2626,7 @@ export class AccountManager {
               unshared.said,
             );
             // The server hears it now: the list it has may still say signed in.
-            if (login.again) {
-              this.invalidate();
-              void this.refresh(true).catch(() => undefined);
-            }
+            if (login.again) this.reportAccount(login.kind, login.id);
           }
         } else if (info.statusUnknown) {
           this.failWith(
@@ -2806,7 +2808,7 @@ export class AccountManager {
    */
   private async lookUp(kind: AccountKind, id: string, status?: { said?: string }): Promise<RunnerAccountInfo> {
     const looked = await this.look(kind, id, status);
-    const info = { ...looked, ...this.authMethodOf(kind, id, looked) };
+    const info = this.withCodexModels({ ...looked, ...this.authMethodOf(kind, id, looked) });
     if (!info.statusUnknown) {
       this.knownLoggedIn.set(id, info.loggedIn);
       return info;
@@ -2819,8 +2821,8 @@ export class AccountManager {
    * One account's status as it looks now. Refused in a turn since it last signed in
    * (`refused`), it is signed out whatever its CLI says. Otherwise a key account is signed in; a token root keeps,
    * while it has one; a folder an agent's user had, as its turns last said, with the plan Claude Code keeps there
-   * (that user could write it, so it is only ever one of the plans' words); any other, as its CLI says. `past`: its CLI
-   * is asked even after a refusal (`recheck`).
+   * (that user could write it, so it is only ever one of the plans' words); any other, as its CLI says.
+   * Only a targeted Grok recovery check can look past a refusal.
    */
   private async look(kind: AccountKind, id: string, out?: { said?: string }, past = false): Promise<RunnerAccountInfo> {
     const dir = this.dirOf(kind, id);
@@ -3053,16 +3055,24 @@ export class AccountManager {
   }
 
   /** A fresh look (one at a time). `announce`: tell the observer even when nothing changed (the server may think otherwise). */
-  refresh(announce = false): Promise<RunnerAccountInfo[]> {
+  refresh(announce = false, retry = false): Promise<RunnerAccountInfo[]> {
     if (announce) this.announce = true;
     if (this.listing) return this.listing;
     if (this.retryTimer) {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
-    const run = this.lookAll()
+    this.reports.clear();
+    // A transient failure of one CLI must not run every other login's status or model command again.
+    const lookup =
+      retry && this.cache
+        ? Promise.all(this.cache.value.map((a) => (a.statusUnknown ? this.lookUp(a.kind, a.id) : a)))
+        : this.lookAll();
+    const run = lookup
       .then((value) => {
         if (this.listing === run) {
+          for (const [id, report] of this.reports) this.updateRow(value, report.kind, id, report.recovered);
+          this.reports.clear();
           const changed = JSON.stringify(value) !== JSON.stringify(this.cache?.value ?? []);
           this.cache = { at: Date.now(), value };
           const unsure = value.some(
@@ -3072,12 +3082,12 @@ export class AccountManager {
           const base = this.opts.statusRetryMs ?? ACCOUNTS_RETRY_MS;
           const wait = unsure ? (this.retryWait ? this.retryWait * 2 : base) : 0;
           this.retryWait = Math.min(wait, ttl);
-          // A wait as long as the list's TTL is no retry: the next `list` or `snapshot` looks again by itself, so an
+          // A wait as long as the list's TTL is no retry: the next explicit `list` looks again, so an
           // account that stays inconclusive (a CLI gone from the computer) never keeps a timer asking.
           if (unsure && wait < ttl && !this.closed) {
             this.retryTimer = setTimeout(() => {
               this.retryTimer = null;
-              if (!this.closed) void this.refresh().catch(() => undefined);
+              if (!this.closed) void this.refresh(false, true).catch(() => undefined);
             }, wait);
             this.retryTimer.unref?.();
           }
@@ -3118,38 +3128,8 @@ export class AccountManager {
     this.changed();
   }
 
-  /** Report the full snapshot with just this row updated. A partial list would remove other accounts on the server. */
-  reportAccount(kind: AccountKind, id: string, recovered = false) {
-    if (this.closed || !isAccountKind(kind) || !isAccountId(id)) return;
-    if (!this.cache) return;
-    const value = this.cache.value.slice();
-    const index = value.findIndex((a) => a.kind === kind && a.id === id);
-    const row = value[index];
-    if (row) {
-      const { signedOut: _old, statusUnknown: _unknown, codexModels: _models, ...info } = row;
-      try {
-        statSync(this.dirOf(kind, id));
-        const loggedIn = !existsSync(this.marker(kind, id, "invalid"));
-        if (!loggedIn || recovered) {
-          const signedOut = loggedIn ? undefined : this.signOutOf(kind, id);
-          value[index] = { ...info, loggedIn, ...(signedOut ? { signedOut } : {}) };
-          this.knownLoggedIn.set(id, loggedIn);
-        }
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") return;
-        value.splice(index, 1);
-        this.knownLoggedIn.delete(id);
-      }
-    }
-    this.cache = { ...this.cache, value };
-    this.changed();
-  }
-
-  /** For `hello`: the last known list (a stale one is looked again in the background); undefined before the first look. */
+  /** The last known accounts for status and maintenance. Reads never start their CLIs. */
   snapshot(): RunnerAccountInfo[] | undefined {
-    if (!this.cache || Date.now() - this.cache.at > (this.opts.listTtlMs ?? ACCOUNTS_TTL_MS)) {
-      this.refresh().catch(() => undefined);
-    }
     return this.cache ? this.withUsage(this.cache.value) : undefined;
   }
 
@@ -3168,6 +3148,7 @@ export class AccountManager {
   }
 
   private added(info: RunnerAccountInfo) {
+    this.scheduleRecovery(info.kind, info.id, undefined);
     if (this.cache) this.cache = { ...this.cache, value: [...this.cache.value.filter((a) => a.id !== info.id), info] };
     this.listing = null;
     this.changed();
@@ -3180,13 +3161,15 @@ export class AccountManager {
     const login = this.logins.get(id);
     if (login?.state === "waiting") return this.cancel(id);
     const dir = this.dirOf(kind, id);
-    const markers = () =>
-      Promise.all([
+    const markers = () => {
+      this.scheduleRecovery(kind, id, undefined);
+      return Promise.all([
         rm(this.marker(kind, id, "invalid"), { force: true }),
         rm(this.marker(kind, id, "lent"), { force: true }),
         rm(this.marker(kind, id, "shared"), { force: true }),
         rm(this.marker(kind, id, "method"), { force: true }),
       ]);
+    };
     if (!existsSync(dir)) {
       await markers();
       return false;
@@ -3270,7 +3253,11 @@ export class AccountManager {
    * first reason stays until it signs in again.
    */
   private async markRefused(kind: AccountKind, id: string, seen?: RefusalSeen) {
+    const login = this.logins.get(id);
+    if (seen && login?.state === "waiting") return;
     const check = seen ? await this.recheck(kind, id) : "skip";
+    // A refusal belongs to the sign-in that failed, never to one started during the check.
+    if (this.closed || (seen && (this.logins.get(id) !== login || !this.accountDir(kind, id)))) return;
     const tag = `account ${id.slice(0, 8)} (${kind})`;
     const turnSaid = `${seen?.httpStatus ?? ""} ${seen?.message ?? ""}`.trim();
     if (check === "later") {
@@ -3305,9 +3292,12 @@ export class AccountManager {
           retried: check !== "skip",
         }
       : null;
-    await writeFile(this.marker(kind, id, "invalid"), reason ? JSON.stringify(reason) : "", { mode: 0o600 }).catch(
-      () => undefined,
-    );
+    const retryAt = (this.opts.now ?? Date.now)() + RECOVERY_DELAYS[0];
+    const recover =
+      (kind === "codex" || kind === "grok" || (kind === "claude_code" && this.isCliShared(kind, id))) &&
+      this.lentTo(kind, id) === null;
+    writeJson(this.marker(kind, id, "invalid"), { ...reason, ...(recover ? { retryAt } : {}) });
+    if (recover) this.scheduleRecovery(kind, id, retryAt);
     this.log(`${tag} signed out${reason ? `: ${JSON.stringify(reason)}` : ""}`);
   }
 
@@ -3349,7 +3339,7 @@ export class AccountManager {
       const held = this.isShared(kind, id) ? this.refreshing.get(id) : undefined;
       if (held) await Promise.race([held.done, sleep(Math.max(0, CODEX_REFRESH_WAIT_MS - (now() - held.at)))]);
       if (this.isShared(kind, id) && !codexProbeSafe(dir, now())) return "skip";
-      const found = await this.serial(id, () => this.probeOne(id), this.cliOps).catch(() => null);
+      const found = await this.serial(id, () => this.probeOne(id, true), this.cliOps).catch(() => null);
       return found && found !== "backoff" ? ok : failed;
     }
     if (kind !== "claude_code") return "skip";
@@ -3477,8 +3467,7 @@ export class AccountManager {
     this.refreshing.delete(id);
     held?.resolve();
     this.log(`account ${id.slice(0, 8)} (codex, for all agents) refreshed`);
-    // ChatGPT just took its refresh token: a refusal another turn's older copy met was passing.
-    void this.signedInAgain("codex", id).catch(() => undefined);
+    this.signedInAgain("codex", id);
     return true;
   }
 
@@ -3501,8 +3490,7 @@ export class AccountManager {
     store[next.issuer] = next.entry;
     writeJson(path.join(dir, GROK_AUTH_FILE), store);
     this.log(`account ${id.slice(0, 8)} (grok, for all agents) refreshed`);
-    // grok.com just took its refresh token: a refusal another turn's older copy met was passing.
-    void this.signedInAgain("grok", id).catch(() => undefined);
+    this.signedInAgain("grok", id);
     return true;
   }
 
@@ -3681,7 +3669,7 @@ export class AccountManager {
     }
   }
 
-  private async probeOne(id: string): Promise<PlanUsage | "backoff" | null> {
+  private async probeOne(id: string, recheckingCodex = false): Promise<PlanUsage | "backoff" | null> {
     const timeoutMs = this.opts.usageTimeoutMs;
     const own = ACCOUNT_KINDS.find((k) => OWN_USAGE_ID[k] === id);
     // The computer's own sign-in runs from the runner's home, never a project of the person's.
@@ -3692,10 +3680,13 @@ export class AccountManager {
           return dir ? [{ kind: k, cwd: dir, env: this.env(k, dir) }] : [];
         })[0];
     if (!target || !USAGE_PROBE_KINDS.includes(target.kind)) return null;
+    if (recheckingCodex && target.kind !== "codex") return null;
     const limits = timeoutMs ? { timeoutMs } : {};
+    // Only a refusal already in place when this usage read began can be cleared by its answer.
+    const marker = own || recheckingCodex ? undefined : this.refusalStamp(this.marker(target.kind, id, "invalid"));
     if (!own && this.isCliShared(target.kind, id)) {
       return this.opts.sharedLogin?.ready()
-        ? this.answered(target.kind, id, await probeClaudeUsage({ ...this.sharedCli(id), ...limits }))
+        ? this.answered(target.kind, id, marker, await probeClaudeUsage({ ...this.sharedCli(id), ...limits }))
         : null;
     }
     const plan = own || target.kind !== "claude_code" ? null : await planKeyOf(target.cwd);
@@ -3733,7 +3724,7 @@ export class AccountManager {
     const found = await (target.kind === "codex"
       ? probeCodexUsage(probe, this.usage.get(id))
       : probeClaudeUsage(probe));
-    return own ? found : this.answered(target.kind, id, found);
+    return this.answered(target.kind, id, marker, found);
   }
 
   /**
@@ -3742,59 +3733,156 @@ export class AccountManager {
    * then recovered from) and the account reads as signed in again. A sign-in another login really ended fails this
    * call too and stays signed out. Never for a token or a key, whose readings don't prove the sign-in.
    */
-  private async answered(kind: AccountKind, id: string, found: PlanUsage | null) {
-    if (found) await this.signedInAgain(kind, id);
+  private answered(kind: AccountKind, id: string, marker: string | undefined, found: PlanUsage | null) {
+    if (found && marker && this.refusalStamp(this.marker(kind, id, "invalid")) === marker) this.signedInAgain(kind, id);
     return found;
   }
 
-  private async signedInAgain(kind: AccountKind, id: string) {
-    if (!existsSync(this.marker(kind, id, "invalid"))) return;
-    await rm(this.marker(kind, id, "invalid"), { force: true }).catch(() => undefined);
-    this.knownLoggedIn.delete(id);
-    this.invalidate();
-    void this.refresh(true).catch(() => undefined);
+  private refusalStamp(file: string) {
+    try {
+      const st = lstatSync(file, { throwIfNoEntry: false });
+      if (st?.isFile() && st.size <= 2000) return `${st.ino}:${st.mtimeMs}:${st.ctimeMs}:${st.size}`;
+    } catch {
+      // An unreadable marker is not evidence of a successful login.
+    }
   }
 
-  /**
-   * Logins that refresh themselves and read as signed out, each tried again as its folder holds it now (`recheck`):
-   * one the provider takes reads as signed in again. Asked at the runner's start, every `SELF_CHECK_EVERY_MS`, and
-   * after each self-check that passed, so a refusal that was passing (another process's refresh, a sign-out an older runner
-   * marked while it couldn't check) ends by itself, not only when a person looks at its usage. Claude's own login for
-   * all agents only while its self-check passes.
-   */
+  /** Report the full snapshot with just this row updated. A partial list would remove other accounts on the server. */
+  reportAccount(kind: AccountKind, id: string, recovered = false) {
+    if (this.closed || !isAccountKind(kind) || !isAccountId(id)) return;
+    if (this.listing) this.reports.set(id, { kind, recovered: recovered || !!this.reports.get(id)?.recovered });
+    if (!this.cache) return;
+    const value = this.cache.value.slice();
+    this.updateRow(value, kind, id, recovered);
+    this.cache = { ...this.cache, value };
+    this.changed();
+  }
+
+  private updateRow(value: RunnerAccountInfo[], kind: AccountKind, id: string, recovered: boolean) {
+    const index = value.findIndex((a) => a.kind === kind && a.id === id);
+    const row = value[index];
+    if (row) {
+      const { signedOut: _old, statusUnknown: _unknown, codexModels: _models, ...info } = row;
+      try {
+        statSync(this.dirOf(kind, id));
+        const loggedIn = !existsSync(this.marker(kind, id, "invalid"));
+        if (!loggedIn || recovered) {
+          const signedOut = loggedIn ? undefined : this.signOutOf(kind, id);
+          value[index] = { ...info, loggedIn, ...(signedOut ? { signedOut } : {}) };
+          this.knownLoggedIn.set(id, loggedIn);
+        }
+      } catch (err) {
+        if (errnoCode(err) !== "ENOENT") return;
+        value.splice(index, 1);
+        this.knownLoggedIn.delete(id);
+      }
+    }
+  }
+
+  private signedInAgain(kind: AccountKind, id: string) {
+    const file = this.marker(kind, id, "invalid");
+    if (this.closed || !existsSync(file)) return;
+    try {
+      unlinkSync(file);
+    } catch {
+      return;
+    }
+    this.scheduleRecovery(kind, id, undefined);
+    this.reportAccount(kind, id, true);
+  }
+
+  private readonly pendingRecovery = new Map<string, { kind: AccountKind; id: string; at: number }>();
+  private recoveryTimer?: ReturnType<typeof setTimeout>;
+  private rechecking: Promise<void> | null = null;
+
+  private scheduleRecovery(kind: AccountKind, id: string, at: number | undefined) {
+    if (this.closed) return;
+    const file = this.marker(kind, id, "invalid");
+    if (at !== undefined) this.pendingRecovery.set(file, { kind, id, at });
+    else if (!this.pendingRecovery.delete(file)) return;
+    this.armRecovery();
+  }
+
+  /** Only the earliest refusal needs a timer. Re-arm after the last check, even if another came due during it. */
+  private armRecovery() {
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    if (this.closed || this.rechecking) return;
+    const [next] = [...this.pendingRecovery.values()].sort((a, b) => a.at - b.at);
+    if (!next) return;
+    this.recoveryTimer = setTimeout(
+      () => {
+        this.rechecking = this.recheckOne(next.kind, next.id).finally(() => this.recoveryDone());
+      },
+      Math.max(0, next.at - (this.opts.now ?? Date.now)()),
+    );
+    this.recoveryTimer.unref?.();
+  }
+
+  private recoveryDone() {
+    this.rechecking = null;
+    this.armRecovery();
+  }
+
+  /** Restore pending checks on start. A passing shared-login check can also make Claude eligible. */
   recheckSignedOut(only?: "claude_code"): Promise<void> {
-    this.rechecking ??= this.recheckAll(only).finally(() => {
-      this.rechecking = null;
-    });
+    if (this.closed) return Promise.resolve();
+    if (this.rechecking) return only ? this.rechecking.then(() => this.recheckSignedOut(only)) : this.rechecking;
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.rechecking = this.restoreRecovery(only).finally(() => this.recoveryDone());
     return this.rechecking;
   }
 
-  /** The `recheckSignedOut` running now: the runner's start and its first passing self-check share one. */
-  private rechecking: Promise<void> | null = null;
-
-  private async recheckAll(only?: "claude_code"): Promise<void> {
-    // Claude's last, its readiness read with no wait after it: a self-check passing while this runs either lands
-    // before that read or starts a run of its own.
+  private async restoreRecovery(only?: "claude_code") {
     for (const kind of ["codex", "grok", "claude_code"] as const) {
       if (only && only !== kind) continue;
       if (kind === "claude_code" && !this.opts.sharedLogin?.ready()) continue;
       const names = await readdir(path.join(this.opts.root, kind)).catch(() => [] as string[]);
       for (const name of names) {
+        if (this.closed) return;
         const id = name.endsWith(".invalid") ? name.slice(0, -".invalid".length) : "";
-        if (this.closed || !isAccountId(id) || this.logins.get(id)?.state === "waiting") continue;
-        if (kind === "claude_code" && !this.isCliShared(kind, id)) continue;
-        // One sign-in's user that can't be made must not keep the others from their check.
-        const check = await this.recheck(kind, id).catch(() => "skip" as const);
-        if (check === "skip" || check === "later" || !check?.ok) continue;
-        this.log(`account ${id.slice(0, 8)} (${kind}): signed out, but the login answered again: signed in`);
-        await this.signedInAgain(kind, id);
+        if (isAccountId(id)) await this.recheckOne(kind, id);
       }
+    }
+  }
+
+  private async recheckOne(kind: AccountKind, id: string) {
+    const file = this.marker(kind, id, "invalid");
+    this.pendingRecovery.delete(file);
+    try {
+      if (this.closed || !this.accountDir(kind, id) || this.lentTo(kind, id) !== null) return;
+      if (kind === "claude_code" && !this.isCliShared(kind, id)) return;
+      const marker = this.refusalStamp(file);
+      if (!marker) return;
+      // Keep the retry budget with the marker across restarts. Only parseAccountSignOut's fields go on the wire.
+      const state = readSmallJson(file, 2000) as { attempts?: number; retryAt?: number } | null;
+      const attempts = state?.attempts ?? 0;
+      const wait = RECOVERY_DELAYS[attempts];
+      if (!Number.isInteger(attempts) || !wait || (state === null && lstatSync(file).size !== 0)) return;
+      const now = (this.opts.now ?? Date.now)();
+      const due = state?.retryAt;
+      if (typeof due === "number" && Number.isFinite(due) && due > now) {
+        this.scheduleRecovery(kind, id, Math.min(due, now + wait));
+        return;
+      }
+      const check = await this.recheck(kind, id).catch(() => null);
+      if (this.closed || check === "skip" || check === "later" || !this.accountDir(kind, id)) return;
+      // A new sign-in or refusal during the probe owns the new marker.
+      if (this.refusalStamp(file) !== marker) return;
+      if (check?.ok) return this.signedInAgain(kind, id);
+      const delay = RECOVERY_DELAYS[attempts + 1];
+      const retryAt = delay && (this.opts.now ?? Date.now)() + delay;
+      writeJson(file, { ...parseAccountSignOut(state), attempts: attempts + 1, retryAt });
+      if (retryAt) this.scheduleRecovery(kind, id, retryAt);
+    } catch {
+      this.log(`account ${id.slice(0, 8)} (${kind}): could not check the refusal or save the retry time`);
     }
   }
 
   /** The runner is exiting: sign-ins in progress stop and their folders go. */
   async close() {
     this.closed = true;
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.pendingRecovery.clear();
     if (this.usageTimer) clearTimeout(this.usageTimer);
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;

@@ -5,7 +5,7 @@
  */
 import { connectLink } from "@agenteschat/client/lib/server";
 import { isEmail } from "@agenteschat/client/lib/text";
-import { Button, Checkbox, Field, Icon, InfoHint, Input, PixelSpinner, Segmented } from "@agenteschat/ui";
+import { Button, Field, Icon, Input, PixelSpinner, Segmented } from "@agenteschat/ui";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../../app";
@@ -71,7 +71,7 @@ export function RunHere({
   const [email, setEmail] = useState(
     start === "net" || start === "address" || start === "programs" ? "ana@example.com" : "",
   );
-  const [usage, setUsage] = useState(true);
+
   const [network, setNetwork] = useState(start === "net" || start === "address");
   const [place, setPlace] = useState<LocalPlace>(network ? "everywhere" : "here");
   const [way, setWay] = useState<ReachWay>(start === "address" ? { kind: "address", url: "" } : { kind: "tailscale" });
@@ -118,7 +118,6 @@ export function RunHere({
       if (local.installed === "app") {
         setPlace(local.reach ? "everywhere" : "here");
         if (local.way) setWay(local.way);
-        setUsage(local.usage);
       }
     };
     void inspect().catch(() => {
@@ -167,7 +166,6 @@ export function RunHere({
         ...(ask ? { name: who.name.trim(), email: who.email.trim() } : {}),
         place: where,
         ...(reachWay ? { way: reachWay } : {}),
-        usage,
       };
       setSetup({ steps: setupSteps(where), changes: [], activeAt: Date.now(), end: "running", way: reachWay });
       warned.current = false;
@@ -188,7 +186,7 @@ export function RunHere({
         else setSetup((s) => s && { ...s, end: "failed" });
       }
     },
-    [host, ask, usage, backToSteps],
+    [host, ask, backToSteps],
   );
   const startSetup = (where: LocalPlace, through?: ReachWay) => {
     if (status?.installed === "none") setPrograms({ where, through });
@@ -502,32 +500,10 @@ export function RunHere({
             {t("desktop.first.run.keepOpen")}
           </p>
           {ask && (
-            <>
-              <p className="dk-first__notice ac-iconline">
-                <Icon name="code" size={16} />
-                {t("desktop.first.run.commands")}
-              </p>
-              <div className="dk-first__check">
-                <label className="ac-iconline" htmlFor="here-usage">
-                  <span className="dk-first__glyph">
-                    <Checkbox
-                      id="here-usage"
-                      aria-describedby="here-usage-description"
-                      checked={usage}
-                      onCheckedChange={setUsage}
-                    />
-                  </span>
-                  {t("desktop.first.run.usage")}
-                </label>
-                <InfoHint
-                  id="here-usage-description"
-                  centred
-                  name={t("common.about", { label: t("desktop.first.run.usage") })}
-                >
-                  {t("desktop.here.usageText")}
-                </InfoHint>
-              </div>
-            </>
+            <p className="dk-first__notice ac-iconline">
+              <Icon name="code" size={16} />
+              {t("desktop.first.run.commands")}
+            </p>
           )}
         </div>
       </form>

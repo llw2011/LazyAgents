@@ -68,8 +68,7 @@ const {
 } = schema;
 
 export interface BridgeDeps extends CallsDeps {
-  gateway: Pick<ModelGateway, "complete" | "recordExternalUsage"> &
-    Partial<Pick<ModelGateway, "hasModelCredential">>;
+  gateway: Pick<ModelGateway, "complete" | "recordExternalUsage"> & Partial<Pick<ModelGateway, "hasModelCredential">>;
   /** The workspace's small, fast model for spoken answers; null: none it can call. */
   replyModel: (orgId: string) => Promise<string | null>;
   /** This server's own model for calls (`VOICE_REPLY_*`): the spoken answers and the recap, ahead of the workspace's. */

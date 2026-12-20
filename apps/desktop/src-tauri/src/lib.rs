@@ -14,6 +14,8 @@ mod app_icon;
 mod app_layer;
 mod background;
 mod bench;
+mod cache;
+mod call_float;
 mod cookies;
 mod cover;
 mod deep_link;
@@ -27,6 +29,7 @@ mod local_server;
 mod main_window;
 mod menus;
 mod notch;
+mod oauth_relay;
 mod ota;
 mod prepare;
 mod programs;
@@ -34,7 +37,10 @@ mod runners;
 #[cfg(target_os = "windows")]
 mod seen;
 mod servers;
+#[cfg(target_os = "windows")]
+mod snap;
 mod tailscale;
+mod title_bar;
 mod tray;
 mod vitals;
 mod window_state;
@@ -62,6 +68,15 @@ use runners::{RunnerInfo, Runners};
 /// else is the main window's app layer (ADR 0265).
 const WINDOWS: &[&str] = &["popover"];
 
+/// Send a shared update once. The local views listen with their web view label (host/tauri.ts).
+fn emit_to_views<S: Serialize + Clone>(app: &AppHandle, labels: &[&str], event: &str, payload: S) {
+    let _ = app.emit_filter(
+        event,
+        payload,
+        |target| matches!(target, tauri::EventTarget::Webview { label } if labels.contains(&label.as_str())),
+    );
+}
+
 /// When the popover last hid because it lost focus: a click on the tray icon blurs it first,
 /// and that same click must not open it again.
 struct PopoverClock(Mutex<Option<Instant>>);
@@ -71,6 +86,7 @@ struct AppInfo {
     version: String,
     os: &'static str,
     arch: &'static str,
+    renderer: &'static str,
     /// The system's own version where it is read (macOS: `15.1`).
     system: Option<String>,
     /// The line people copy: versions, and on Linux how it draws (graphics.rs).
@@ -93,7 +109,7 @@ pub(crate) const FORK_RELEASES: &str = "https://github.com/llw2011/LazyAgents/re
 
 /// The app's own builds ("Download version …" in Updates): only this fork's GitHub releases.
 fn is_app_download(url: &str) -> bool {
-    url.starts_with(FORK_RELEASES)
+    url == FORK_RELEASES.trim_end_matches('/') || url.starts_with(FORK_RELEASES)
 }
 
 /// The help pages on the docs site ("Which one to choose?", "How folders work"), whichever server it opens:
@@ -181,6 +197,8 @@ fn stop_children(app: &AppHandle) {
         std::thread::spawn(move || local_server::shutdown(&app))
     };
     app.state::<Runners>().shutdown_all();
+    cache::flush_on_quit();
+    window_state::flush_on_quit();
     let _ = server.join();
 }
 
@@ -386,13 +404,17 @@ fn relaunch_args(args: impl Iterator<Item = String>, reopened: bool) -> Vec<Stri
 }
 
 #[tauri::command]
-fn runners_list(runners: tauri::State<'_, Runners>) -> Vec<RunnerInfo> {
-    runners.list()
+async fn runners_list(app: AppHandle) -> Result<Vec<RunnerInfo>, String> {
+    // Spawning a child and writing its stdin can briefly hold the map lock. Never wait for it on the UI thread.
+    tauri::async_runtime::spawn_blocking(move || app.state::<Runners>().list()).await.map_err(|e| e.to_string())
 }
 
+/// Off the main thread: writing to a busy runner's stdin pipe must never stall the UI thread.
 #[tauri::command]
-fn runner_send(runners: tauri::State<'_, Runners>, home_id: String, line: String) -> Result<(), String> {
-    runners.send(&home_id, &line)
+async fn runner_send(app: AppHandle, home_id: String, line: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Runners>().send(&home_id, &line))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Off the main thread: it makes the home's folders and starts its runner.
@@ -427,7 +449,6 @@ pub(crate) fn open_link(app: &AppHandle, url: &str) -> Result<(), String> {
     if is_sign_in_url(url)
         || is_app_download(url)
         || is_help_page(url)
-        || is_phone_store(url)
         || programs::is_program_page(url)
     {
         return app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string());
@@ -571,6 +592,7 @@ async fn app_info(app: AppHandle) -> Result<AppInfo, String> {
         version: app.package_info().version.to_string(),
         os: std::env::consts::OS,
         arch: std::env::consts::ARCH,
+        renderer: graphics::renderer(),
         system: prepare::system_version(),
         details: graphics::details(&app),
     })
@@ -846,6 +868,8 @@ pub fn run() {
         .manage(main_window::HealthPublished::default())
         .manage(menus::Zoom::default())
         .manage(cover::Cover::default())
+        .manage(title_bar::Frame::default())
+        .manage(call_float::Floating::default())
         .manage(dock::Dock::default())
         .manage(menus::MenuParts::default())
         .manage(window_state::LastSaved::default())
@@ -921,6 +945,7 @@ pub fn run() {
             app_layer::layer_hide,
             app_layer::layer_state,
             app_layer::layer_painted,
+            title_bar::window_button,
             app_layer::layer_site_go,
             workspaces::workspaces_get,
             workspaces::site_fetch,
@@ -968,8 +993,14 @@ pub fn run() {
             // The server here first (its own homes start with the rest); nothing starts without homes (no
             // workspace lets its agents work on this computer yet).
             local_server::load(&handle);
-            app.state::<Runners>().start_all(&handle);
-            host_sync::start(&handle);
+            // Starting sidecars may block. Only rescan the homes this app already owns.
+            {
+                let handle = handle.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    handle.state::<Runners>().rescan(&handle);
+                    host_sync::start(&handle);
+                });
+            }
             // Every server's workspaces, for the site's menu and Preferences (ADR 0154).
             workspaces::start(&handle);
             main_window::stop_from_notices(&handle);
@@ -1070,18 +1101,23 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             }
         }
         WindowEvent::Focused(true) if window.label() == main_window::LABEL => {
+            health::set_active(true);
             main_window::focused(window.app_handle());
             // The window came back (maybe from System Settings): this computer's essentials again (ADR 0265 §7).
             always_on::on_front(window.app_handle());
+            title_bar::focused(window.app_handle(), true);
         }
         WindowEvent::Focused(false) if window.label() == main_window::LABEL => {
+            health::set_active(false);
             main_window::keep_lights(window.app_handle());
+            title_bar::focused(window.app_handle(), false);
         }
         WindowEvent::CloseRequested { api, .. } => {
             // The windows are made once and only hidden; quitting goes through "Quit". The main window goes to the
             // background (background.rs).
             api.prevent_close();
             if window.label() == main_window::LABEL {
+                health::set_active(false);
                 window_state::remember(window, false);
                 // Settings and sheets end with the window (a setup on screen too, `prepare.rs`); the first run stays
                 // in it, its setup going on (Cancel stops it), and opening the app brings it back.
@@ -1116,6 +1152,10 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
             window_state::remember(window, true);
             // Full screen in or out: the page's title bar keeps or drops the room for the buttons.
             main_window::fit_page(window.app_handle());
+        }
+        // Only macOS reports the scale change after the stale resize; on Windows it comes first, before the new size.
+        WindowEvent::ScaleFactorChanged { .. } if cfg!(target_os = "macos") && window.label() == main_window::LABEL => {
+            main_window::refit(window)
         }
         WindowEvent::ThemeChanged(theme) if window.label() == main_window::LABEL => {
             let color = main_window::backdrop(*theme);
@@ -1176,6 +1216,8 @@ mod tests {
         assert!(is_sign_in_url("https://claude.ai/oauth/authorize?client_id=x"));
         assert!(is_app_download("https://github.com/llw2011/LazyAgents/releases/download/v0.6.0/agentes_0.6.0_universal.dmg"));
         assert!(is_app_download("https://github.com/llw2011/LazyAgents/releases/tag/v0.6.0"));
+        assert!(is_app_download("https://github.com/llw2011/LazyAgents/releases"));
+        assert!(!is_app_download("https://github.com/llw2011/LazyAgents/releases-fake"));
         assert!(!is_app_download("https://agentes.example/api/desktop/download/0.6.0/agentes_0.6.0_universal.dmg"));
         assert!(!is_app_download("https://github.com/llw2011/LazyAgents.evil.com/releases/x"));
         assert!(!is_sign_in_url("https://claude.ai.evil.com/oauth/authorize?"));

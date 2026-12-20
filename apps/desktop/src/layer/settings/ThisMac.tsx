@@ -138,7 +138,6 @@ export const workspaceAccessId = (workspace: Home | PairTarget) =>
 export function workspacePlace(t: (key: string) => string, local: LocalServerStatus, server: string | null) {
   const where = serverPlace(local, server);
   if (where === "here") return t("desktop.prefs.thisMac.placeHere");
-  if (where === "cloud") return t("desktop.prefs.thisMac.placeCloud");
   return server ? serverName(server) : "";
 }
 

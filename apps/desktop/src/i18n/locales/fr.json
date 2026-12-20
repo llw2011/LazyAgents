@@ -269,7 +269,12 @@
       "here": "L'utiliser gratuitement sur ce {{device}}",
       "company": "Se connecter à un serveur",
       "foundTailnet": "LazyAgents est sur votre réseau",
-      "foundHere": "LazyAgents tourne sur ce {{device}}"
+      "foundHere": "LazyAgents tourne sur ce {{device}}",
+      "lead": "Votre équipe d'agents IA, qui travaille avec vous dans le chat.",
+      "hereText": "Vos données restent ici. Pas de compte cloud.",
+      "companyText": "Le vôtre ou celui de votre équipe, par son adresse.",
+      "install": "Vous l'installez sur un serveur ?",
+      "installLink": "Voir comment"
     },
     "run": {
       "flow": "Installation locale",
@@ -321,7 +326,8 @@
       "password": "Un mot de passe vous permet de vous connecter sur d’autres ordinateurs.",
       "open": "Ouvrir LazyAgents"
     },
-    "looking": "Recherche de LazyAgents sur ce {{device}}…"
+    "looking": "Recherche de LazyAgents sur ce {{device}}…",
+    "addLead": "Ceux que vous avez déjà restent ici, chacun avec sa propre connexion."
   },
   "reach": {
     "label": "Comment le téléphone et les collègues arrivent ici",
@@ -362,7 +368,8 @@
     "here": "Sur ce {{device}}",
     "box": "Sur un serveur ou un VPS",
     "goBox": "Voir comment l'installer",
-    "goConnect": "Se connecter"
+    "goConnect": "Se connecter",
+    "haveOneLink": "Se connecter par son adresse"
   },
   "install": {
     "title": "Installer sur un serveur ou un VPS",
@@ -372,10 +379,12 @@
     "copy": "Copier les instructions",
     "copied": "Instructions copiées",
     "text": "Pour installer LazyAgents sur un serveur ou un VPS (ou un ordinateur qui reste allumé, comme un Mac mini) :\n\n1. Sur le serveur, ouvrez le Terminal (ou connectez-vous en SSH) et collez ceci :\n{{command}}\n\n2. À la fin, un lien s'affiche. Envoyez-le-moi : il ouvre le workspace dans l'app.",
-    "releaseLead": "Téléchargez une version bêta. Connectez-vous à GitHub avec un compte ayant accès à ce dépôt.",
+    "releaseLead": "Téléchargez une version bêta.",
     "releases": "Voir les versions",
     "guideLead": "Suivez le guide, puis connectez-vous avec l’adresse ou le lien de votre installation.",
-    "guide": "Guide d’installation"
+    "guide": "Guide d’installation",
+    "lead": "Ça se fait une fois. Ensuite il tourne tout seul, même avec cette app fermée.",
+    "noLink": "Pas de lien ?"
   },
   "connect": {
     "title": "Se connecter à un workspace qui existe déjà",
@@ -406,7 +415,8 @@
     "certificate": "Le certificat de {{host}} n'est pas valide. Contactez la personne qui gère le serveur.",
     "notAgentes": "{{host}} n'est pas un serveur LazyAgents. Vérifiez l'adresse.",
     "serverTooOld": "{{host}} doit être mis à jour pour fonctionner avec cette app.",
-    "appTooOld": "Mettez l'app à jour pour utiliser {{host}}."
+    "appTooOld": "Mettez l'app à jour pour utiliser {{host}}.",
+    "addressHint": "Une adresse en https, ou son adresse Tailscale, qui se termine par .ts.net."
   },
   "here": {
     "title": "Préparons ce {{device}}",
@@ -486,7 +496,8 @@
     "notALink": "Ce lien ne vient pas d'un serveur LazyAgents.",
     "chipTailnet": "Tailscale",
     "chipHere": "Ce {{device}}",
-    "thisServer": "LazyAgents sur ce {{device}}"
+    "thisServer": "LazyAgents sur ce {{device}}",
+    "tailnetHelp": "Il est sur un réseau Tailscale : il ne s'ouvre que sur les appareils connectés à Tailscale avec le même compte."
   },
   "servers": {
     "title": "Serveurs",
@@ -608,7 +619,11 @@
     "keepAwake": "Ne se met pas en veille pendant le service",
     "keepAwakeText": "Ce {{device}} reste éveillé tant que LazyAgents tourne ici. Démarre LazyAgents pour le garder éveillé.",
     "keepOn": "Fait",
-    "keepOff": "Pas encore"
+    "keepOff": "Pas encore",
+    "stopNote": "L’arrêter coupe l’accès à tout le monde, téléphone compris.",
+    "failingWhy": "Les détails disent pourquoi : copiez-les pour qui vous aide, ou regardez les journaux.",
+    "installedVersion": "Version du paquet installé",
+    "internalVersion": "Version interne du serveur"
   },
   "pair": {
     "title": "Laisser les agents de {{org}} travailler sur ce {{device}} ?",
@@ -956,7 +971,9 @@
       "installerNote": "Ouvrez le fichier téléchargé : il installe la nouvelle version par-dessus l'ancienne.",
       "whatsNew": "Nouveautés de la {{version}}",
       "copyDetails": "Copier les détails du système",
-      "off": "Cette version ne peut pas se mettre à jour seule : elle a été compilée sans accès aux versions de ce fork. Téléchargez une version plus récente depuis la page des versions."
+      "off": "Cette version ne peut pas se mettre à jour seule : elle a été compilée sans accès aux versions de ce fork. Téléchargez une version plus récente depuis la page des versions.",
+      "lastCheck": "Dernière vérification : {{time}}",
+      "keepNote": "Vos serveurs et réglages sont conservés."
     },
     "activity": {
       "title": "Activité",

@@ -31,7 +31,7 @@ import {
 } from "@agenteschat/providers/cli-pins";
 import { GIT_BASH_PICK, gitBashPath } from "./cli-install";
 import { RunnerError } from "./errors";
-import { envValue, isExecutable, ownCommand, setCliPick, windowsShellLine } from "./executors";
+import { cliSpawn, envValue, isExecutable, ownCommand, setCliPick } from "./executors";
 
 /**
  * The one way this runner gets its coding CLIs (ADR 0228 §6). For each CLI the pin list names one version and each
@@ -135,8 +135,8 @@ export interface CliCopiesOptions {
   log: (line: string) => void;
   /** Whether a CLI is wanted here though no turn asks yet: an account of it on this computer. */
   inUse: (cli: PinCli) => boolean;
-  /** A copy started or stopped being the one to run: the CLIs and the accounts' models are looked at again. */
-  onChange: () => void;
+  /** A copy changed: refresh only that program, not every CLI or account. */
+  onChange: (cli: PinCli) => void;
   /** A fetch moved on (throttled), ended or failed: told to the server (`cli.fetch`). */
   onFetch: (cli: PinCli, state: CliFetchState) => void;
   /** Tests. */
@@ -158,7 +158,8 @@ export class CliCopies {
   private readonly platform: PinPlatform | null;
   private running: Promise<void> | null = null;
   private readonly fetching = new Map<PinCli, Promise<string>>();
-  private readonly failedAt = new Map<PinCli, number>();
+  private readonly failedAt = new Map<PinCli, { version: string; at: number }>();
+  private readonly ownPin = new Map<PinCli, string>();
   private readonly picked = new Map<PinCli, string | undefined>();
   private readonly states = new Map<PinCli, CliFetchState>();
 
@@ -219,17 +220,21 @@ export class CliCopies {
   }
 
   /** "Check again" finds a newly installed copy now without starting or waiting for unrelated downloads. */
-  async pickPrepared(): Promise<void> {
-    for (const cli of PIN_CLIS) {
-      if (this.preparedFolder(cli)) await this.look(cli);
+  async pickPrepared(only?: PinCli): Promise<void> {
+    for (const cli of only ? [only] : PIN_CLIS) {
+      if (this.preparedFolder(cli)) await this.look(cli, true);
     }
   }
 
-  /** Every CLI looked at (cheap until a fetch is due); one look at a time, never throws. */
+  /** Maintain wanted and previously managed copies, one pass at a time. */
   check(): Promise<void> {
     this.running ??= (async () => {
+      const folders = await readdir(path.join(this.opts.home, "clis"), { withFileTypes: true }).catch(() => []);
       for (const cli of PIN_CLIS) {
-        await this.look(cli).catch((err: unknown) =>
+        const managed =
+          !!this.preparedFolder(cli) ||
+          folders.some((f) => f.isDirectory() && f.name.startsWith(`${cli}-`) && !f.name.endsWith(".tmp"));
+        await this.look(cli, managed).catch((err: unknown) =>
           this.opts.log(`${cli}: ${err instanceof Error ? err.message : String(err)}`),
         );
       }
@@ -239,16 +244,23 @@ export class CliCopies {
     return this.running;
   }
 
-  private async look(cli: PinCli) {
+  private async look(cli: PinCli, managed: boolean) {
     const pin = this.pins[cli];
-    const own = await this.ownOf(cli);
-    if (own && ownCopyServes(pin, own.version)) return this.use(cli, undefined);
+    // Scheduled upkeep only serves configured tools and copies already managed here.
+    // A turn or sign-in uses ensure() for a newly requested tool.
+    if (!managed && !this.opts.inUse(cli)) return;
+    if (this.ownPin.get(cli) === pin.version || this.fetching.has(cli)) return;
     const file = this.file(cli);
     if (!file) return this.use(cli, undefined);
     if (isExecutable(file)) return this.use(cli, file);
-    if ((!own || this.opts.preparedHome) && !this.opts.inUse(cli)) return;
     const failed = this.failedAt.get(cli);
-    if (failed && this.now() - failed < RETRY_MS) return;
+    if (failed?.version === pin.version) {
+      // Retry the download, not the PATH probe. A turn or sign-in still checks a new local install.
+      if (this.now() - failed.at < RETRY_MS) return;
+    } else {
+      const own = await this.ownOf(cli);
+      if (own && ownCopyServes(this.pins[cli], own.version)) return this.use(cli, undefined);
+    }
     await this.use(cli, await this.fetchOnce(cli));
   }
 
@@ -259,6 +271,7 @@ export class CliCopies {
   async ensure(cli: PinCli, repair = false): Promise<void> {
     const own = await this.ownOf(cli);
     if (own && ownCopyServes(this.pins[cli], own.version)) return this.use(cli, undefined);
+    this.ownPin.delete(cli);
     const file = this.file(cli);
     if (!file) {
       if (own) return;
@@ -324,7 +337,7 @@ export class CliCopies {
           return file;
         })
         .catch((err: unknown) => {
-          this.failedAt.set(cli, this.now());
+          this.failedAt.set(cli, { version, at: this.now() });
           const reason = failureOf(err);
           this.opts.log(`${cli}: couldn't fetch ${version}: ${err instanceof Error ? err.message : String(err)}`);
           this.tell(cli, { state: "failed", version, reason });
@@ -344,7 +357,9 @@ export class CliCopies {
   }
 
   private async use(cli: PinCli, file: string | undefined) {
-    if (this.picked.has(cli) && this.picked.get(cli) === file) return;
+    if (file) this.ownPin.delete(cli);
+    else if (this.buildOf(cli)) this.ownPin.set(cli, this.pins[cli].version);
+    if (this.picked.get(cli) === file) return;
     this.picked.set(cli, file);
     // Its own files to start with, relative to the copy's folder (Cursor's Windows `index.js`).
     const prepared = file && this.preparedFolder(cli);
@@ -354,7 +369,7 @@ export class CliCopies {
     this.opts.log(
       file ? `${cli}: running the runner's own ${this.pins[cli].version}` : `${cli}: running the computer's own`,
     );
-    this.opts.onChange();
+    this.opts.onChange(cli);
     if (file && !prepared) await this.prune(cli, this.folder(cli));
   }
 
@@ -536,22 +551,22 @@ function withKept(builtIn: CliPins, file: string): CliPins {
 
 /** `file --version`'s first line, or null when it doesn't answer. */
 function versionOf(file: string, launch: string[] = []): Promise<string | null> {
-  return new Promise((resolve) => {
-    const args = [...launch, "--version"];
-    const cmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(file) ? windowsShellLine(file, args) : null;
+  // Use the absolute path so a runner-managed pick never stands in for the person's copy.
+  const run = cliSpawn([file], [...launch, "--version"]);
+  return new Promise<string | null>((resolve) => {
     execFile(
-      cmd?.file ?? file,
-      cmd?.args ?? args,
+      run.file,
+      run.args,
       {
         timeout: 8000,
         encoding: "utf8",
         windowsHide: true,
-        windowsVerbatimArguments: !!cmd,
-        env: { ...process.env, ...CLI_NO_SELF_UPDATE, ...cmd?.env },
+        windowsVerbatimArguments: run.windowsVerbatimArguments,
+        env: { ...process.env, ...CLI_NO_SELF_UPDATE, ...run.env },
       },
       (err, stdout) => resolve(err ? null : (stdout.trim().split("\n")[0] ?? null)),
     );
-  });
+  }).catch(() => null);
 }
 
 /**

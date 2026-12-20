@@ -56,9 +56,7 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
   useEffect(() => () => audio.current?.pause(), []);
   if (!on) return null;
   const isFollowingGlobal = !agent.voiceId || agent.voiceSource !== "chosen";
-  const current = isFollowingGlobal
-    ? "__global__"
-    : (listedVoiceId(voices.data ?? [], agent.voiceId) ?? "__global__");
+  const current = isFollowingGlobal ? "__global__" : (listedVoiceId(voices.data ?? [], agent.voiceId) ?? "__global__");
   const label = (id: string) => {
     const raw = voices.data?.find((item) => item.id === id)?.word;
     if (raw && !(CALL_VOICE_WORDS as readonly string[]).includes(raw)) return raw;
@@ -80,8 +78,8 @@ export function VoiceCallsCard({ agent, editable }: { agent: Agent; editable: bo
   };
   const globalRaw = ttsConfig.data?.defaultVoice ?? "";
   const globalVoiceId =
-    (voices.data ?? []).find((v) => v.id === globalRaw || (Boolean(globalRaw) && v.id.endsWith(`__${globalRaw}`)))?.id ??
-    null;
+    (voices.data ?? []).find((v) => v.id === globalRaw || (Boolean(globalRaw) && v.id.endsWith(`__${globalRaw}`)))
+      ?.id ?? null;
   const globalVoiceLabel = globalVoiceId ? label(globalVoiceId) : globalRaw;
   const look: CallLook = agent.callLook ?? "calm";
   return (

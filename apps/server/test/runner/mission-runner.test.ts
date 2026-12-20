@@ -16,8 +16,6 @@ import {
   codexCandidates,
   detectExecutors,
   EXECUTORS_EXIT_STRIKES,
-  EXECUTORS_RETRY_MS,
-  EXECUTORS_TTL_MS,
   newerVersion,
   resolveCommand,
   versionLine,
@@ -87,15 +85,16 @@ test("protocol 7: hello carries the coding CLIs found; detection is best effort 
     found: { claude: { version: "2.1.300 (Claude Code)" } },
     unsure: false,
   });
-  let now = 0;
-  const cached = cachedExecutors({ now: () => now, run });
+  calls.length = 0;
+  const cached = cachedExecutors({ run });
+  expect(cached()).toEqual({});
+  expect(calls).toEqual([]);
+  await Promise.all([cached.ready(), cached.ready()]);
+  const first = [...calls];
+  expect(first.filter((c) => c === "claude")).toHaveLength(2);
+  cached();
   await cached.ready();
-  cached();
-  // `claude --version`, (protocol 8) `claude auth status` and (protocol 110) its models' listing per look.
-  expect(calls.filter((c) => c === "claude")).toHaveLength(6);
-  now = EXECUTORS_TTL_MS;
-  cached();
-  await waitFor(() => calls.filter((c) => c === "claude").length === 9);
+  expect(calls).toEqual(first);
 });
 
 test("detection: an install during the startup look is visible on the first check afterwards", async () => {
@@ -118,11 +117,11 @@ test("detection: an install during the startup look is visible on the first chec
   expect(checks).toBe(2);
 });
 
-test("detection: fresh() looks now, before the TTL, and finds a CLI installed since", async () => {
+test("detection: fresh() looks on request, and finds a CLI installed since", async () => {
   let installed = false;
   const run = (command: string) =>
     command === "codex" && installed ? { status: 0, stdout: "codex-cli 0.80.0\n" } : { ...NOT_FOUND };
-  const cached = cachedExecutors({ now: () => 0, run });
+  const cached = cachedExecutors({ run });
   expect(await cached.ready()).toEqual({});
   installed = true;
   expect(cached()).toEqual({});
@@ -268,53 +267,97 @@ test.skipIf(!posix)(
   },
 );
 
-test("cache: an unsure look is retried soon, never kept for the TTL; hello never waits on a look", async () => {
-  let now = 0;
-  let answer: (command: string) => object = () => ({ ...TIMED_OUT });
-  let release: () => void = () => {};
-  let gate = Promise.resolve();
-  let looks = 0;
-  const run = async (command: string) => {
-    if (command === "claude") looks++;
-    await gate;
-    return answer(command) as { status: number | null; stdout: string };
-  };
-  const changes: unknown[] = [];
+test("inventory: a saved snapshot survives passive reads and reconnects; a failed check does not spawn a retry", async () => {
   const home = tempDir("executors-");
   dirs.push(home);
   const file = path.join(home, "executors.json");
-  writeFileSync(file, JSON.stringify({ codex: { version: "codex-cli 0.80.0" }, bogus: { version: "x" } }));
-  const cached = cachedExecutors({ now: () => now, run, file, onChange: (found) => changes.push(found) });
-  // The first look hangs: the list kept on disk comes back at once (as `hello` would carry it).
-  gate = new Promise((r) => {
-    release = r;
+  const good = { codex: { version: "codex-cli 0.80.0" } };
+  writeFileSync(file, JSON.stringify({ ...good, bogus: { version: "x" } }));
+  const calls: string[] = [];
+  const cached = cachedExecutors({
+    file,
+    run: (bin) => {
+      calls.push(bin);
+      return TIMED_OUT;
+    },
   });
-  expect(cached()).toEqual({ codex: { version: "codex-cli 0.80.0" } });
-  release();
-  // Everything timed out: the kept list stands, nothing changed.
+  expect(await cached.ready()).toEqual(good);
+  expect(calls).toEqual([]);
+  expect(await cached.fresh("codex")).toEqual(good);
+  expect(calls).toEqual(["codex"]);
+  expect(cached()).toEqual(good);
   await cached.ready();
-  await waitFor(() => looks === 1);
-  await Bun.sleep(5);
-  expect(cached()).toEqual({ codex: { version: "codex-cli 0.80.0" } });
-  expect(changes).toEqual([]);
-  // Retried after `EXECUTORS_RETRY_MS`, not the TTL.
-  answer = (c) =>
-    c === "claude"
-      ? { status: 0, stdout: "2.1.300\n" }
-      : c === "codex"
-        ? { status: 0, stdout: "codex-cli 0.80.0\n" }
-        : { ...NOT_FOUND };
-  now = EXECUTORS_RETRY_MS;
-  cached();
-  await waitFor(() => changes.length === 1);
-  expect(cached()).toMatchObject({ claude: { version: "2.1.300" }, codex: { version: "codex-cli 0.80.0" } });
-  expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ claude: { version: "2.1.300" } });
-  // A sure look is kept for the TTL.
-  const before = looks;
-  now += EXECUTORS_RETRY_MS;
-  cached();
-  await Bun.sleep(5);
-  expect(looks).toBe(before);
+  await Bun.sleep(1);
+  expect(calls).toEqual(["codex"]);
+});
+
+test("inventory: a targeted installation check updates only that CLI, preserving other entries and errors", async () => {
+  const home = tempDir("executors-");
+  dirs.push(home);
+  const file = path.join(home, "executors.json");
+  const previous = { antigravity: { version: "1.5.12" }, broken: { grok: "failed" } };
+  writeFileSync(file, JSON.stringify(previous));
+  const calls: string[] = [];
+  const cached = cachedExecutors({
+    file,
+    run: (bin) => {
+      calls.push(bin);
+      return { status: 0, stdout: "codex-cli 0.80.0" };
+    },
+  });
+  expect(await cached.fresh("codex")).toEqual({ ...previous, codex: { version: "codex-cli 0.80.0" } });
+  expect(calls).toEqual(["codex"]);
+  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(cached());
+});
+
+test("inventory: a targeted check after an install cannot reuse a probe started before the install", async () => {
+  let version = "0.1.0";
+  let resume!: () => void;
+  let started!: () => void;
+  const gate = new Promise<void>((r) => {
+    resume = r;
+  });
+  const began = new Promise<void>((r) => {
+    started = r;
+  });
+  const commands: string[] = [];
+  const cached = cachedExecutors({
+    run: async (bin) => {
+      commands.push(bin);
+      if (bin !== "codex") return NOT_FOUND;
+      const observed = version;
+      started();
+      await gate;
+      return { status: 0, stdout: `codex-cli ${observed}` };
+    },
+  });
+  const first = cached.ready();
+  await began;
+  version = "0.2.0";
+  const installed = cached.fresh("codex");
+  resume();
+  expect((await first).codex?.version).toBe("codex-cli 0.1.0");
+  expect((await installed).codex?.version).toBe("codex-cli 0.2.0");
+  expect(commands.filter((bin) => bin === "agy")).toHaveLength(1);
+});
+
+test("a single-tool check on a new install never runs unrelated CLIs", async () => {
+  const commands: string[] = [];
+  const cache = cachedExecutors({
+    run: (bin) => {
+      commands.push(bin);
+      return NOT_FOUND;
+    },
+  });
+  await cache.fresh("codex");
+  expect(commands).toEqual(["codex"]);
+  expect(cache.known).toBe(false);
+});
+
+test("inventory: an inconclusive first look is not a confirmed empty list", async () => {
+  const cached = cachedExecutors({ run: () => TIMED_OUT });
+  await cached.ready();
+  expect(cached.known).toBe(false);
 });
 
 test("permission profile: work allows git, tests and builds; every push asks the prompt tool; merges and deploys are denied", () => {

@@ -263,9 +263,9 @@ import {
   heldReplyRead,
   type LearnSignal,
   localPathsCited,
+  readReturns,
   repeatedCalls,
   reportRunFailure,
-  returnIsPause,
   shownNudge,
   type TurnEndDecision,
   toolsNamed,
@@ -303,7 +303,7 @@ import { type Feedback, queueFeedback } from "./feedback";
 import type { PendingFeedbackOffer } from "./feedback-offers";
 import { deliverySummary } from "./first-delivery";
 import { cancelRunReturns, comesBackHere, FOLLOW_UP_TOOL, runReturns, wakesLater } from "./follow-through";
-import { cutText, hasQuestionMark, withoutShown } from "./format";
+import { cutText, dropRestated, hasQuestionMark, withoutShown } from "./format";
 import type { ModelGateway } from "./gateway";
 import { type CodeSetup, codeStart } from "./git/machine";
 import { agentRepositoryList, repositoriesPrompt } from "./git/repos";
@@ -781,7 +781,7 @@ export interface Transcript {
   held?: string;
   /**
    * Its last message was a reply judged `untried` and posted at once (`shownNudge`): the next words go out below it,
-   * unless they only say there is nothing to add (`heldWords`).
+   * unless they only restate it or say there is nothing to add (`heldWords`).
    */
   addsTo?: true;
   /**
@@ -1072,7 +1072,7 @@ export interface Transcript {
     cause?: "restart" | "plan_limit";
   };
   /**
-   * A routine's run whose computer turn stopped with an error after tools ran was sent on once in its session, as a
+   * A routine's run whose computer turn stopped after native file reads was sent on once in its session, as a
    * dropped computer's turn is: a second such end fails it silently, as every background run's failure (ADR 0053 §5).
    */
   routineResumed?: true;
@@ -7043,9 +7043,20 @@ async function executeRunInner(
                 ? { code: error.code, message: error.message }
                 : { code: "brain_failed", message: error instanceof Error ? error.message : String(error) };
             const names = [...new Set(executed.map((c) => c.name))];
-            // Nobody asks a routine's run again: cut once, it goes on in its session like a dropped computer's turn
-            // (a runner still holding the turn hands it over, its calls wait meanwhile on `bridge.reconnecting`).
-            if (machineId && run.background && !transcript.routineResumed && (await routineOfRun(db, run))) {
+            // A prompt cannot prevent repeating a write. Only resume a routine after native file reads,
+            // never shell commands, bridge tools (even with the same name), or an unknown failure.
+            if (
+              machineId &&
+              run.background &&
+              !transcript.routineResumed &&
+              turnPlan.kind === "claude_code" &&
+              error instanceof BrainFailure &&
+              RECOVERY_FAILURES.has(error.code) &&
+              names.every(
+                (name) => ["Read", "Glob", "Grep", "LS"].includes(name) && !turnTools.some((t) => t.name === name),
+              ) &&
+              (await routineOfRun(db, run))
+            ) {
               transcript.routineResumed = true;
               await addRunStep(db, run, "error", {
                 reason: "brain_interrupted",
@@ -7290,7 +7301,9 @@ async function executeRunInner(
       // A computer brain's turn with nothing to say (its tools ran through the bridge) adds no empty message.
       if (result.content.length > 0) transcript.messages.push({ role: "assistant", content: result.content });
       // Text before tool calls is narration of the work: kept on the model call's step for its activity, never live.
-      const turnText = dropSquashedEcho(`${transcript.cutReply ?? ""}${textOf(result.content)}`.trim());
+      const joined = dropSquashedEcho(`${transcript.cutReply ?? ""}${textOf(result.content)}`.trim());
+      const turnText =
+        isComputerBrain(turnPlan.kind) && executedNow.length > 0 ? dropRestated(joined, deltas.lastText()) : joined;
       // Text it wrote before its calls, without the line it said on the way in the same response (`say_now`).
       const lines = result.toolCalls.filter((c) => isSayNow(c.name));
       // Notes its API kept apart (Claude's progress updates, a reasoning summary) narrate the same work.
@@ -7909,6 +7922,7 @@ async function executeRunInner(
         state,
         kind: betweenAgents ? "agents_dm" : "conversation",
         relayed,
+        waitsForChoice: t.artifacts?.some((a) => a.waitsForChoice === true),
         openRequest,
         namedTools,
         localPaths,
@@ -7926,17 +7940,20 @@ async function executeRunInner(
           (plan.missionId ? await missionAsksPerson(db, plan.missionId) : false) ||
           wakesLater(db, run, (t as { detachedWaits?: { waitId: string }[] }).detachedWaits),
         returns: () => runReturns(db, run),
-        isPause: checker
-          ? async (returns) =>
-              returnIsPause(checker, {
+        readReturns: checker
+          ? async (returns) => {
+              const [gathered, recent] = await Promise.all([judging.gather(), recentMessages()]);
+              return readReturns(checker, {
                 orgId: run.orgId,
                 agentId: run.agentId,
                 runId: run.id,
                 request,
                 reply: judged,
                 returns,
-                tried: (await judging.gather()).tried,
-              })
+                tried: gathered.tried,
+                recent,
+              });
+            }
           : null,
         comesBack: () => comesBackHere(db, run),
         prepare: () => void judging.gather().catch(() => {}),
@@ -8017,6 +8034,7 @@ async function executeRunInner(
         tool_names: "tool_names",
         local_paths: "local_paths",
         pause: "pause",
+        meanwhile: "meanwhile",
       }[decision.rule];
       const { nudge: _, ...recorded } = { ...decision, count: t.continuation.count };
       later(() =>
@@ -8036,7 +8054,8 @@ async function executeRunInner(
         // only what that adds goes out below it. In an agents' DM, where nobody waits on it, it is held back (`held`):
         // it reads as unseen, and goes out if nothing better comes.
         const shown = decision.rule === "untried" && !betweenAgents;
-        if (decision.rule === "untried" && !shown) t.held = text;
+        // A reply beside a return of its own waits for the work it goes on with now (`RETURN_MEANWHILE_NUDGE`).
+        if ((decision.rule === "untried" && !shown) || decision.rule === "meanwhile") t.held = text;
         // A check that couldn't run says so in its own nudge (`uncheckedNudge`).
         const nudge = shown
           ? shownNudge(decision.nudge)
@@ -8050,11 +8069,13 @@ async function executeRunInner(
         // Nor a secret asked in the chat (ADR 0109 addendum).
         // Nor a result it claims that no call produced (ADR 0167).
         // Nor a reply naming its tools to a person, nor one citing files on its computer, which nobody else can open.
-        // Nor one announcing when it comes back to work it goes on with now (`pause`).
+        // Nor one announcing when it comes back to work it goes on with now (`pause`), nor one beside its return
+        // (`meanwhile`): what the rest adds goes out with it.
         if (
           decision.rule === "decision" ||
           decision.rule === "answer" ||
           (decision.rule === "untried" && !shown) ||
+          decision.rule === "meanwhile" ||
           decision.rule === "secret" ||
           decision.rule === "unbacked" ||
           decision.rule === "tool_names" ||
@@ -9184,7 +9205,7 @@ function takeMemoryUpdates(t: Transcript): Record<string, unknown> | undefined {
   if (textOnly) meta.filesTextOnly = true;
   if (toolOff) meta.toolOff = toolOff;
   if (updates.length > 0) meta.memoryUpdates = updates;
-  if (files.length > 0) meta.artifacts = files;
+  if (files.length > 0) meta.artifacts = files.map(({ waitsForChoice: _, ...file }) => file);
   if (link) meta.missionLink = link;
   if (suggestion) meta.codeSuggestion = suggestion;
   if (consulted.length > 0) meta.consulted = consulted;

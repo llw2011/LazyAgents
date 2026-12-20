@@ -323,20 +323,20 @@ enum Reply {
 /// The page a return not armed here shows, by the browser's first language this app speaks (English otherwise): the
 /// address is the way on, pasted in agentes.chat's dialog. In the 14 languages of packages/i18n.
 const NOT_HERE: [(&str, &str); 14] = [
-    ("en", "Copy this page's address and paste it in agentes.chat to finish connecting."),
-    ("pt", "Copie o endereço desta página e cole no agentes.chat para terminar de conectar."),
-    ("de", "Kopiere die Adresse dieser Seite und füge sie in agentes.chat ein, um die Verbindung abzuschließen."),
-    ("es", "Copia la dirección de esta página y pégala en agentes.chat para terminar de conectar."),
-    ("fr", "Copie l'adresse de cette page et colle-la dans agentes.chat pour terminer la connexion."),
-    ("id", "Salin alamat halaman ini dan tempel di agentes.chat untuk menyelesaikan koneksi."),
-    ("it", "Copia l'indirizzo di questa pagina e incollalo in agentes.chat per completare la connessione."),
-    ("ja", "このページのアドレスをコピーして agentes.chat に貼り付け、接続を完了してください。"),
-    ("ko", "이 페이지의 주소를 복사해 agentes.chat에 붙여 넣으면 연결이 끝납니다."),
-    ("nl", "Kopieer het adres van deze pagina en plak het in agentes.chat om het verbinden af te ronden."),
-    ("pl", "Skopiuj adres tej strony i wklej go w agentes.chat, aby dokończyć łączenie."),
-    ("ru", "Скопируйте адрес этой страницы и вставьте его в agentes.chat, чтобы завершить подключение."),
-    ("tr", "Bağlantıyı bitirmek için bu sayfanın adresini kopyalayıp agentes.chat'e yapıştır."),
-    ("zh", "复制此页面的地址，粘贴到 agentes.chat 中以完成连接。"),
+    ("en", "Copy this page's address and paste it in LazyAgents to finish connecting."),
+    ("pt", "Copie o endereço desta página e cole no LazyAgents para terminar de conectar."),
+    ("de", "Kopiere die Adresse dieser Seite und füge sie in LazyAgents ein, um die Verbindung abzuschließen."),
+    ("es", "Copia la dirección de esta página y pégala en LazyAgents para terminar de conectar."),
+    ("fr", "Copie l'adresse de cette page et colle-la dans LazyAgents pour terminer la connexion."),
+    ("id", "Salin alamat halaman ini dan tempel di LazyAgents untuk menyelesaikan koneksi."),
+    ("it", "Copia l'indirizzo di questa pagina e incollalo in LazyAgents per completare la connessione."),
+    ("ja", "このページのアドレスをコピーして LazyAgents に貼り付け、接続を完了してください。"),
+    ("ko", "이 페이지의 주소를 복사해 LazyAgents에 붙여 넣으면 연결이 끝납니다."),
+    ("nl", "Kopieer het adres van deze pagina en plak het in LazyAgents om het verbinden af te ronden."),
+    ("pl", "Skopiuj adres tej strony i wklej go w LazyAgents, aby dokończyć łączenie."),
+    ("ru", "Скопируйте адрес этой страницы и вставьте его в LazyAgents, чтобы завершить подключение."),
+    ("tr", "Bağlantıyı bitirmek için bu sayfanın adresini kopyalayıp LazyAgents'e yapıştır."),
+    ("zh", "复制此页面的地址，粘贴到 LazyAgents 中以完成连接。"),
 ];
 
 /// `NOT_HERE`'s line for an `Accept-Language` value: its first language this app speaks.

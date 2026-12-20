@@ -121,6 +121,42 @@ export const firstOf = (items: string[], max: number) =>
  */
 export const hasQuestionMark = (text: string) => /[?？؟¿]/.test(text);
 
+/** Words of four letters or more, lowercased: what two paragraphs that say the same thing share. */
+const longWords = (text: string) => new Set(text.toLowerCase().match(/\p{L}[\p{L}\p{N}'’-]{3,}/gu) ?? []);
+
+/** The label a paragraph opens with ("Current:", "**After:**", "Option B:"), lowercased; none for plain prose. */
+const labelOf = (paragraph: string) =>
+  paragraph
+    .match(/^\s*(?:\*\*|__)?([\p{L}\p{N}][\p{L}\p{N} '’-]{0,30}?)(?:\*\*|__)?\s*[:：](?:\*\*|__)?\s*/u)?.[1]
+    ?.toLowerCase();
+
+/**
+ * A reply that says the same thing twice: a computer brain's turn joins what it wrote before a call with what it wrote
+ * after, and after the call it often restates the first in full. A prose paragraph and the next one, at least as long,
+ * that share nearly all their words both ways are one said twice: the earlier is dropped. Both ways, so parallel
+ * paragraphs (two environments, two options written alike) both stay. A labeled paragraph whose next one doesn't open
+ * with the same label is a pair put side by side on purpose ("Current:" then "Suggested:"), however alike: both stay.
+ * Code is left as it is.
+ */
+export function dropRestated(text: string, last: string): string {
+  // Only compare across a known call boundary. Similar paragraphs in the answer itself are intentional.
+  if (!last || !text.endsWith(`\n\n${last}`) || text.includes("```")) return text;
+  const earlier = text.slice(0, -last.length - 2);
+  const start = earlier.lastIndexOf("\n\n");
+  const p = earlier.slice(start < 0 ? 0 : start + 2);
+  const next = last.split(/\n\s*\n/, 1)[0];
+  if (!next || next.length < p.length || labelOf(p) !== labelOf(next)) return text;
+  // Word overlap ignores numbers, short negations and the structure of code and lists.
+  const structured = /^\s*[-*+>|#]|[\p{N}`]|:\/\/|\b(?:no|not|never|without|cannot|não)\b|n['’]t\b/imu;
+  if (structured.test(p) || structured.test(next)) return text;
+  const mine = longWords(p);
+  if (mine.size < 6) return text;
+  const theirs = longWords(next);
+  let shared = 0;
+  for (const w of mine) if (theirs.has(w)) shared++;
+  return shared >= 0.8 * Math.max(mine.size, theirs.size) ? earlier.slice(0, -p.length) + last : text;
+}
+
 /** A person's first name, from their whole name. */
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 

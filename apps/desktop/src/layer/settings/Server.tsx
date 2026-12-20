@@ -641,7 +641,7 @@ function PhonePanel({ signIn, tailscale }: { signIn: ShownSignIn; tailscale: boo
   const { t } = useTranslation();
   const host = useHost();
   const now = useSecond(signIn.link !== null);
-  const stores = phoneStores(false);
+  const stores = phoneStores();
   const left = elapsedClock(signIn.endsAt - now);
   return (
     <div className="dk-sx__device">

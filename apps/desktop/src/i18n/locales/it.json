@@ -269,7 +269,12 @@
       "here": "Usalo gratis su questo {{device}}",
       "company": "Accedi a un server",
       "foundTailnet": "LazyAgents è sulla tua rete",
-      "foundHere": "LazyAgents è in esecuzione su questo {{device}}"
+      "foundHere": "LazyAgents è in esecuzione su questo {{device}}",
+      "lead": "Il tuo team di agenti IA, che lavora con te nella chat.",
+      "hereText": "I tuoi dati restano qui. Nessun account cloud.",
+      "companyText": "Tuo o del tuo team, dal suo indirizzo.",
+      "install": "Lo installi su un server?",
+      "installLink": "Scopri come"
     },
     "run": {
       "flow": "Configurazione locale",
@@ -321,7 +326,8 @@
       "password": "Con una password puoi accedere da altri computer.",
       "open": "Apri LazyAgents"
     },
-    "looking": "Cerco LazyAgents su questo {{device}}…"
+    "looking": "Cerco LazyAgents su questo {{device}}…",
+    "addLead": "Quelli che hai già restano qui, ognuno con il suo accesso."
   },
   "reach": {
     "label": "Come arrivano qui il telefono e i colleghi",
@@ -362,7 +368,8 @@
     "here": "Su questo {{device}}",
     "box": "Su un server o VPS",
     "goBox": "Vedi come installarlo",
-    "goConnect": "Collegati"
+    "goConnect": "Collegati",
+    "haveOneLink": "Accedi dal suo indirizzo"
   },
   "install": {
     "title": "Installa su un server o VPS",
@@ -372,10 +379,12 @@
     "copy": "Copia le istruzioni",
     "copied": "Istruzioni copiate",
     "text": "Per installare LazyAgents su un server o VPS (o su un computer che resta sempre acceso, come un Mac mini):\n\n1. Sul server, apri il Terminale (o collegati via SSH) e incolla questo:\n{{command}}\n\n2. Alla fine compare un link. Mandamelo: apre il workspace nell'app.",
-    "releaseLead": "Scarica una versione beta. Accedi a GitHub con un account che ha accesso a questo repository.",
+    "releaseLead": "Scarica una versione beta.",
     "releases": "Vedi le versioni",
     "guideLead": "Segui la guida, poi collegati usando l’indirizzo o il link della tua installazione.",
-    "guide": "Guida all’installazione"
+    "guide": "Guida all’installazione",
+    "lead": "Si fa una volta. Poi continua da solo, anche con questa app chiusa.",
+    "noLink": "Niente link?"
   },
   "connect": {
     "title": "Accedi a un workspace che esiste già",
@@ -406,7 +415,8 @@
     "certificate": "Il certificato di {{host}} non è valido. Parlane con chi gestisce il server.",
     "notAgentes": "{{host}} non è un server LazyAgents. Controlla l'indirizzo.",
     "serverTooOld": "{{host}} ha bisogno di un aggiornamento per funzionare con questa app.",
-    "appTooOld": "Aggiorna l'app per usare {{host}}."
+    "appTooOld": "Aggiorna l'app per usare {{host}}.",
+    "addressHint": "Un indirizzo con https, oppure il suo indirizzo Tailscale, che finisce con .ts.net."
   },
   "here": {
     "title": "Prepariamo questo {{device}}",
@@ -486,7 +496,8 @@
     "notALink": "Questo link non proviene da un server LazyAgents.",
     "chipTailnet": "Tailscale",
     "chipHere": "Questo {{device}}",
-    "thisServer": "LazyAgents su questo {{device}}"
+    "thisServer": "LazyAgents su questo {{device}}",
+    "tailnetHelp": "È su una rete Tailscale: si apre solo sui dispositivi connessi a Tailscale con lo stesso account."
   },
   "servers": {
     "title": "Server",
@@ -608,7 +619,11 @@
     "keepAwake": "Non va in stop mentre serve",
     "keepAwakeText": "Questo {{device}} resta sveglio mentre LazyAgents è attivo qui. Avvia LazyAgents per tenerlo sveglio.",
     "keepOn": "Fatto",
-    "keepOff": "Non ancora"
+    "keepOff": "Non ancora",
+    "stopNote": "Fermarlo toglie l’accesso a tutti, anche dal telefono.",
+    "failingWhy": "I dettagli dicono perché: copiali per chi ti aiuta, oppure guarda i log.",
+    "installedVersion": "Versione del pacchetto installato",
+    "internalVersion": "Versione interna del server"
   },
   "pair": {
     "title": "Permettere agli agenti di {{org}} di lavorare su questo {{device}}?",
@@ -956,7 +971,9 @@
       "installerNote": "Apri il file scaricato: installa la nuova versione sopra la vecchia.",
       "whatsNew": "Novità della {{version}}",
       "copyDetails": "Copia i dettagli di sistema",
-      "off": "Questa build non può aggiornarsi da sola: è stata creata senza accesso alle release di questo fork. Scarica una versione più recente dalla pagina delle release."
+      "off": "Questa build non può aggiornarsi da sola: è stata creata senza accesso alle release di questo fork. Scarica una versione più recente dalla pagina delle release.",
+      "lastCheck": "Ultimo controllo: {{time}}",
+      "keepNote": "I tuoi server e le impostazioni restano."
     },
     "activity": {
       "title": "Attività recenti",

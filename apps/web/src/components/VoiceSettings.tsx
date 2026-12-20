@@ -13,6 +13,7 @@ import {
 import { errorText } from "@agenteschat/client/lib/errors";
 import { formatBytes } from "@agenteschat/client/lib/files";
 import { can } from "@agenteschat/client/lib/permissions";
+import { providerLabel } from "@agenteschat/client/lib/providers";
 import {
   Button,
   Card,
@@ -461,10 +462,14 @@ const TTS_SERVER_ENGINES: { id: "voxcpm2" | "openai_compat"; name: string; place
   { id: "openai_compat", name: "OpenAI 兼容 TTS (/v1/audio/speech)", placeholder: "http://tts:8000/v1" },
 ];
 
-const TTS_CLOUD_PROVIDERS: { id: "google_gemini" | "openai_realtime"; name: string; voices: string[] }[] = [
+const TTS_CLOUD_PROVIDERS = [
   { id: "google_gemini", name: "Google AI Studio (Gemini TTS)", voices: ["Kore", "Zephyr", "Puck", "Aoede", "Fenrir"] },
-  { id: "openai_realtime", name: "OpenAI (Realtime TTS)", voices: ["coral", "alloy", "ash", "ballad", "sage", "shimmer", "verse"] },
-];
+  {
+    id: "openai_realtime",
+    name: "OpenAI (Realtime TTS)",
+    voices: ["coral", "alloy", "ash", "ballad", "sage", "shimmer", "verse"],
+  },
+] as const;
 
 function TtsSettingsSection() {
   const qc = useQueryClient();
@@ -567,7 +572,10 @@ function TtsSettingsSection() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json().catch(() => ({}))) as Partial<TtsSaveResult> & { message?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as Partial<TtsSaveResult> & {
+        message?: string;
+        error?: string;
+      };
       if (!res.ok) {
         throw new Error(data.message || data.error || `HTTP ${res.status}`);
       }
@@ -719,7 +727,9 @@ function TtsSettingsSection() {
                       value={serverUrl}
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder={activeServer?.baseUrl || TTS_SERVER_ENGINES.find((e) => e.id === serverEngine)?.placeholder}
+                      placeholder={
+                        activeServer?.baseUrl || TTS_SERVER_ENGINES.find((e) => e.id === serverEngine)?.placeholder
+                      }
                       onChange={(e) => {
                         setServerUrl(e.target.value);
                         setError(null);
@@ -887,10 +897,6 @@ function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: 
     () => (modelsQuery.data?.models ?? []).filter((m) => m.available),
     [modelsQuery.data?.models],
   );
-  const providerLabels = useMemo(
-    () => new Map((modelsQuery.data?.providers ?? []).map((p) => [p.id, p.label])),
-    [modelsQuery.data?.providers],
-  );
 
   const options = useMemo<SelectOption[]>(() => {
     const list: SelectOption[] = [
@@ -905,7 +911,7 @@ function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: 
       },
     ];
     for (const m of availableModels) {
-      const source = m.endpoint?.label ?? providerLabels.get(m.provider) ?? m.provider;
+      const source = m.endpoint?.name ?? providerLabel(m.provider);
       list.push({
         value: m.id,
         label: m.label,
@@ -927,7 +933,7 @@ function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: 
       });
     }
     return list;
-  }, [availableModels, providerLabels, savedModel]);
+  }, [availableModels, savedModel]);
 
   if (replyModelQuery.isPending) return null;
 

@@ -456,9 +456,7 @@ function CallGrid({ channelId, onMore, plain }: { channelId: string; onMore?: ()
     fitBox &&
     fitBox.width > 0 &&
     fitBox.height > 0 &&
-    (narrow
-      ? fitSquares(fitBox, count, gap)
-      : fitTiles(fitBox, count, { ratio: 16 / 9, gap, minWidth: TILE_MIN }));
+    (narrow ? fitSquares(fitBox, count, gap) : fitTiles(fitBox, count, { ratio: 16 / 9, gap, minWidth: TILE_MIN }));
   const rows = fit ? Math.ceil(count / Math.max(1, fit.columns)) : 0;
   const needsScroll = Boolean(fit && room && rows * fit.height + Math.max(0, rows - 1) * gap > room.height);
   return (

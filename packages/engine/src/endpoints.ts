@@ -53,7 +53,7 @@ export const allowsPrivateEndpoints = (config: {
   MODEL_ENDPOINTS_PRIVATE?: boolean;
   PUBLIC_URL: string;
   ALLOW_SIGNUP?: boolean;
-}) => config.MODEL_ENDPOINTS_PRIVATE ?? (!config.ALLOW_SIGNUP);
+}) => config.MODEL_ENDPOINTS_PRIVATE ?? !config.ALLOW_SIGNUP;
 
 /** The fetch endpoint calls go through: private addresses allowed or not, every request checked at connect time. */
 export const endpointFetch = (net: EndpointNet): typeof fetch =>

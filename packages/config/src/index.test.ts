@@ -8,7 +8,6 @@ import {
   redactConfig,
   referralsLinkSecret,
   testConfig,
-  unusedAnalyticsSettings,
 } from "./index";
 import { parseFirebaseServiceAccount, parsePemKey } from "./pem";
 

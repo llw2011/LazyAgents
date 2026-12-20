@@ -3,8 +3,8 @@ import { eq, schema } from "@agenteschat/db";
 import {
   allAreaToolNames,
   grantScopes,
-  readAreaToolNames,
   type McpConnect,
+  readAreaToolNames,
   type ToolSource,
 } from "@agenteschat/engine";
 import { callTool, connectApp, mcp } from "./ai-apps";

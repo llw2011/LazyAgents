@@ -40,9 +40,13 @@ export function usePrograms() {
   const current = useRef(0);
   const working = useRef(false);
 
-  const refreshHomes = async () => {
+  const refreshHomes = async (installed?: AppProgram[]) => {
     const homes = pairedHomes(store.getSnapshot());
-    await Promise.allSettled(homes.map((h) => store.request(h.homeId, { type: "executors.check" })));
+    // The Check again button requests a full inventory. An install affects only the chosen CLIs.
+    for (const tool of installed ?? [undefined]) {
+      if (tool === "tools" || tool === "browser" || tool === "desktop") continue;
+      await Promise.allSettled(homes.map((h) => store.request(h.homeId, { type: "executors.check", tool })));
+    }
     await Promise.allSettled(homes.map((h) => store.refresh(h.homeId)));
   };
 
@@ -82,7 +86,7 @@ export function usePrograms() {
         setFailed([...previous, ...failures]);
       }
       // The user may have several workspaces open, or have none on a fresh install.
-      await refreshHomes();
+      await refreshHomes(chosen.map((row) => row.id).filter((id) => !failures.includes(id)));
       return seq === current.current && !failures.length;
     } finally {
       working.current = false;

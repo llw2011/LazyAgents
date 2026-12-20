@@ -16,7 +16,7 @@ import { type Fixture, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
 
 /**
- * A routine's run whose computer turn stops with an error after tools ran: nobody asks it again, so it goes on once in
+ * A routine's run whose computer turn stops with an error after file reads: nobody asks it again, so it goes on once in
  * its session; a second such end fails it, posting nothing.
  */
 
@@ -82,7 +82,7 @@ async function scene(script: (n: number) => BrainEvent[]) {
 }
 
 const cut = (id: string): BrainEvent[] => [
-  { type: "tool_call", id, name: "Bash", input: { command: "gh pr merge 12" }, executed: { content: "merged" } },
+  { type: "tool_call", id, name: "Read", input: { file_path: "queue.txt" }, executed: { content: "12" } },
   {
     type: "error",
     code: "runner_error",
@@ -91,14 +91,31 @@ const cut = (id: string): BrainEvent[] => [
   },
 ];
 
-test("a routine's run cut after tools goes on once in its session and finishes there", async () => {
+test("a routine's run cut after a read goes on once in its session and finishes there", async () => {
   const { run, firing, lines, seen } = await scene((n) => (n === 0 ? cut("b-1") : [{ type: "done", text: "Done." }]));
 
   expect(run?.status).toBe("done");
   expect(firing?.status).not.toBe("failed");
   expect(seen).toHaveLength(2);
-  expect(seen[1]?.trigger).toContain("do not repeat: Bash");
+  expect(seen[1]?.trigger).toContain("do not repeat: Read");
   expect(seen[1]?.session?.id).toBe(seen[0]?.session?.id);
+  expect(lines).toHaveLength(0);
+});
+
+test("a command mixed with reads may have changed the world: never start the turn again", async () => {
+  const { run, firing, lines, seen } = await scene(() => [
+    {
+      type: "tool_call",
+      id: "write",
+      name: "Bash",
+      input: { command: "gh pr merge 12" },
+      executed: { content: "merged" },
+    },
+    ...cut("read"),
+  ]);
+  expect(seen).toHaveLength(1);
+  expect(run?.status).toBe("failed");
+  expect(firing?.status).toBe("failed");
   expect(lines).toHaveLength(0);
 });
 

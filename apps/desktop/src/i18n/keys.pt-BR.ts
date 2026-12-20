@@ -14,18 +14,20 @@ export const desktopPtBR = {
       network: "Os agentes precisam disso para alcançar celulares e aparelhos na sua rede.",
       camera: "Os agentes precisam disso para usar a câmera deste {{device}}.",
       microphone: "Os agentes precisam disso para usar o microfone deste {{device}}.",
-      automation: "Os agentes precisam disso para controlar outros apps neste {{device}}."
+      automation: "Os agentes precisam disso para controlar outros apps neste {{device}}.",
     },
     by: "Pedido por {{agent}}",
     how: "Como liberar",
     steps: {
       settings: "Abra Ajustes do Sistema › Privacidade e Segurança › {{pane}}.",
-      prefs: "Abra Preferências do Sistema › Segurança e Privacidade › Privacidade › {{pane}} e clique no cadeado para fazer alterações.",
+      prefs:
+        "Abra Preferências do Sistema › Segurança e Privacidade › Privacidade › {{pane}} e clique no cadeado para fazer alterações.",
       turnOn: "Ative o LazyAgents.",
       turnOnAdd: "Ative o LazyAgents. Não está na lista? Clique em + e escolha o LazyAgents em Aplicativos.",
       automation: "Em LazyAgents, ative o app que o agente quer controlar.",
-      reopen: "Quando o macOS perguntar, escolha Encerrar e Reabrir: o LazyAgents abre de novo aqui e o agente continua sozinho.",
-      back: "Volte aqui e clique em Já permiti."
+      reopen:
+        "Quando o macOS perguntar, escolha Encerrar e Reabrir: o LazyAgents abre de novo aqui e o agente continua sozinho.",
+      back: "Volte aqui e clique em Já permiti.",
     },
     panes: {
       screen: "Gravação de Tela",
@@ -36,32 +38,32 @@ export const desktopPtBR = {
       app_management: "Gerenciamento de Apps",
       network: "Rede Local",
       camera: "Câmera",
-      microphone: "Microfone"
+      microphone: "Microfone",
     },
     onTitle: "Permissão liberada: {{permission}}",
     goesOn: "{{agent}} continua o que estava fazendo.",
     goOn: "Os agentes que esperavam por isso continuam o que estavam fazendo.",
-    ok: "Concluir"
+    ok: "Concluir",
   },
   device: {
     mac: "Mac",
     windows: "PC",
-    linux: "computador"
+    linux: "computador",
   },
   windowTitle: {
     welcome: "Boas-vindas",
     prefs: "Preferências",
-    settings: "Configurações"
+    settings: "Configurações",
   },
   windowButtons: {
     minimize: "Minimizar",
     maximize: "Maximizar",
-    restore: "Restaurar"
+    restore: "Restaurar",
   },
   background: {
     title: "O LazyAgents continua aberto",
     bodyMac: "Ele fica na barra de menus, no alto da tela. É por lá que você abre o app ou sai dele.",
-    bodyTray: "Ele fica na bandeja do sistema. É por lá que você abre o app ou sai dele."
+    bodyTray: "Ele fica na bandeja do sistema. É por lá que você abre o app ou sai dele.",
   },
   common: {
     retry: "Tentar novamente",
@@ -81,7 +83,7 @@ export const desktopPtBR = {
     error: "Algo deu errado. Tente de novo.",
     now: "agora",
     minutes: "{{count}} min",
-    hours: "{{count}} h"
+    hours: "{{count}} h",
   },
   status: {
     connecting: "Conectando",
@@ -89,7 +91,7 @@ export const desktopPtBR = {
     paused: "Pausado",
     refused: "Desconectado",
     outdated: "Precisa atualizar",
-    starting: "Iniciando"
+    starting: "Iniciando",
   },
   tray: {
     browser: {
@@ -118,14 +120,14 @@ export const desktopPtBR = {
         waiting: "esperando a página",
         uploading: "enviando um arquivo",
         capturing: "tirando um print",
-        tabs: "trocando de aba"
-      }
+        tabs: "trocando de aba",
+      },
     },
     apps: {
       title: "{{agent}} está usando {{app}}",
       detail: "Seu mouse e teclado continuam seus",
       stop: "Parar",
-      stopped: "{{agent}} parou de usar seus apps"
+      stopped: "{{agent}} parou de usar seus apps",
     },
     label: "LazyAgents",
     now: "Agora",
@@ -198,8 +200,10 @@ export const desktopPtBR = {
     pickBody: "Escolha qual pasta liberar neste {{device}}.",
     pickChoose: "Escolher pasta",
     quitTitle: "Sair do LazyAgents?",
-    quitBody: "Os agentes não conseguem usar este {{device}} com o app fechado. O que já está rodando termina e manda o resultado quando você abrir de novo.",
-    quitHereBody: "O LazyAgents deixa de funcionar neste {{device}} para todo mundo, celular e equipe incluídos, até você abrir o app de novo.",
+    quitBody:
+      "Os agentes não conseguem usar este {{device}} com o app fechado. O que já está rodando termina e manda o resultado quando você abrir de novo.",
+    quitHereBody:
+      "O LazyAgents deixa de funcionar neste {{device}} para todo mundo, celular e equipe incluídos, até você abrir o app de novo.",
     quitConfirm: "Sair",
     needsYou_one: "{{count}} coisa precisa de você",
     needsYou_other: "{{count}} coisas precisam de você",
@@ -211,55 +215,61 @@ export const desktopPtBR = {
       fix: "Resolver",
       launchAtLogin: {
         title: "O LazyAgents não abre sozinho ao iniciar a sessão",
-        body: "Depois de reiniciar, os agentes só usam este {{device}} quando você abrir o app."
+        body: "Depois de reiniciar, os agentes só usam este {{device}} quando você abrir o app.",
       },
       notifications: {
         title: "As notificações estão desligadas no macOS",
-        body: "Você não fica sabendo quando um agente precisa de você aqui."
+        body: "Você não fica sabendo quando um agente precisa de você aqui.",
       },
       screen: {
-        body: "Sem ela, os agentes não veem a tela."
+        body: "Sem ela, os agentes não veem a tela.",
       },
       disk: {
-        body: "Os agentes podem parar para pedir cada pasta."
+        body: "Os agentes podem parar para pedir cada pasta.",
       },
       reach: {
         approve: {
           title: "O Tailscale espera um clique",
-          body: "O seu celular e o seu time alcançam o LazyAgents assim que você permitir na página de administração do Tailscale."
+          body: "O seu celular e o seu time alcançam o LazyAgents assim que você permitir na página de administração do Tailscale.",
         },
         down: {
           title: "O Tailscale não está conectado neste {{device}}",
-          body: "O seu celular e o seu time não alcançam o LazyAgents."
+          body: "O seu celular e o seu time não alcançam o LazyAgents.",
         },
         address: {
           title: "O seu endereço não leva até aqui agora",
-          body: "O seu celular e o seu time não alcançam o LazyAgents até ele voltar. Veja se o seu túnel está ligado."
-        }
+          body: "O seu celular e o seu time não alcançam o LazyAgents até ele voltar. Veja se o seu túnel está ligado.",
+        },
       },
       backup: {
         off: {
           title: "O backup da noite está desligado",
-          body: "Ligue para o LazyAgents guardar uma cópia toda noite."
+          body: "Ligue para o LazyAgents guardar uma cópia toda noite.",
         },
         backup: {
-          body: "Faça o backup agora para o trabalho de hoje ter uma cópia."
+          body: "Faça o backup agora para o trabalho de hoje ter uma cópia.",
         },
         copy: {
           title: "O backup da noite não chegou à cópia",
-          body: "A pasta da cópia pode estar desconectada ou cheia."
-        }
+          body: "A pasta da cópia pode estar desconectada ou cheia.",
+        },
       },
       autoUpdate: {
         title: "As atualizações não se instalam sozinhas",
-        body: "Ligue para este {{device}} ficar numa versão que continua funcionando."
-      }
-    }
+        body: "Ligue para este {{device}} ficar numa versão que continua funcionando.",
+      },
+    },
   },
   first: {
+    addLead: "Os que você já tem continuam aqui, cada um com o seu login.",
     addTitle: "Adicionar um workspace",
     companyFlow: "Em um servidor",
     welcome: {
+      installLink: "Ver como",
+      install: "Vai instalar num servidor?",
+      companyText: "Um seu ou da sua equipe, pelo endereço.",
+      hereText: "Seus dados ficam aqui. Sem conta na nuvem.",
+      lead: "O seu time de agentes de IA, trabalhando com você no chat.",
       title: "Boas-vindas ao LazyAgents",
       google: "Continuar com o Google",
       apple: "Continuar com a Apple",
@@ -268,7 +278,7 @@ export const desktopPtBR = {
       here: "Rodar grátis neste {{device}}",
       company: "Entrar em um servidor",
       foundTailnet: "O LazyAgents está na sua rede",
-      foundHere: "O LazyAgents está rodando neste {{device}}"
+      foundHere: "O LazyAgents está rodando neste {{device}}",
     },
     run: {
       flow: "Instalação local",
@@ -313,7 +323,6 @@ export const desktopPtBR = {
       doneTitle: "Entrar no seu celular",
       qrPrivate: "Este código abre sua conta. Use só no seu celular e não compartilhe a imagem.",
       phone1: "Instale o app LazyAgents",
-      askLine: "Na página do Tailscale que abriu, toque em <b>Enable</b>.",
       phone2: "Instale o Tailscale e entre com a mesma conta",
       phone2Text: "É o que leva o celular até este {{device}}, de qualquer lugar.",
       phone3: "Aponte a câmera para o código",
@@ -323,7 +332,7 @@ export const desktopPtBR = {
       password: "Com uma senha, você pode entrar em outros computadores.",
       open: "Abrir o LazyAgents",
     },
-    looking: "Procurando o LazyAgents neste {{device}}…"
+    looking: "Procurando o LazyAgents neste {{device}}…",
   },
   reach: {
     label: "Como o celular e a equipe chegam aqui",
@@ -344,29 +353,32 @@ export const desktopPtBR = {
       unreachablePlain: "Não conseguimos abrir. Veja se o seu túnel está ligado e aponta para este {{device}}.",
       otherServer: "Esse endereço leva a outro servidor, não a este {{device}}.",
       error: "Ele respondeu com um erro ({{status}}).",
-      errorPlain: "Ele respondeu com um erro."
+      errorPlain: "Ele respondeu com um erro.",
     },
     reason: {
-      address: "o seu endereço não leva até aqui"
+      address: "o seu endereço não leva até aqui",
     },
     stage: {
       checking: "Conferindo o seu endereço…",
-      done: "Pronto: o seu celular e a sua equipe já conseguem abrir."
+      done: "Pronto: o seu celular e a sua equipe já conseguem abrir.",
     },
     line: {
       address: "Rodando · no seu endereço",
-      addressDown: "Rodando · o seu endereço não leva até aqui agora"
-    }
+      addressDown: "Rodando · o seu endereço não leva até aqui agora",
+    },
   },
   place: {
+    haveOneLink: "Entrar pelo endereço",
     title: "Onde seu workspace vai ficar?",
     lead: "Seus agentes trabalham onde ele estiver. Dá para mudar depois.",
     here: "Neste {{device}}",
     box: "Num computador sempre ligado",
     goBox: "Ver como instalar",
-    goConnect: "Conectar"
+    goConnect: "Conectar",
   },
   install: {
+    noLink: "Sem o link?",
+    lead: "É feito uma vez. Depois ele fica rodando sozinho, mesmo com este app fechado.",
     title: "Instalar num computador sempre ligado",
     step1: "No computador que vai ficar ligado, abra o Terminal e cole isto",
     step2: "No fim aparece um link. Abra ele aqui e pronto.",
@@ -374,12 +386,13 @@ export const desktopPtBR = {
     copy: "Copiar as instruções",
     copied: "Instruções copiadas",
     text: "Para instalar o LazyAgents num computador que fica sempre ligado (um Mac mini, um computador do escritório ou um servidor):\n\n1. Nesse computador, abra o Terminal e cole isto:\n{{command}}\n\n2. No fim aparece um link. Me mande ele: ele abre o workspace no app.",
-    releaseLead: "Baixe uma versão beta. Entre no GitHub com acesso a este repositório.",
+    releaseLead: "Baixe uma versão beta.",
     releases: "Ver versões",
     guideLead: "Siga o guia e conecte-se pelo endereço ou link da sua instalação.",
-    guide: "Guia de instalação"
+    guide: "Guia de instalação",
   },
   connect: {
+    addressHint: "Um endereço com https, ou o do Tailscale, que termina em .ts.net.",
     title: "Entrar num workspace que já existe",
     lead: "O endereço dele, o mesmo que você abre no navegador.",
     label: "Endereço do servidor",
@@ -396,19 +409,22 @@ export const desktopPtBR = {
     noneFound: "Nenhum servidor encontrado neste {{device}} nem na sua rede Tailscale.",
     noneFoundHere: "Nenhum servidor encontrado neste {{device}}.",
     lookAgain: "Procurar de novo",
-    tailnetOff: "O Tailscale está desligado neste {{device}}, então os servidores da sua rede do Tailscale não aparecem aqui.",
+    tailnetOff:
+      "O Tailscale está desligado neste {{device}}, então os servidores da sua rede do Tailscale não aparecem aqui.",
     checkUpdates: "Procurar atualizações",
     noneYet: "Ainda não tem um?",
     invalid: "Confira o endereço, algo como agentes.example.com.",
-    httpRefused: "{{host}} não usa uma conexão segura (https), e só servidores neste {{device}} podem ficar sem ela. Use o endereço com https dele ou o do Tailscale.",
+    httpRefused:
+      "{{host}} não usa uma conexão segura (https), e só servidores neste {{device}} podem ficar sem ela. Use o endereço com https dele ou o do Tailscale.",
     noOwner: "{{host}} ainda não tem dono. Abra o link da instalação, neste {{device}} ou no celular.",
     unreachable: "Não conseguimos acessar {{host}}. Confira o endereço e se o servidor está ligado, e tente de novo.",
-    unreachableTailnet: "Não conseguimos acessar {{host}}, que fica na sua rede do Tailscale. Abra o Tailscale neste {{device}}, conecte e tente de novo.",
+    unreachableTailnet:
+      "Não conseguimos acessar {{host}}, que fica na sua rede do Tailscale. Abra o Tailscale neste {{device}}, conecte e tente de novo.",
     unreachableHere: "Nada responde em {{host}} neste {{device}}. Inicie o LazyAgents aqui e tente de novo.",
     certificate: "O certificado de {{host}} não é válido. Fale com quem cuida do servidor.",
     notAgentes: "{{host}} não é um servidor do LazyAgents. Confira o endereço.",
     serverTooOld: "{{host}} precisa de uma atualização para funcionar com este app.",
-    appTooOld: "Atualize o app para usar {{host}}."
+    appTooOld: "Atualize o app para usar {{host}}.",
   },
   here: {
     title: "Vamos preparar este {{device}}",
@@ -418,11 +434,13 @@ export const desktopPtBR = {
     email: "Seu e-mail",
     emailNeeded: "Escreva o seu e-mail, como ana@exemplo.com.",
     reach: "Acessar pelo celular e pela equipe",
-    reachText: "Pelo Tailscale, uma rede particular e grátis dos seus aparelhos, ou por um endereço seu: o seu celular e quem você convidar abrem o LazyAgents de qualquer lugar.",
+    reachText:
+      "Pelo Tailscale, uma rede particular e grátis dos seus aparelhos, ou por um endereço seu: o seu celular e quem você convidar abrem o LazyAgents de qualquer lugar.",
     reachStage: {
       sharing: "Pedindo ao Tailscale para compartilhar…",
-      approve: "O Tailscale pede para ligar o HTTPS na sua rede. Ligue na página dele: o resto continua sozinho quando você ligar.",
-      restarting: "Reiniciando o LazyAgents no endereço novo…"
+      approve:
+        "O Tailscale pede para ligar o HTTPS na sua rede. Ligue na página dele: o resto continua sozinho quando você ligar.",
+      restarting: "Reiniciando o LazyAgents no endereço novo…",
     },
     approveOpen: "Abrir a página do Tailscale",
     approveStop: "Parar de esperar",
@@ -441,7 +459,7 @@ export const desktopPtBR = {
       active: "em andamento",
       done: "feito",
       failed: "não deu certo",
-      warn: "precisa da sua atenção"
+      warn: "precisa da sua atenção",
     },
     fail: {
       computer: "Este {{device}} não conseguiu se conectar ao LazyAgents.",
@@ -456,7 +474,7 @@ export const desktopPtBR = {
       stopped: "você parou de esperar o HTTPS ser ligado",
       start: "o LazyAgents não voltou a responder no endereço novo",
       notConnected: "o Tailscale não está conectado neste {{device}}",
-      back: "O LazyAgents não voltou a responder neste {{device}} depois de desligar o acesso pelos aparelhos."
+      back: "O LazyAgents não voltou a responder neste {{device}} depois de desligar o acesso pelos aparelhos.",
     },
     serveFix: "Instale o Tailscale pelo tailscale.com.",
     connectTray: "Conecte pelo ícone perto do relógio.",
@@ -477,6 +495,7 @@ export const desktopPtBR = {
     runningText: "Este app roda ele. Abra para entrar.",
   },
   link: {
+    tailnetHelp: "Ele fica numa rede do Tailscale: só abre em aparelhos conectados ao Tailscale com a mesma conta.",
     question: "Abrir este workspace no app?",
     questionSignIn: "Entrar neste servidor com a sua conta do outro aparelho?",
     questionClaim: "Abrir o workspace que você instalou?",
@@ -489,7 +508,7 @@ export const desktopPtBR = {
     notALink: "Este link não é de um servidor do LazyAgents.",
     chipTailnet: "Tailscale",
     chipHere: "Este {{device}}",
-    thisServer: "O LazyAgents neste {{device}}"
+    thisServer: "O LazyAgents neste {{device}}",
   },
   servers: {
     title: "Servidores",
@@ -515,9 +534,13 @@ export const desktopPtBR = {
     signedOutDone: "Você saiu de {{host}}",
     removeFromApp: "Remover deste app",
     newsOne: "1 notificação nova",
-    newsMany: "{{n}} notificações novas"
+    newsMany: "{{n}} notificações novas",
   },
   server: {
+    internalVersion: "Versão interna do servidor",
+    installedVersion: "Versão do pacote instalado",
+    failingWhy: "Os detalhes dizem o porquê: copie e mande para quem ajuda você, ou veja os registros.",
+    stopNote: "Parar tira o acesso de todo mundo, inclusive pelo celular.",
     title: "O LazyAgents neste {{device}}",
     running: "Rodando",
     starting: "Iniciando",
@@ -533,7 +556,8 @@ export const desktopPtBR = {
     phoneOff: "Ligue o acesso primeiro.",
     showQr: "Mostrar o QR code",
     jev: "Jev",
-    jevText: "Um modelo rápido da TypeSafe que escolhe quem responde, organiza a memória e deixa os agentes enxergarem a tela. Opcional, com uma chave sua.",
+    jevText:
+      "Um modelo rápido da TypeSafe que escolhe quem responde, organiza a memória e deixa os agentes enxergarem a tela. Opcional, com uma chave sua.",
     reachFailed: "O acesso pelos aparelhos não ligou: {{reason}}.",
     backup: "Fazer backup agora",
     backedUp: "Backup feito: {{file}}",
@@ -583,7 +607,8 @@ export const desktopPtBR = {
     copyFailed: "O último backup não chegou a esta pasta. Veja se ela ainda existe, ou escolha outra.",
     restore: "Restaurar",
     restoreTitle: "Restaurar um backup?",
-    restoreBody: "O LazyAgents deste {{device}} volta para esse backup: mensagens, arquivos e configurações. Ele para por um minuto. O que está lá agora fica guardado na pasta de backups.",
+    restoreBody:
+      "O LazyAgents deste {{device}} volta para esse backup: mensagens, arquivos e configurações. Ele para por um minuto. O que está lá agora fica guardado na pasta de backups.",
     restoreWhich: "Backup a restaurar",
     backupOf: "Backup de {{time}}",
     restoreConfirm: "Restaurar",
@@ -592,11 +617,14 @@ export const desktopPtBR = {
     restoreUnreadable: "Esse backup não abre. Tente o outro.",
     erase: "Apagar e começar de novo",
     eraseTitle: "Apagar o LazyAgents neste {{device}}?",
-    eraseBody: "Os workspaces dele somem para todos que os usam, em qualquer aparelho. Os dados dele vão para {{path}} e ficam lá. O que os agentes dele guardavam neste {{device}}, como navegadores e logins, é apagado. Os arquivos dos agentes em ~/agentes são seus e ficam onde estão. Depois você configura de novo, com um novo dono.",
+    eraseBody:
+      "Os workspaces dele somem para todos que os usam, em qualquer aparelho. Os dados dele vão para {{path}} e ficam lá. O que os agentes dele guardavam neste {{device}}, como navegadores e logins, é apagado. Os arquivos dos agentes em ~/agentes são seus e ficam onde estão. Depois você configura de novo, com um novo dono.",
     eraseConfirm: "Apagar",
     erased: "Apagado. Os dados antigos estão em {{path}}.",
-    eraseMoveFailed: "Não deu para mover os dados, então nada foi apagado e eles continuam em {{path}}. Ele fica parado até você iniciar de novo.",
-    eraseHeld: "Outro servidor do LazyAgents está usando a pasta dele, então nada foi apagado. Pare esse servidor e tente de novo.",
+    eraseMoveFailed:
+      "Não deu para mover os dados, então nada foi apagado e eles continuam em {{path}}. Ele fica parado até você iniciar de novo.",
+    eraseHeld:
+      "Outro servidor do LazyAgents está usando a pasta dele, então nada foi apagado. Pare esse servidor e tente de novo.",
     noPassword: "Crie uma senha para entrar pelo celular e por outros computadores.",
     addPassword: "Criar uma senha",
     keep: "Manter funcionando",
@@ -607,19 +635,22 @@ export const desktopPtBR = {
       "Depois de reiniciar, este {{device}} fica na tela de entrada e o LazyAgents não abre. Ative o login automático em Usuários e Grupos.",
     keepAutoLoginOpen: "Abrir Usuários e Grupos",
     keepPower: "Liga depois de uma queda de energia",
-    keepPowerText: "Depois de uma queda de energia, este {{device}} fica desligado até alguém apertar o botão. Os ajustes de Energia podem ligá-lo sozinho.",
+    keepPowerText:
+      "Depois de uma queda de energia, este {{device}} fica desligado até alguém apertar o botão. Os ajustes de Energia podem ligá-lo sozinho.",
     keepPowerOpen: "Abrir ajustes de Energia",
     keepAwake: "Não dorme enquanto serve",
-    keepAwakeText: "Este {{device}} fica acordado enquanto o LazyAgents roda aqui. Inicie o LazyAgents para mantê-lo acordado.",
+    keepAwakeText:
+      "Este {{device}} fica acordado enquanto o LazyAgents roda aqui. Inicie o LazyAgents para mantê-lo acordado.",
     keepOn: "Feito",
-    keepOff: "Ainda não"
+    keepOff: "Ainda não",
   },
   pair: {
     title: "Deixar os agentes de {{org}} trabalharem neste {{device}}?",
     body: "{{host}} pediu. Os agentes terão comandos, navegador e ferramentas de código daqui. Pastas vêm depois, nas Configurações.",
     allow: "Permitir",
     notNow: "Agora não",
-    offerOnlyIf: "Só se você quiser que este {{device}} também faça trabalho dos agentes. Com Agora não, você continua usando {{org}} aqui normalmente.",
+    offerOnlyIf:
+      "Só se você quiser que este {{device}} também faça trabalho dos agentes. Com Agora não, você continua usando {{org}} aqui normalmente.",
     canDo: "O que os agentes podem fazer aqui",
     linkTitle: "Conectar este {{device}} a {{org}}?",
     connectTitle: "Conectar este {{device}}?",
@@ -631,10 +662,13 @@ export const desktopPtBR = {
     internet: "Agentes usam a internet deste computador",
     internetOn: "Sites e servidores que os agentes acessam veem a sua localização",
     internetOff: "Desligado: os agentes usam a conexão de sempre",
-    internetHint: "Os agentes do workspace acessam a internet pela conexão deste computador: sites, git, SSH, bancos de dados e outras conexões TCP. Nunca nada da sua própria rede, nem e-mail pela porta 25. A IA dos agentes, consultas de nome, chamadas e outro tráfego UDP usam a conexão de sempre, assim como tudo enquanto este computador estiver offline.",
-    internetHintProxy: "O navegador dos agentes do workspace e os programas que seguem as configurações de proxy (git por HTTPS, curl, a maioria das ferramentas de linha de comando) acessam a internet pela conexão deste computador. SSH, clientes de banco de dados e outros programas que ignoram as configurações de proxy usam a conexão de sempre, assim como a IA dos agentes, consultas de nome e tráfego UDP. Nunca nada da sua própria rede, nem e-mail pela porta 25. Enquanto este computador estiver offline, tudo usa a conexão de sempre.",
+    internetHint:
+      "Os agentes do workspace acessam a internet pela conexão deste computador: sites, git, SSH, bancos de dados e outras conexões TCP. Nunca nada da sua própria rede, nem e-mail pela porta 25. A IA dos agentes, consultas de nome, chamadas e outro tráfego UDP usam a conexão de sempre, assim como tudo enquanto este computador estiver offline.",
+    internetHintProxy:
+      "O navegador dos agentes do workspace e os programas que seguem as configurações de proxy (git por HTTPS, curl, a maioria das ferramentas de linha de comando) acessam a internet pela conexão deste computador. SSH, clientes de banco de dados e outros programas que ignoram as configurações de proxy usam a conexão de sempre, assim como a IA dos agentes, consultas de nome e tráfego UDP. Nunca nada da sua própria rede, nem e-mail pela porta 25. Enquanto este computador estiver offline, tudo usa a conexão de sempre.",
     internetOnly: "Usar só a internet deste computador",
-    internetOnlyHint: "Os agentes usam só a internet deste computador, inclusive a IA, e nunca a conexão de sempre. Enquanto ele estiver offline, ficam sem internet até ele voltar.",
+    internetOnlyHint:
+      "Os agentes usam só a internet deste computador, inclusive a IA, e nunca a conexão de sempre. Enquanto ele estiver offline, ficam sem internet até ele voltar.",
     addFolders: "Adicionar pastas",
     openDevices: "Abrir Dispositivos",
     expiredTitle: "Este link expirou",
@@ -643,7 +677,7 @@ export const desktopPtBR = {
     deniedLead: "Nada mudou neste {{device}}.",
     unreachableTitle: "Não deu para falar com {{server}}",
     unreachableLead: "Confira a conexão e tente de novo.",
-    failedTitle: "Não deu para conectar este {{device}}"
+    failedTitle: "Não deu para conectar este {{device}}",
   },
   sheets: {
     step: "Este {{device}} · {{at}} de {{total}}",
@@ -660,7 +694,7 @@ export const desktopPtBR = {
       foldersDescMac: "Cada pedido aparece no chat e na barra de menus.",
       login: "Abre sozinho quando o {{device}} liga",
       loginDesc: "Para os agentes voltarem sem você precisar lembrar.",
-      allow: "Deixar pronto"
+      allow: "Deixar pronto",
     },
     prepare: {
       title: "O macOS pergunta três coisas, uma vez",
@@ -670,8 +704,8 @@ export const desktopPtBR = {
       diskDesc: "Para abrir as pastas que você liberar sem o macOS pedir de novo.",
       waitList: "Nos Ajustes que abriram, ligue o LazyAgents na lista.",
       waitNotifications: "Nos Ajustes que abriram, permita os avisos do LazyAgents.",
-      later: "Fazer depois"
-    }
+      later: "Fazer depois",
+    },
   },
   prepare: {
     title: "Deixe este {{device}} pronto",
@@ -695,36 +729,36 @@ export const desktopPtBR = {
     tookEffect: "O LazyAgents abriu de novo com as suas mudanças.",
     skip: "Pular por enquanto",
     prefsTitle: "Permissões",
-    prefsHint: "O macOS pode desligar isto quando o app atualiza. Ligue de novo aqui."
+    prefsHint: "O macOS pode desligar isto quando o app atualiza. Ligue de novo aqui.",
   },
   essentials: {
     tray: "Algo neste {{device}} precisa de você",
     notify: {
       screen: {
         title: "A Gravação de Tela está desligada",
-        body: "O macOS desligou. Os agentes não tiram capturas de tela até você permitir de novo."
+        body: "O macOS desligou. Os agentes não tiram capturas de tela até você permitir de novo.",
       },
       disk: {
         title: "O Acesso Total ao Disco está desligado",
-        body: "Os agentes podem parar para pedir pastas até você ligar de novo."
+        body: "Os agentes podem parar para pedir pastas até você ligar de novo.",
       },
       reach: {
         title: "Seu celular e seu time não alcançam o LazyAgents",
-        body: "O acesso pelos aparelhos precisa de você neste {{device}}. Abra o app para resolver."
+        body: "O acesso pelos aparelhos precisa de você neste {{device}}. Abra o app para resolver.",
       },
       backup: {
         title: "O backup da noite não terminou",
-        body: "Abra o app para fazer o backup de novo."
+        body: "Abra o app para fazer o backup de novo.",
       },
       autoUpdate: {
         title: "O LazyAgents precisa de uma atualização",
-        body: "Esta versão não pode continuar funcionando. Abra o app para instalar a nova."
+        body: "Esta versão não pode continuar funcionando. Abra o app para instalar a nova.",
       },
       awake: {
         title: "Este {{device}} pode dormir enquanto serve",
-        body: "Reinicie o LazyAgents aqui para ele ficar acordado para o seu celular e o seu time."
-      }
-    }
+        body: "Reinicie o LazyAgents aqui para ele ficar acordado para o seu celular e o seu time.",
+      },
+    },
   },
   programs: {
     title: "O que instalar para seus agentes?",
@@ -764,9 +798,11 @@ export const desktopPtBR = {
     desktopAbout:
       "Cada agente tem uma tela separada no Linux. Para controlá-la, também precisa de acesso a Comandos. Para abrir sites nela, precisa de acesso ao Navegador.",
     claudeName: "Claude Code",
-    claudeDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Claude. Roda os próprios comandos na pasta do agente, mesmo com Comandos desligado.",
+    claudeDesc:
+      "Escreve e muda código nas pastas liberadas, com a sua conta do Claude. Roda os próprios comandos na pasta do agente, mesmo com Comandos desligado.",
     codexName: "Codex",
-    codexDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do ChatGPT. Roda os próprios comandos na pasta do agente, mesmo com Comandos desligado.",
+    codexDesc:
+      "Escreve e muda código nas pastas liberadas, com a sua conta do ChatGPT. Roda os próprios comandos na pasta do agente, mesmo com Comandos desligado.",
     cursorName: "Cursor",
     cursorDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Cursor.",
     opencodeName: "OpenCode",
@@ -777,7 +813,8 @@ export const desktopPtBR = {
     antigravityDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Gemini.",
     devinName: "Devin CLI",
     devinDesc: "Escreve e muda código nas pastas liberadas, com a sua conta do Devin.",
-    devinWindows: "O Devin ainda não roda no Windows: aqui a CLI dele não consegue manter separado o login de cada conta. Os agentes pensam com o Devin num computador Mac ou Linux.",
+    devinWindows:
+      "O Devin ainda não roda no Windows: aqui a CLI dele não consegue manter separado o login de cada conta. Os agentes pensam com o Devin num computador Mac ou Linux.",
     found: "Encontrado",
     notFound: "Não encontrado",
     loggedOut: "Sem login",
@@ -785,10 +822,13 @@ export const desktopPtBR = {
     commandsDesc: "Testes, builds e outros comandos do Terminal. Cada um aparece em Atividade.",
     commandsWarn: "Comandos alcançam o resto deste {{device}}, não só as pastas liberadas.",
     commandsWarnOrgs: "Comandos alcançam o resto deste {{device}}, inclusive as pastas de outros workspaces.",
-    commandsWarnHere: "Comandos rodam como você e alcançam o resto deste {{device}}, inclusive os dados do próprio LazyAgents.",
+    commandsWarnHere:
+      "Comandos rodam como você e alcançam o resto deste {{device}}, inclusive os dados do próprio LazyAgents.",
     commandsSome: "Ligado só para {{orgs}}. Ligue para todos os workspaces daqui.",
-    commandsAbout: "Testes, builds e outros comandos do Terminal. Cada um aparece em Atividade. Comandos rodam como você. Eles leem tudo o que você lê neste {{device}}, inclusive o banco de dados e as chaves do LazyAgents. Ligue só para workspaces em que você confia com tudo isso.",
-    commandsReach: "Comandos rodam como você. Eles leem tudo o que você lê neste {{device}}, inclusive o banco de dados e as chaves do LazyAgents. Ligue só para workspaces em que você confia com tudo isso.",
+    commandsAbout:
+      "Testes, builds e outros comandos do Terminal. Cada um aparece em Atividade. Comandos rodam como você. Eles leem tudo o que você lê neste {{device}}, inclusive o banco de dados e as chaves do LazyAgents. Ligue só para workspaces em que você confia com tudo isso.",
+    commandsReach:
+      "Comandos rodam como você. Eles leem tudo o que você lê neste {{device}}, inclusive o banco de dados e as chaves do LazyAgents. Ligue só para workspaces em que você confia com tudo isso.",
     commandsAsk: "Ligar Comandos para {{org}}?",
     commandsTurnOn: "Ligar",
     checkAgain: "Verificar de novo",
@@ -807,7 +847,8 @@ export const desktopPtBR = {
     notFoundYet: "{{tool}} ainda não foi encontrado.",
     browserName: "Navegador",
     browserDesc: "Abre sites para os agentes num navegador só deles, sem os seus logins.",
-    browserLogins: "Os logins que um agente faz ficam salvos neste {{device}}, na pasta dele. Use só contas de teste ou do próprio agente."
+    browserLogins:
+      "Os logins que um agente faz ficam salvos neste {{device}}, na pasta dele. Use só contas de teste ou do próprio agente.",
   },
   notch: {
     label: "Agentes no notch",
@@ -820,7 +861,7 @@ export const desktopPtBR = {
     resume: "Retomar",
     open: "Abrir",
     openApp: "Abrir o LazyAgents",
-    someAgent: "Um agente"
+    someAgent: "Um agente",
   },
   prefs: {
     nav: {
@@ -831,7 +872,7 @@ export const desktopPtBR = {
       tools: "Ferramentas",
       updates: "Atualizações",
       activity: "Atividade",
-      advanced: "Avançado"
+      advanced: "Avançado",
     },
     general: {
       title: "Geral",
@@ -860,14 +901,17 @@ export const desktopPtBR = {
       notchTitle: "Mostrar os agentes no notch",
       notchDesc: "Em MacBooks com notch: quem está trabalhando aparece em volta da câmera.",
       compatTitle: "Modo compatível",
-      compatDesc: "Desenha a janela sem a placa de vídeo. É mais lento, mas funciona em qualquer computador. Use se a janela ficar preta, cortada ou travada.",
+      compatDesc:
+        "Desenha a janela sem a placa de vídeo. É mais lento, mas funciona em qualquer computador. Use se a janela ficar preta, cortada ou travada.",
       compatReopen: "Vale ao reabrir o app.",
       reopenNow: "Reabrir agora",
       compatFellBack: "A janela não abriu com a placa de vídeo. Ela abriu no modo compatível.",
       compatTryCard: "Tentar a placa de novo",
-      compatOwn: "Quem decide agora é a variável WEBKIT_DISABLE_DMABUF_RENDERER. Para escolher aqui, saia do app e abra sem ela.",
+      compatOwn:
+        "Quem decide agora é a variável WEBKIT_DISABLE_DMABUF_RENDERER. Para escolher aqui, saia do app e abra sem ela.",
       reopenTitle: "Reabrir o LazyAgents?",
-      reopenBody: "Os agentes não podem usar este computador até o app abrir de novo. O que já está rodando termina antes."
+      reopenBody:
+        "Os agentes não podem usar este computador até o app abrir de novo. O que já está rodando termina antes.",
     },
     thisMac: {
       agents: "Agentes",
@@ -892,13 +936,14 @@ export const desktopPtBR = {
       plug: "Conecte um celular neste {{device}} para adicionar.",
       androidSteps: "Passos no Android",
       iphoneSteps: "Passos no iPhone",
-      wider: "Só eu quer dizer você, e os agentes que trabalham para você. Os agentes de outras pessoas rodam como {{user}} aqui e podem ler os seus arquivos.",
+      wider:
+        "Só eu quer dizer você, e os agentes que trabalham para você. Os agentes de outras pessoas rodam como {{user}} aqui e podem ler os seus arquivos.",
       phoneWho: "{{who}} pode usar",
       signedOut: "Entre em {{server}} no app para ver quem pode usar este {{device}}.",
       unreachable: "Não deu para falar com {{server}}. Confira a conexão e tente de novo.",
       placeHere: "Neste {{device}}",
       more: "Mais opções de {{org}}",
-      addWorkspace: "Adicionar um workspace"
+      addWorkspace: "Adicionar um workspace",
     },
     folders: {
       title: "Pastas",
@@ -914,12 +959,12 @@ export const desktopPtBR = {
       removeBody: "Os agentes deixam de usar esta pasta na hora. Nada é apagado.",
       removed: "Pasta removida",
       added: "Escolha quais agentes usam {{folder}}",
-      invalid: "Essa pasta não pode ser liberada. Escolha uma pasta sua, não do sistema."
+      invalid: "Essa pasta não pode ser liberada. Escolha uma pasta sua, não do sistema.",
     },
     tools: {
       title: "Ferramentas",
       lead: "O que os agentes de todos os workspaces podem rodar neste {{device}}.",
-      commandsOn: "Comandos ligados"
+      commandsOn: "Comandos ligados",
     },
     accounts: {
       titleClaude: "Contas do Claude",
@@ -932,7 +977,8 @@ export const desktopPtBR = {
       helpOrg: "Cada agente de {{org}} escolhe a conta na página dele. As contas ficam só neste {{device}}.",
       add: "Adicionar conta",
       removeTitle: "Remover {{account}}?",
-      removeBody: "Os agentes que usam esta conta voltam para a Conta deste {{device}}. Para cortar o acesso de vez, saia também em {{site}}.",
+      removeBody:
+        "Os agentes que usam esta conta voltam para a Conta deste {{device}}. Para cortar o acesso de vez, saia também em {{site}}.",
       removed: "Conta removida",
       signInClaude: "Entre no Claude pelo navegador",
       signInCodex: "Entre no ChatGPT pelo navegador",
@@ -951,9 +997,11 @@ export const desktopPtBR = {
       failedTitle: "A conta não foi adicionada",
       failedExpired: "O tempo para entrar acabou. Tente de novo.",
       failedLogin: "A entrada não terminou. Tente de novo.",
-      failedError: "Não deu para começar a entrada agora. Tente de novo."
+      failedError: "Não deu para começar a entrada agora. Tente de novo.",
     },
     updates: {
+      keepNote: "Seus servidores e configurações continuam guardados.",
+      lastCheck: "Última busca: {{time}}",
       title: "Atualizações",
       upToDate: "Em dia",
       newer: "Versão {{version}} disponível",
@@ -977,7 +1025,7 @@ export const desktopPtBR = {
       installerNote: "Abra o arquivo baixado: ele instala a versão nova no lugar da antiga.",
       whatsNew: "O que mudou na {{version}}",
       copyDetails: "Copiar detalhes do sistema",
-      off: "Esta versão não se atualiza sozinha: foi feita sem acesso às versões deste fork. Baixe uma versão mais nova na página de versões."
+      off: "Esta versão não se atualiza sozinha: foi feita sem acesso às versões deste fork. Baixe uma versão mais nova na página de versões.",
     },
     activity: {
       title: "Atividade",
@@ -1012,7 +1060,7 @@ export const desktopPtBR = {
         taskNotStarted: "não começou: {{what}}",
         executor: {
           codex: "tarefa do Codex",
-          claude: "tarefa do Claude Code"
+          claude: "tarefa do Claude Code",
         },
         paused: "pausado",
         pausedUntil: "pausado até {{until}}",
@@ -1029,13 +1077,13 @@ export const desktopPtBR = {
           commands: "os comandos",
           browser: "o navegador",
           desktop: "as áreas de trabalho dos agentes",
-          terminal: "o terminal"
+          terminal: "o terminal",
         },
         folderAllowed: "liberou {{path}} para {{agents}}",
         folderAgents: "{{path}} agora para {{agents}}",
         folderRemoved: "removeu {{path}}",
-        noAgent: "nenhum agente"
-      }
+        noAgent: "nenhum agente",
+      },
     },
     advanced: {
       title: "Avançado",
@@ -1049,12 +1097,13 @@ export const desktopPtBR = {
       maxTimeDesc: "Depois disso o trabalho para e o agente avisa.",
       claude: "Claude Code",
       brainMax: "Conversas abertas",
-      brainMaxDesc: "Quantas ficam abertas em cada workspace. Mais conversas abertas respondem mais rápido, mas usam mais memória.",
+      brainMaxDesc:
+        "Quantas ficam abertas em cada workspace. Mais conversas abertas respondem mais rápido, mas usam mais memória.",
       brainIdle: "Fechar conversa parada depois de",
       mixed: "Diferente em cada workspace: {{values}}. Uma mudança aqui vale para todos.",
       folder: "Pasta dos agentes",
-      folderDesc: "Uma pasta por workspace, com uma pasta para cada agente."
-    }
+      folderDesc: "Uma pasta por workspace, com uma pasta para cada agente.",
+    },
   },
   settings: {
     nav: {
@@ -1073,7 +1122,7 @@ export const desktopPtBR = {
     },
     away: {
       title: "Sem conexão com {{name}}.",
-      body: "O que é deste {{device}} funciona igual. Quem pode usar e os nomes dos agentes voltam com a conexão."
+      body: "O que é deste {{device}} funciona igual. Quem pode usar e os nomes dos agentes voltam com a conexão.",
     },
     overview: {
       rename: "Renomear",
@@ -1117,7 +1166,8 @@ export const desktopPtBR = {
       backupsOff: "O backup de toda noite está desligado",
       headLocal: "Rodando, só neste {{device}}",
       headStuck: "Rodando, mas ninguém de fora chega",
-      localLine: "Ninguém de fora chega aqui ainda. Ligue o acesso para usar no celular, em outro computador e com a equipe.",
+      localLine:
+        "Ninguém de fora chega aqui ainda. Ligue o acesso para usar no celular, em outro computador e com a equipe.",
       wayTailscaleLine: "Pelo Tailscale, com cadeado: só os aparelhos da sua rede chegam aqui.",
       wayAddressLine: "Pelo seu próprio endereço.",
       failingLine: "Inicie de novo. Se continuar parando, os registros mostram por quê.",
@@ -1151,7 +1201,7 @@ export const desktopPtBR = {
       lastBackup: "Última cópia: {{time}}",
       copyOutside: "Uma cópia fora deste {{device}}",
       copyOutsideSub: "Num pendrive ou numa pasta na nuvem, para o caso de este {{device}} quebrar.",
-      chooseFolder: "Escolher pasta"
+      chooseFolder: "Escolher pasta",
     },
     access: {
       title: "Pastas e ferramentas",
@@ -1160,7 +1210,7 @@ export const desktopPtBR = {
       notHere: "Não instaladas neste {{device}}",
       folders: "Pastas liberadas",
       addTitle: "Liberar outra pasta",
-      addFor: "Para {{org}}"
+      addFor: "Para {{org}}",
     },
     app: {
       title: "Ajustes do app",
@@ -1169,13 +1219,14 @@ export const desktopPtBR = {
       servers: "Servidores e contas",
       advanced: "Avançado",
       version: "Versão {{version}}",
-      otherServer: "Outro servidor"
-    }
+      otherServer: "Outro servidor",
+    },
   },
   iphone: {
     account: "Conta Apple no Xcode",
     checking: "Olhando este {{device}}…",
-    checkingStall: "Este {{device}} ainda não respondeu. Feche o LazyAgents pelo ícone na barra de menus e abra de novo.",
+    checkingStall:
+      "Este {{device}} ainda não respondeu. Feche o LazyAgents pelo ícone na barra de menus e abra de novo.",
     xcodeText: "Instale o Xcode pela App Store.",
     updateXcode: "Atualizar o Xcode",
     toolsStarting: "Começando o download…",
@@ -1188,13 +1239,15 @@ export const desktopPtBR = {
     unlockText: "Desbloqueie o iPhone e deixe desbloqueado por um momento.",
     devModeHint: "Só aparece nos Ajustes depois que um Mac pareia com o iPhone. Este {{device}} já fez isso.",
     helperText: "Este {{device}} cria e renova a cada 7 dias. Na primeira vez, confie nele no iPhone.",
-    helperHint: "Ajustes › Geral › VPN e Gerenciamento de Dispositivos, toque na sua Conta Apple e depois em Confiar. Renovar precisa do Xcode conectado.",
+    helperHint:
+      "Ajustes › Geral › VPN e Gerenciamento de Dispositivos, toque na sua Conta Apple e depois em Confiar. Renovar precisa do Xcode conectado.",
     helperBuilding: "Criando o assistente de testes…",
     qr: "Escaneie com o iPhone para ver estes passos nele.",
     qrLabel: "QR code que abre estes passos no iPhone",
     tip: "Deixe pronto a qualquer hora",
-    tipHint: "Para um iPhone de testes que fica conectado: Bloqueio Automático Nunca, atualizações automáticas desligadas, sem código, e este {{device}} na tomada.",
-    progress: "Configuração do iPhone"
+    tipHint:
+      "Para um iPhone de testes que fica conectado: Bloqueio Automático Nunca, atualizações automáticas desligadas, sem código, e este {{device}} na tomada.",
+    progress: "Configuração do iPhone",
   },
   cover: {
     retry: "Tentar novamente",
@@ -1224,7 +1277,7 @@ export const desktopPtBR = {
     privateTray: "O Tailscale está desligado neste {{device}}. Ligue pelo ícone dele na barra de tarefas.",
     privateElsewhere: "O Tailscale está desligado neste {{device}}. Ligue.",
     useOther: "Usar outro workspace",
-    getTailscale: "Baixar o Tailscale"
+    getTailscale: "Baixar o Tailscale",
   },
   menu: {
     about: "Sobre o LazyAgents",
@@ -1272,6 +1325,6 @@ export const desktopPtBR = {
     requests: "Pedidos de acesso",
     bringAllToFront: "Trazer tudo para a frente",
     help: "Ajuda",
-    downloaded: "Download concluído"
-  }
+    downloaded: "Download concluído",
+  },
 } satisfies LocaleStrings;

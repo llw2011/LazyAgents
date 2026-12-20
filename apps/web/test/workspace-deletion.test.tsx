@@ -12,7 +12,6 @@ import {
   useMe,
   useRestoreAccount,
 } from "@agenteschat/client";
-import { CLOUD_SERVER } from "@agenteschat/client/lib/server";
 import type { QueryClient } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, ENG_ID, meAsAdmin, ORG_ID, seedState } from "./fake-api";
@@ -461,7 +460,8 @@ describe("the workspace menu tells closed and same-named workspaces apart", () =
 });
 
 describe("the desktop app lists every server's workspaces (ADR 0154)", () => {
-  const OWN = "https://agentes.exemplo.com.br";
+  const OWN = "https://team.example.com";
+  const OTHER = "https://work.example.com";
   const text = (el: Element) => el.textContent?.replace(/\s+/g, " ").trim();
   /** Your workspaces' items and each server's heading over them, in order: what sits under which server. */
   const lines = (group: Element) =>
@@ -494,17 +494,23 @@ describe("the desktop app lists every server's workspaces (ADR 0154)", () => {
   });
 
   test("by server with unread counts; another server's opens there; Adicionar workspace creates one here or signs in to another server", async () => {
-    const asked = inDesktop(CLOUD_SERVER, OWN);
+    const asked = inDesktop(OTHER, OWN);
     const { router } = await open(`/org/${ORG_ID}/issues`);
     const group = await yourWorkspaces();
-    expect(lines(group)).toEqual(["agentes.chat", "Acme", "Beta", "agentes.exemplo.com.br · Seu servidor", "Oficina4"]);
+    expect(lines(group)).toEqual([
+      "work.example.com · Seu servidor",
+      "Acme",
+      "Beta",
+      "team.example.com · Seu servidor",
+      "Oficina4",
+    ]);
     await click(within(group).getByRole("menuitem", { name: /^Oficina/ }));
     expect(asked).toContainEqual({ kind: "openWorkspace", server: OWN, orgId: "oficina" });
     // Each way says what it does: here, named; another server, through the app's window; another account (ADR 0183).
     await yourWorkspaces();
     const ways = await addWays();
     expect(ways.getAllByRole("menuitem").map(text)).toEqual([
-      "Criar workspaceagentes.chat",
+      "Criar workspacework.example.com",
       "Entrar em outro servidorO da sua equipe, pelo endereço",
       "Adicionar outra conta",
     ]);
@@ -516,20 +522,20 @@ describe("the desktop app lists every server's workspaces (ADR 0154)", () => {
     expect(router.state.location.pathname).toBe("/onboarding");
   });
 
-  test("on a server of one's own: Criar workspace names it, and another server may be agentes.chat", async () => {
-    inDesktop(OWN, CLOUD_SERVER);
+  test("switching the order of two self-hosted servers names the active one", async () => {
+    inDesktop(OWN, OTHER);
     const { router } = await open(`/org/${ORG_ID}/issues`);
     expect(lines(await yourWorkspaces())).toEqual([
-      "agentes.exemplo.com.br · Seu servidor",
+      "team.example.com · Seu servidor",
       "Acme",
       "Beta",
-      "agentes.chat",
+      "work.example.com · Seu servidor",
       "Oficina4",
     ]);
     const ways = await addWays();
     expect(ways.getAllByRole("menuitem").map(text)).toEqual([
-      "Criar workspaceagentes.exemplo.com.br",
-      "Entrar em outro servidorO agentes.chat ou o da sua equipe",
+      "Criar workspaceteam.example.com",
+      "Entrar em outro servidorO da sua equipe, pelo endereço",
       "Adicionar outra conta",
     ]);
     await click(ways.getByRole("menuitem", { name: /^Criar workspace/ }));
@@ -538,10 +544,10 @@ describe("the desktop app lists every server's workspaces (ADR 0154)", () => {
   });
 
   test("a personal workspace's account menu the same: its workspaces by server, then Adicionar workspace", async () => {
-    const own = "agentes.exemplo.com.br · Seu servidor";
+    const own = "team.example.com · Seu servidor";
     for (const [here, other, servers] of [
-      [CLOUD_SERVER, OWN, ["agentes.chat", expect.anything(), "Beta", own, "Oficina4"]],
-      [OWN, CLOUD_SERVER, [own, expect.anything(), "Beta", "agentes.chat", "Oficina4"]],
+      [OTHER, OWN, ["work.example.com · Seu servidor", expect.anything(), "Beta", own, "Oficina4"]],
+      [OWN, OTHER, [own, expect.anything(), "Beta", "work.example.com · Seu servidor", "Oficina4"]],
     ] as const) {
       inDesktop(here, other);
       const { router } = await open(`/org/${ORG_ID}/issues`, { mode: "personal" });

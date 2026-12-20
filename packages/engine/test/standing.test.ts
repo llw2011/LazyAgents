@@ -16,7 +16,6 @@ import {
   createOrganization,
   deleteAccount,
   drainOutbox,
-  enableProductEvents,
   ForbiddenError,
   getMembership,
   inviteLink,
@@ -24,8 +23,6 @@ import {
   listMemberships,
   type MachineHub,
   OrgPausedError,
-  PRODUCT_EVENT_JOB,
-  type ProductEventPayload,
   postPersonMessage,
   type RouterStrategy,
   removeMember,
@@ -42,7 +39,7 @@ import {
   setUserBlocked,
   standingJudge,
 } from "../src";
-import { addMember, addUser, adminRoleId, type Fixture, SECRET, setup } from "./fixtures";
+import { addMember, addUser, adminRoleId, type Fixture, productTelemetryJobs, SECRET, setup } from "./fixtures";
 import { pairMachine } from "./machine-fixtures";
 import { channelRoutine, fire, routineRow } from "./routine-fixtures";
 
@@ -637,31 +634,16 @@ describe("billing hold", () => {
     ]);
   });
 
-  test("plan_started goes under the member who paid, else the first owner; never under someone not in it", async () => {
+  test("lifting a billing hold never queues product telemetry about the payer or owner", async () => {
     f = await setup();
-    enableProductEvents();
-    try {
-      const started = async () => {
-        const rows = await f.db.select().from(schema.outbox).where(eq(schema.outbox.kind, PRODUCT_EVENT_JOB));
-        return rows.flatMap((r) => {
-          const payload = r.payload as unknown as ProductEventPayload;
-          return payload.items.filter((i) => i.event === "plan_started").map(() => payload.userId);
-        });
-      };
-      const admin = await addMember(f.db, f.org.id, "admin");
-      await billing("payment");
-      await setBillingHold({ db: f.db, pubsub: f.pubsub }, f.org.id, null, { payer: admin.id });
-      expect(await started()).toEqual([admin.id]);
-
-      // Another workspace, paid by an account that isn't one of its members: its first owner.
-      const other = await createOrganization(f.db, f.owner.id, { name: "Other" });
-      const otherHold = (hold: BillingHold | null, payer?: string) =>
-        setBillingHold({ db: f.db, pubsub: f.pubsub }, other.organization.id, hold, { payer });
-      await otherHold("payment");
-      await otherHold(null, admin.id);
-      expect(await started()).toEqual([admin.id, f.owner.id]);
-    } finally {
-      enableProductEvents(false);
+    const admin = await addMember(f.db, f.org.id, "admin");
+    const other = await createOrganization(f.db, f.owner.id, { name: "Other" });
+    const deps = { db: f.db, pubsub: f.pubsub };
+    // The payer belongs to only the first of these workspaces.
+    for (const orgId of [f.org.id, other.organization.id]) {
+      await setBillingHold(deps, orgId, "payment");
+      expect(await setBillingHold(deps, orgId, null, { payer: admin.id })).toMatchObject({ applied: true });
+      expect(await productTelemetryJobs(f)).toEqual([]);
     }
   });
 

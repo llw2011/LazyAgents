@@ -10,23 +10,19 @@ import {
   countToolCall,
   createToolGateway,
   decideApproval,
-  enableProductEvents,
-  forgetActivationSeen,
   grantScopes,
   mailboxConnector,
   OPERATOR_EVENTS_KEEP_DAYS,
   operatorAnalytics,
   operatorConnectorAnalytics,
   orgOfComposioUser,
-  PRODUCT_EVENT_JOB,
-  type ProductEventPayload,
   postPersonMessage,
   productDaysQuery,
   type ToolContext,
   type ToolDefinition,
   ValidationError,
 } from "../src";
-import { type Fixture, setup } from "./fixtures";
+import { type Fixture, productTelemetryJobs, setup } from "./fixtures";
 
 let f: Fixture;
 afterEach(async () => {
@@ -256,60 +252,33 @@ describe("counting", () => {
   });
 });
 
-describe("activation: the first tool a person got done with a connected app (ADR 0274)", () => {
-  afterEach(() => {
-    enableProductEvents(false);
-    forgetActivationSeen();
-  });
-
-  const used = async (fx: Fixture) => {
-    const rows = await fx.db.select().from(schema.outbox).where(eq(schema.outbox.kind, PRODUCT_EVENT_JOB));
-    return rows.flatMap((r) => {
-      const payload = r.payload as unknown as ProductEventPayload;
-      return payload.items
-        .filter((i) => i.event === "connector_tool_used")
-        .map((i) => ({ userId: payload.userId, props: i.props }));
-    });
-  };
-
-  test("only a connector's call that worked, once per person; a custom server's key leaves as `custom`", async () => {
+describe("connector privacy", () => {
+  test("custom and catalog calls keep local counts without sending product telemetry", async () => {
     f = await setup();
     await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "context:read" }]);
-    enableProductEvents();
     const tools = gateway();
     const ctx = await runIn(f);
-    const call = (c: ToolContext, name: string) =>
-      tools.invoke(c, { toolUseId: `tu_${name}_${Math.random()}`, name, input: { q: "o cliente pediu reembolso" } });
-    // A tool of the product's own, an error and a throw: none.
-    await call(ctx, "search_context");
-    await call(ctx, "tickets_broken");
-    await call(ctx, "tickets_down");
-    expect(await used(f)).toEqual([]);
-    await call(ctx, "custom_list");
-    await call(ctx, "pg_prod_query");
-    await call(await runIn(f), "catalog_list_issues");
-    const events = await used(f);
-    expect(events).toEqual([
-      { userId: f.owner.id, props: { workspace: f.org.id, agent: f.agent.id, connector: "custom" } },
-    ]);
-    expect(JSON.stringify(events)).not.toContain("example.com");
-    expect(JSON.stringify(events)).not.toContain("reembolso");
+    for (const name of [
+      "search_context",
+      "tickets_broken",
+      "tickets_down",
+      "custom_list",
+      "pg_prod_query",
+      "catalog_list_issues",
+    ])
+      await tools.invoke(ctx, { toolUseId: `tu_${name}`, name, input: { q: "o cliente pediu reembolso" } });
+    expect((await usageRows(f)).some((row) => row.connector === "github" && row.calls === 1)).toBe(true);
+    expect(await productTelemetryJobs(f)).toEqual([]);
   });
 
-  test("a catalog's connector by its key; a routine's run sends nothing", async () => {
+  test("a routine's run sends no product telemetry", async () => {
     f = await setup();
     await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "context:read" }]);
-    enableProductEvents();
-    const tools = gateway();
-    // A routine's run (background): no person behind it.
     const routine = await runIn(f);
     await f.db.update(schema.agentRuns).set({ background: true }).where(eq(schema.agentRuns.id, routine.runId));
-    await tools.invoke(routine, { toolUseId: "tu_a", name: "catalog_list_issues", input: {} });
-    expect(await used(f)).toEqual([]);
-    await tools.invoke(await runIn(f), { toolUseId: "tu_b", name: "catalog_list_issues", input: {} });
-    expect(await used(f)).toEqual([
-      { userId: f.owner.id, props: { workspace: f.org.id, agent: f.agent.id, connector: "github" } },
-    ]);
+    const result = await gateway().invoke(routine, { toolUseId: "tu_a", name: "catalog_list_issues", input: {} });
+    expect(result.type).toBe("result");
+    expect(await productTelemetryJobs(f)).toEqual([]);
   });
 });
 

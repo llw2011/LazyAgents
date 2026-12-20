@@ -8,9 +8,7 @@ import type { EmailWords } from "./index";
  */
 export const words: EmailWords = {
   sentBy: (host) =>
-    host
-      ? atHost("LazyAgents sunucusu tarafından gönderildi.", "Sunucu:", host)
-      : "LazyAgents tarafından gönderildi.",
+    host ? atHost("LazyAgents sunucusu tarafından gönderildi.", "Sunucu:", host) : "LazyAgents tarafından gönderildi.",
   fallback: "Düğme çalışmıyor mu? Bu adresi tarayıcınıza kopyalayın:",
   role: { owner: "sahip", member: "üye" },
   anAgent: "Bir ajan",

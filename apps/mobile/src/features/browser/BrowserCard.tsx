@@ -22,6 +22,7 @@ import {
 import { browserCardLine, hostAndPath, titleKind } from "@agenteschat/client/lib/browser-card";
 import { computerName } from "@agenteschat/client/lib/computer";
 import { maintenanceNamed } from "@agenteschat/client/lib/computer-maintenance";
+import { RUNNER_UPDATE_COMMAND } from "@agenteschat/client/lib/devices";
 import { lowerFirst } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { browserNoAnswerMessage, browserOffMessage, profileRefusalLine } from "@agenteschat/client/lib/machines";
@@ -60,6 +61,7 @@ import { openComputer } from "../computer/AgentComputerRow";
 import { LastPicture, LastPictureContext } from "../computer/Cover";
 import { ScreenWatch, type ScreenWatchHandle } from "../computer/ScreenWatch";
 import { MachineToolButton } from "../devices/ToolOneClick";
+import { CommandBlock } from "../settings/parts";
 import { withAgentFaces } from "../shared/Face";
 import { useColors, useEdition, useOrgId, useWhen } from "../shared/hooks";
 import { agentLook, genderOf } from "../shared/logic";
@@ -225,12 +227,13 @@ export const BrowserCard = memo(function BrowserCard({
   const noAnswer = Boolean(profile) && live.unavailable === "unavailable" && browserNoAnswerMessage(live.message);
   const away = live.unavailable === "offline";
   // In control, the address bar's refusals name the computer.
-  const machines = useMachines(orgId, offHere || away || holding);
-  const profileMachine = offHere ? machines.data?.find((m) => m.id === profile?.machineId) : undefined;
-  // Its computer away for what we do to it (a move, a restart…): said so, never that it isn't answering.
-  const moving = away
-    ? machines.data?.find((m) => (profile ? m.id === profile.machineId : m.agents.some((a) => a.id === agentId)))
-    : undefined;
+  const machines = useMachines(orgId, offHere || away || holding || isShut(missing));
+  const cardMachine = machines.data?.find((m) =>
+    profile ? m.id === profile.machineId : m.agents.some((a) => a.id === agentId),
+  );
+  const profileMachine = offHere ? cardMachine : undefined;
+  const moving = away ? cardMachine : undefined;
+  const updateWay = cardMachine?.canManage ? cardMachine.update : null;
   const controller =
     live.handoff?.controllerUserId ??
     live.controllerUserId ??
@@ -433,6 +436,16 @@ export const BrowserCard = memo(function BrowserCard({
           <Text variant="caption" tone="muted" style={styles.centerText}>
             {coverHelp}
           </Text>
+        ) : null}
+        {updateWay && cardMachine && (note.say === "closed" || note.say === "ended") ? (
+          <>
+            <Text variant="caption" tone="muted" style={styles.centerText}>
+              {t(`machines.runnerBehind.${updateWay}`, { computer: cardMachine.name })}
+            </Text>
+            {updateWay === "command" || updateWay === "either" ? (
+              <CommandBlock command={RUNNER_UPDATE_COMMAND} />
+            ) : null}
+          </>
         ) : null}
         {offHere && profileMachine ? (
           <MachineToolButton machine={profileMachine} tool="browser" onAllowed={retry} />

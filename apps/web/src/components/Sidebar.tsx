@@ -2862,7 +2862,7 @@ const groupKey = (g: WorkspaceGroup) => (g.here ? g.server : `${g.server} ${g.ac
 /** A server as the menu names it: the one the app runs on this computer by what it is, never by its address. */
 const placeName = (t: TFunction, g: WorkspaceGroup) => (g.thisComputer ? t("shell.serverHere") : g.name);
 
-const serverIcon = (g: WorkspaceGroup): IconName => (g.cloud ? "cloud" : g.thisComputer ? "computer" : "globe");
+const serverIcon = (g: WorkspaceGroup): IconName => (g.thisComputer ? "computer" : "globe");
 
 /**
  * A group's name over its workspaces in "Your workspaces": in the desktop app its server (ADR 0154), with whose account
@@ -2887,7 +2887,7 @@ function GroupHeading({ group: g }: { group: WorkspaceGroup }) {
         {offline ? (
           <span className="sidebar__menu-note sidebar__menu-state"> · {offline}</span>
         ) : (
-          !g.cloud && !g.thisComputer && <span className="sidebar__menu-note"> · {t("shell.yourServer")}</span>
+          !g.thisComputer && <span className="sidebar__menu-note"> · {t("shell.yourServer")}</span>
         )}
       </span>
     </MenuHeading>
@@ -2909,8 +2909,8 @@ function openElsewhere(api: ApiClient, g: WorkspaceGroup, orgId: string) {
 
 /**
  * Add workspace, each way saying what it does (ADR 0154, addendum of 2026-12-17): Create a workspace on the server open
- * now, named where the desktop app lists several; another server, which the app's own window signs in to (agentes.chat,
- * the team's, one on this computer); another account on this server (ADR 0183). They open in a menu beside it, under it
+ * now, named where the desktop app lists several; another server, which the app's own window signs in to (the team's
+ * or one on this computer); another account on this server (ADR 0183). They open in a menu beside it, under it
  * on a phone; a way alone is the line itself.
  */
 function AddWorkspace({ groups }: { groups: WorkspaceGroup[] }) {
@@ -2933,7 +2933,7 @@ function AddWorkspace({ groups }: { groups: WorkspaceGroup[] }) {
       <MenuItem
         key={way}
         icon="globe"
-        description={here?.cloud ? t("shell.otherServerTeam") : t("shell.otherServerAny")}
+        description={t("shell.otherServerTeam")}
         onSelect={attempt(() => thisMac.addWorkspace())}
       >
         {t("shell.otherServer")}

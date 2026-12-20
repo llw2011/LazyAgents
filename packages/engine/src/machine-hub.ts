@@ -1616,7 +1616,7 @@ export function createMachineHub(deps: MachineHubDeps) {
         }
         // The replica asked no longer holds the socket (the runner came back elsewhere, or that replica
         // died): its answer will never come, so the request ends now as offline.
-        if (Date.now() - checkedAt >= rpcLivenessMs) {
+        if (row && Date.now() - checkedAt >= rpcLivenessMs) {
           checkedAt = Date.now();
           const now = await getMachineById(db, machine.id).catch(() => undefined);
           if (now !== undefined && (!now || holderGone(now, machine.connectedReplica))) {
@@ -1709,7 +1709,9 @@ export function createMachineHub(deps: MachineHubDeps) {
             reply: reply as unknown as Record<string, unknown>,
             repliedAt: new Date(),
           })
-          .where(eq(machineRpc.id, rpcId));
+          // A retry after a lost acknowledgement must not overwrite a terminal reply
+          // or restore a screenshot that its reader already cleared.
+          .where(and(eq(machineRpc.id, rpcId), eq(machineRpc.status, "running")));
         break;
       } catch (error) {
         if (tries >= RPC_REPLY_TRIES) throw error;

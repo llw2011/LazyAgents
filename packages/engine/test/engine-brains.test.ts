@@ -17,6 +17,7 @@ import {
   addChannelMember,
   addRunStep,
   agentAiState,
+  answerChoices,
   type Brain,
   type BrainEvent,
   type BrainTurn,
@@ -1219,6 +1220,82 @@ test("two decisions of one pause: the resume that finds the run running under th
   expect(fromAgent.map((m) => m.body)).toEqual(["Tests took 9 min, lint 2."]);
 });
 
+test("a bridged choice already asks the person, and only their pick leads to the approval", async () => {
+  const gh = fakeGithub();
+  const prompt = "Escolha no cartão e eu sigo.";
+  f = await setup({
+    blockTools: true,
+    askUser: true,
+    toolSources: [gh.source],
+    judge: (kind, _id, state) => (kind === "follow_through" && state.reply === prompt ? "ask" : undefined),
+  });
+  await grantScopes(f.db, f.org.id, f.agent.id, ALL_GITHUB_SCOPES);
+  const machineId = await computerAgent(f);
+  const pick = {
+    id: "pick",
+    name: "ask_choices",
+    input: { title: "Merge", questions: [{ question: "Qual PR?", options: [{ label: "#42" }, { label: "#43" }] }] },
+  };
+  const repeat = {
+    id: "repeat",
+    name: "ask_user",
+    input: {
+      question: "Qual PR devo integrar?",
+      choices: ["#42", "#43"],
+      why: "Preciso saber qual alteração integrar antes de pedir aprovação.",
+    },
+  };
+  const merge = {
+    id: "merge",
+    name: "github_merge_pr",
+    input: { repo: "acme/app", pr: 42, why: "Merge the selected change after its tests passed." },
+  };
+  const { brain, seen } = scriptedComputerBrain(async function* (n, turn) {
+    if (n >= 2) {
+      yield { type: "done", text: "Merge feito." };
+      return;
+    }
+    const id = { orgId: turn.orgId, agentId: turn.agentId, runId: turn.runId, machineId };
+    // An "ask" nudge in the same run would ask again. Only a new run from the person's pick can proceed.
+    const call = n === 0 ? pick : turn.runId === seen[0]?.runId ? repeat : merge;
+    const executed = await executeToolForRun(f.jobDeps, id, call);
+    yield { type: "tool_call", ...call, executed };
+    yield { type: "done", text: n === 0 ? prompt : "" };
+  });
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: { status: async (id) => statusOf(id) },
+  });
+  await post(f, "@dev faz o merge");
+  await drainOutbox(f.db, handlers);
+  expect((await f.db.select().from(schema.agentQuestions)).map((q) => q.text)).toEqual([]);
+  expect(seen).toHaveLength(1);
+  expect(await f.db.select().from(schema.approvals)).toEqual([]);
+  const cards = await f.db.select().from(schema.artifacts);
+  expect(cards).toHaveLength(1);
+  const [card] = cards;
+  if (!card) throw new Error("Missing choice card");
+  expect((await timeline(f)).at(-1)?.meta.artifacts).toEqual([{ id: card.id, title: "Merge", version: 1 }]);
+
+  await answerChoices({ ...f.artifactDeps, pubsub: f.pubsub }, f.owner.id, f.org.id, card.id, { picks: [0] });
+  await drainOutbox(f.db, handlers);
+  expect(seen).toHaveLength(2);
+  expect(seen[1]?.trigger).toContain("Qual PR? #42");
+  const approvals = await f.db.select().from(schema.approvals);
+  expect(approvals).toMatchObject([{ status: "pending" }]);
+  expect(gh.executed).toEqual([]);
+
+  await decideApproval({ db: f.db, pubsub: f.pubsub }, f.owner.id, f.org.id, approvals[0]?.id ?? "", {
+    decision: "approve",
+  });
+  await drainOutbox(f.db, handlers);
+  expect(gh.executed).toEqual([{ tool: "github_merge_pr", input: { repo: "acme/app", pr: 42 } }]);
+  expect(await f.db.select().from(schema.agentQuestions)).toEqual([]);
+  expect(await f.db.select().from(schema.approvals)).toMatchObject([{ status: "approved" }]);
+  expect((await timeline(f)).filter((m) => m.meta.approvalId)).toHaveLength(1);
+});
+
 test("a question asked through the bridge: the text written before it comes first, what it says after it in a few words isn't posted", async () => {
   f = await setup({ askUser: true });
   const machineId = await computerAgent(f);
@@ -1388,6 +1465,27 @@ test("a question asked after the brain dropped a draft for a call: only the text
   // The answer, then the card: never the dropped draft glued in front of it.
   expect(fromAgent.map((m) => (m.meta.question ? "card" : m.body))).toEqual([answer, "card"]);
   expect(main.some((m) => m.body.includes("and I sent"))).toBe(false);
+});
+
+test("a computer brain restating a paragraph after a tool call posts the fuller answer only", async () => {
+  f = await setup({});
+  await computerAgent(f);
+  const first = "Your order shipped this morning from the Denver warehouse.";
+  const last = "Your order shipped from the Denver warehouse this morning by express.";
+  const { brain } = scriptedComputerBrain(() => [
+    { type: "text_delta", text: first },
+    { type: "tool_call", id: "read", name: "Read", input: {}, executed: { content: "express" } },
+    { type: "text_delta", text: last },
+    { type: "done", text: `${first}\n\n${last}` },
+  ]);
+  const handlers = createJobHandlers({
+    ...f.jobDeps,
+    brains: { claude_code: () => brain },
+    machines: { status: async (id) => statusOf(id) },
+  });
+  await post(f, "@dev where is my order?");
+  await drainOutbox(f.db, handlers);
+  expect((await timeline(f)).at(-1)?.body).toBe(last);
 });
 
 test("a computer brain that fails after calls posts what it said after its last call, not every stretch glued", async () => {

@@ -196,7 +196,7 @@ test("the model-list probe reaches Claude Code on Windows whole: no settings and
   expect(CLAUDE_MODELS_ARGS).not.toContain("");
   for (const exists of [has(NPM_SHIM), has(NPM_SHIM.replace(/\.cmd$/, ".exe"))]) {
     const win = cliSpawn(["claude"], CLAUDE_MODELS_ARGS, PATH_WIN, "win32", { exists });
-    const argv = win.windowsVerbatimArguments ? splitWindows((win.args[4] ?? "").slice(1, -1)).slice(1) : win.args;
+    const argv = win.windowsVerbatimArguments ? splitWindows((win.args.at(-1) ?? "").slice(1, -1)).slice(1) : win.args;
     expect(argv.slice(-2)).toEqual(["--strict-mcp-config", "--setting-sources="]);
   }
 });

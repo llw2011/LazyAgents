@@ -567,6 +567,10 @@ export async function queuedJobs(f: Pick<Fixture, "db" | "org">) {
   return jobs.map((j) => j.payload as { ids: string[]; origin: SettleOrigin; words?: string });
 }
 
+/** The fork must never enqueue upstream product telemetry, even for a successful operation. */
+export const productTelemetryJobs = ({ db }: Pick<Fixture, "db">) =>
+  db.select({ id: schema.outbox.id }).from(schema.outbox).where(eq(schema.outbox.kind, "product_analytics.track"));
+
 /** The reviews queued for new proposals: each one's ids and origin, oldest first (the words: `queuedJobs`). */
 export async function queuedReviews(f: Pick<Fixture, "db" | "org">) {
   return (await queuedJobs(f)).map(({ ids, origin }) => ({ ids, origin }));

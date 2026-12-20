@@ -7,6 +7,7 @@ export const ROOT = join(import.meta.dir, "../../..");
 /** Every file under the root matching `pattern` (a glob), as root-relative paths, sorted. */
 export function files(pattern: string, skip: (path: string) => boolean = () => false) {
   return [...new Bun.Glob(pattern).scanSync({ cwd: ROOT })]
+    .map((p) => p.replaceAll("\\", "/"))
     .filter((p) => !p.includes("node_modules") && !skip(p))
     .sort();
 }

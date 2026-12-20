@@ -3243,7 +3243,7 @@
     "value": "Installed {{name}}."
   },
   "install.releaseLead": {
-    "value": "Download a beta release. Sign in to GitHub with access to this repository."
+    "value": "Download a beta release."
   },
   "install.releases": {
     "value": "View releases"
@@ -3262,5 +3262,56 @@
   },
   "place.goConnect": {
     "value": "Connect to it"
+  },
+  "server.stopNote": {
+    "value": "Stopping cuts everyone off, the phone included."
+  },
+  "server.failingWhy": {
+    "value": "The details say why: copy them for whoever helps you, or look at the logs."
+  },
+  "prefs.updates.lastCheck": {
+    "value": "Last check: {{time}}"
+  },
+  "prefs.updates.keepNote": {
+    "value": "Your servers and settings stay."
+  },
+  "server.installedVersion": {
+    "value": "Installed package version"
+  },
+  "server.internalVersion": {
+    "value": "Internal server version"
+  },
+  "connect.addressHint": {
+    "value": "An address with https, or its Tailscale one, which ends in .ts.net."
+  },
+  "install.lead": {
+    "value": "It's done once. Then it keeps running by itself, even with this app closed."
+  },
+  "install.noLink": {
+    "value": "No link?"
+  },
+  "place.haveOneLink": {
+    "value": "Sign in by its address"
+  },
+  "link.tailnetHelp": {
+    "value": "It's on a Tailscale network: it only opens on devices connected to Tailscale with the same account."
+  },
+  "first.addLead": {
+    "value": "The ones you have stay here, each with its own sign-in."
+  },
+  "first.welcome.lead": {
+    "value": "Your team of AI agents, working with you in the chat."
+  },
+  "first.welcome.hereText": {
+    "value": "Your data stays here. No cloud account."
+  },
+  "first.welcome.companyText": {
+    "value": "One you or your team run, by its address."
+  },
+  "first.welcome.install": {
+    "value": "Installing it on a server?"
+  },
+  "first.welcome.installLink": {
+    "value": "See how"
   }
 }

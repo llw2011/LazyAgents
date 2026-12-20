@@ -14,7 +14,7 @@ import {
 } from "@agenteschat/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHost, useSnapshot, useStore } from "../../app";
+import { useSnapshot, useStore } from "../../app";
 import {
   type ActivityCursor,
   groupByDay,
@@ -27,10 +27,7 @@ import {
   startCursor,
 } from "../../control/activity";
 import { orgName, pairedHomes } from "../../control/store";
-import { agentOf, useAppInfo } from "../../hooks";
-import type { DesktopTranslations } from "../../i18n/keys.en";
-import { mountReportPanel } from "../../report/panel";
-import { computerReport } from "../../report/report";
+import { agentOf } from "../../hooks";
 import { AgentFace, OrgTile } from "../../ui/bits";
 import { PageHead } from "../../ui/settings";
 import { useToast } from "../../ui/Toast";
@@ -127,8 +124,6 @@ export function Activity() {
     }
   };
 
-  const [reporting, setReporting] = useState(false);
-
   const options = [
     { value: "all", label: t("desktop.prefs.activity.all") },
     ...homes.map((h) => ({
@@ -148,9 +143,6 @@ export function Activity() {
           <MoreMenu>
             <MenuItem icon="copy" disabled={scope.length === 0} onSelect={() => void copyDiagnostics()}>
               {t("desktop.prefs.activity.copyDiag")}
-            </MenuItem>
-            <MenuItem icon="flag" disabled={scope.length === 0} onSelect={() => setReporting(true)}>
-              {t("desktop.report.button")}
             </MenuItem>
           </MoreMenu>
         }
@@ -225,67 +217,8 @@ export function Activity() {
           </div>
         )}
       </div>
-      {reporting && scope[0] && <ComputerReport homeId={scope[0]} onClose={() => setReporting(false)} />}
     </>
   );
-}
-
-/**
- * Send a report for one computer, from here: the only way when it can't reach its server. The runner gives its facts
- * and its log, scrubbed; an app too old for that says so.
- */
-function ComputerReport({ homeId, onClose }: { homeId: string; onClose: () => void }) {
-  const store = useStore();
-  const app = useHost();
-  const info = useAppInfo();
-  const { i18n } = useTranslation();
-  const anchor = useRef<HTMLSpanElement>(null);
-  // Live activity redraws the page: the panel stays as it is (with what was typed) until it closes.
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    // In the dialog itself, beside its page, not in it: the page's scroll fade would clip the scrim and the panel.
-    const dialog = anchor.current?.closest(".ac-dialog");
-    if (!dialog || !info) return;
-    const el = document.createElement("div");
-    el.className = "dk-report-scrim";
-    dialog.append(el);
-    // The panel interpolates the raw templates itself. Both dictionaries are already in this window.
-    const words: DesktopTranslations["report"] = {
-      ...i18n.getResource("en", "translation", "desktop.report"),
-      ...i18n.getResource(i18n.language, "translation", "desktop.report"),
-    };
-    let unmount = () => {};
-    let live = true;
-    // This computer's system and size come too; an app whose Rust is older than its page goes without them.
-    Promise.all([store.request(homeId, { type: "report" }), app.reportFacts().catch(() => null)]).then(
-      ([parts, about]) => {
-        if (!live) return;
-        unmount = mountReportPanel(el, {
-          words,
-          kitButtons: true,
-          report: computerReport(parts, info, about, [], i18n.language),
-          onClose: () => close.current(),
-        });
-      },
-      () => {
-        if (live)
-          unmount = mountReportPanel(el, {
-            words,
-            kitButtons: true,
-            report: null,
-            notes: [words.oldApp],
-            onClose: () => close.current(),
-          });
-      },
-    );
-    return () => {
-      live = false;
-      unmount();
-      el.remove();
-    };
-  }, [store, app, homeId, info, i18n, i18n.language]);
-  return <span ref={anchor} hidden />;
 }
 
 function EntryRow({ entry, showOrg }: { entry: HomeEntry; showOrg: boolean }) {

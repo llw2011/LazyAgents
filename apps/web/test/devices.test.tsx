@@ -433,6 +433,9 @@ describe("Settings › Devices", () => {
     let card = await page("command");
     expect(card.textContent).toContain(`${behind} To update it, run this there:`);
     expect(card.querySelector(".machine-command code")?.textContent).toBe("agentes-runner update");
+    card = await page("either");
+    expect(card.textContent).toContain(behind);
+    expect(card.querySelector(".machine-command code")?.textContent).toBe("agentes-runner update");
     card = await page("installer");
     expect(card.textContent).toContain(`${behind} To update it, run the install command there again, as root.`);
     expect(card.querySelector(".machine-command")).toBeNull();

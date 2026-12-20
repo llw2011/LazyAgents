@@ -497,9 +497,7 @@ async function standingWritten(
     });
   }
   if (notify && moved && after.notice === "shown") {
-    await notifyOrgStanding(deps, orgId, { ...after, billing: isBillingHold(after) }).catch(
-      () => {},
-    );
+    await notifyOrgStanding(deps, orgId, { ...after, billing: isBillingHold(after) }).catch(() => {});
   }
   // Every time, not only on the move: setting it again (a retry after a failure) finishes the job.
   if (after.state === "suspended") {

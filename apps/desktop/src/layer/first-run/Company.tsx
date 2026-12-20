@@ -205,8 +205,7 @@ export function Connect({
 }
 
 /**
- * Installing for the team on a server (ADR 0060 §1): the one-command install in two steps, run on the computer that
- * stays on, whose last line is the link that opens it here; and the same as words to send to whoever installs it.
+ * The install guide ships with the app. Point to the fork's public releases, never an upstream shell installer.
  */
 export function Install({ onBack, onConnect }: { onBack: () => void; onConnect: () => void }) {
   const { t } = useTranslation();

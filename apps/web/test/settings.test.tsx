@@ -113,85 +113,11 @@ describe("Configurações do workspace", () => {
     expect(state.calls.findLast((c) => c.method === "orgs.updateSettings")?.args[1]).toEqual({ actionCheck: false });
   });
 
-  test("usage statistics: the installation's owner gets the switch and sees exactly what is sent", async () => {
-    const { state } = await go(
-      seedState({ telemetry: { enabled: true, envOff: false, report: { report: 1, people: { total: 3 } } } }),
-    );
-    const card = screen().getByRole("region", { name: "Estatísticas de uso" });
-    const toggle = within(card).getByRole("switch", { name: "Enviar estatísticas de uso anônimas ao agentes.chat" });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    // What is counted is the ⓘ's; no line under the switch while it can be changed.
-    expect(describedBy(toggle)).toEqual([
-      "Contagens como pessoas, agentes, tamanho das máquinas, tokens de IA usados, o volume de dados que os navegadores dos agentes enviam e recebem e com que rapidez os apps abrem e respondem. Nunca mensagens, arquivos, nomes ou sites.",
-    ]);
-    expect(card.querySelector(".ac-setrow__status")).toBeNull();
-    await click(toggle);
-    await settle(4);
-    expect(state.calls.findLast((c) => c.method === "system.setTelemetry")?.args).toEqual([false]);
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    await click(within(card).getByRole("button", { name: "Ver o que é enviado" }));
-    const dialog = screen().getByRole("dialog", { name: "O que é enviado" });
-    expect(dialog.textContent).toContain('"total": 3');
-  });
-
-  test("usage statistics: with TELEMETRY=off the switch is off and the card says why; others never see it", async () => {
-    await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1 } } }));
-    const card = screen().getByRole("region", { name: "Estatísticas de uso" });
-    const toggle = within(card).getByRole("switch", { name: "Enviar estatísticas de uso anônimas ao agentes.chat" });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(toggle.hasAttribute("disabled")).toBe(true);
-    // Locked: one line says where it was turned off.
-    expect(card.querySelector(".ac-setrow__status")?.textContent).toBe(
-      "Desligado nas configurações deste servidor (TELEMETRY=off).",
-    );
-    expect(describedBy(toggle)).toEqual([
-      "Contagens como pessoas, agentes, tamanho das máquinas, tokens de IA usados, o volume de dados que os navegadores dos agentes enviam e recebem e com que rapidez os apps abrem e respondem. Nunca mensagens, arquivos, nomes ou sites.",
-      "Desligado nas configurações deste servidor (TELEMETRY=off).",
-    ]);
-    cleanup();
-    // Run by the desktop app on its own computer: the switch that turned it off is in the app.
-    await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
-    const desktop = screen().getByRole("region", { name: "Estatísticas de uso" });
-    expect(desktop.querySelector(".ac-setrow__status")?.textContent).toBe(
-      "Desligado no app do agentes.chat no computador deste servidor (Configurações\u00a0›\u00a0Servidor neste Mac).",
-    );
-    expect(desktop.textContent).not.toContain("TELEMETRY=off");
-    cleanup();
-    // In that app, on that very computer: the line says so and the button opens its Server on this Mac, at the switch.
-    const win = window as { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
-    const asked: Record<string, unknown>[] = [];
-    win.__agentesDesktop = { version: "0.20.0", settings: 1 };
-    win.__TAURI_INTERNALS__ = {
-      invoke: async (cmd: string, args: { request?: Record<string, unknown> }) => {
-        if (cmd !== "this_mac" || !args.request) return {};
-        asked.push(args.request);
-        return args.request.kind === "status" ? { orgs: [], agentsHere: true, local: true } : {};
-      },
-    };
-    try {
-      await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
-      const here = screen().getByRole("region", { name: "Estatísticas de uso" });
-      expect(here.querySelector(".ac-setrow__status")?.textContent).toBe(
-        "Desligado no app do agentes.chat deste computador.",
-      );
-      // Its way there on a line of its own under the row, not beside the switch.
-      expect(here.querySelector(".ac-setrow__under")?.textContent).toBe("Abrir Servidor neste Mac");
-      await click(within(here).getByRole("button", { name: "Abrir Servidor neste Mac" }));
-      expect(asked).toContainEqual({ kind: "settings", section: "server", focus: "telemetry" });
-      // An app from before This Mac's settings: its Preferences, on Servers.
-      cleanup();
-      win.__agentesDesktop = { version: "0.8.6" };
-      await go(seedState({ telemetry: { enabled: true, envOff: true, report: { report: 1, install: "desktop" } } }));
-      const before = screen().getByRole("region", { name: "Estatísticas de uso" });
-      await click(within(before).getByRole("button", { name: "Abrir Servidor neste Mac" }));
-      expect(asked).toContainEqual({ kind: "prefs", tab: "servers" });
-    } finally {
-      delete win.__agentesDesktop;
-      delete win.__TAURI_INTERNALS__;
-    }
-    cleanup();
-    await go();
+  test("self-hosted settings never ask for usage statistics or offer to send them", async () => {
+    const { state } = await go();
     expect(screen().queryByRole("region", { name: "Estatísticas de uso" })).toBeNull();
+    expect(screen().queryByRole("switch", { name: /Enviar estatísticas de uso/ })).toBeNull();
+    expect(state.calls.some((c) => /telemetry/i.test(c.method))).toBe(false);
   });
 
   test("Notificações: no phone gets them yet, so the row opens the phone app with a code", async () => {

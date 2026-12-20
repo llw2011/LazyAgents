@@ -263,7 +263,12 @@
       "here": "この{{device}}で無料で動かす",
       "company": "サーバーにサインイン",
       "foundTailnet": "LazyAgentsがあなたのネットワーク上にあります",
-      "foundHere": "この{{device}}でLazyAgentsが動いています"
+      "foundHere": "この{{device}}でLazyAgentsが動いています",
+      "lead": "あなたのAIエージェントのチームが、チャットであなたと一緒に働きます。",
+      "hereText": "データはここに残ります。クラウドのアカウントは不要です。",
+      "companyText": "自分またはチームが運用するもの。アドレスで。",
+      "install": "サーバーにインストールしますか？",
+      "installLink": "方法を見る"
     },
     "run": {
       "flow": "ローカル設定",
@@ -315,7 +320,8 @@
       "password": "パスワードを設定すると他のパソコンでもログインできます。",
       "open": "LazyAgentsを開く"
     },
-    "looking": "この{{device}}で LazyAgents を探しています…"
+    "looking": "この{{device}}で LazyAgents を探しています…",
+    "addLead": "今あるワークスペースはそれぞれのログインのまま残ります。"
   },
   "reach": {
     "label": "スマートフォンとチームがここに来る方法",
@@ -356,7 +362,8 @@
     "here": "この{{device}}",
     "box": "サーバーまたはVPS",
     "goBox": "インストール方法を見る",
-    "goConnect": "接続する"
+    "goConnect": "接続する",
+    "haveOneLink": "アドレスでサインイン"
   },
   "install": {
     "title": "サーバーまたはVPSにインストール",
@@ -366,10 +373,12 @@
     "copy": "手順をコピー",
     "copied": "手順をコピーしました",
     "text": "サーバーまたはVPS（またはMac miniのような、いつもオンのコンピューター）にLazyAgentsをインストールするには:\n\n1. サーバーでターミナルを開き（またはSSHで接続し）、これを貼り付けます:\n{{command}}\n\n2. 最後にリンクが表示されます。それを私に送ってください。アプリでワークスペースが開きます。",
-    "releaseLead": "ベータ版をダウンロードしてください。このリポジトリにアクセスできるアカウントで GitHub にサインインしてください。",
+    "releaseLead": "ベータ版をダウンロードしてください。",
     "releases": "リリースを見る",
     "guideLead": "ガイドに従ってインストールし、表示されたアドレスまたはリンクで接続してください。",
-    "guide": "インストールガイド"
+    "guide": "インストールガイド",
+    "lead": "一度だけの作業です。あとはこのアプリを閉じていても動き続けます。",
+    "noLink": "リンクがない場合"
   },
   "connect": {
     "title": "既存のワークスペースにサインイン",
@@ -400,7 +409,8 @@
     "certificate": "{{host}}の証明書が無効です。サーバーの管理者に相談してください。",
     "notAgentes": "{{host}}はLazyAgentsのサーバーではありません。アドレスを確認してください。",
     "serverTooOld": "このアプリで使うには、{{host}}の更新が必要です。",
-    "appTooOld": "{{host}}を使うには、アプリを更新してください。"
+    "appTooOld": "{{host}}を使うには、アプリを更新してください。",
+    "addressHint": "httpsのアドレス、または.ts.netで終わるTailscaleのアドレスです。"
   },
   "here": {
     "title": "この{{device}}を準備しましょう",
@@ -480,7 +490,8 @@
     "notALink": "このリンクはLazyAgentsのサーバーのものではありません。",
     "chipTailnet": "Tailscale",
     "chipHere": "この{{device}}",
-    "thisServer": "この{{device}}のLazyAgents"
+    "thisServer": "この{{device}}のLazyAgents",
+    "tailnetHelp": "Tailscaleネットワーク上にあります。同じアカウントでTailscaleに接続しているデバイスでしか開けません。"
   },
   "servers": {
     "title": "サーバー",
@@ -602,7 +613,11 @@
     "keepAwake": "稼働中はスリープしない",
     "keepAwakeText": "LazyAgents がここで動いている間、この{{device}}はスリープしません。LazyAgents を起動すると起きたままになります。",
     "keepOn": "完了",
-    "keepOff": "未設定"
+    "keepOff": "未設定",
+    "stopNote": "停止すると、スマートフォンを含め全員がアクセスできなくなります。",
+    "failingWhy": "詳細に理由が書かれています。手伝ってくれる人のためにコピーするか、ログを確認してください。",
+    "installedVersion": "インストール済みパッケージのバージョン",
+    "internalVersion": "サーバーの内部バージョン"
   },
   "pair": {
     "title": "{{org}}のエージェントがこの{{device}}で作業するのを許可しますか？",
@@ -948,7 +963,9 @@
       "installerNote": "ダウンロードしたファイルを開くと、古いバージョンに上書きして新しいバージョンがインストールされます。",
       "whatsNew": "{{version}}の新機能",
       "copyDetails": "システムの詳細をコピー",
-      "off": "このビルドは自動でアップデートできません。このフォークのリリースにアクセスできない状態で作られました。リリースページから新しいバージョンを入手してください。"
+      "off": "このビルドは自動でアップデートできません。このフォークのリリースにアクセスできない状態で作られました。リリースページから新しいバージョンを入手してください。",
+      "lastCheck": "最終確認: {{time}}",
+      "keepNote": "サーバーと設定はそのまま残ります。"
     },
     "activity": {
       "title": "アクティビティ",

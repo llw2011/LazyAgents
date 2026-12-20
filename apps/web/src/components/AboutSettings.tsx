@@ -10,6 +10,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
+import { ServerUpdatesCard } from "@/components/ServerUpdates";
 import { useServerUpdate } from "@/hooks/useServerUpdate";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { useToast } from "@/lib/toast";
@@ -78,6 +79,7 @@ export function AboutSection() {
         <p className="ac-card__foot">{t("settings.about.copyright")}</p>
         <p className="ac-card__foot">{FORK_NOTICE}</p>
       </Card>
+      {server.admin && <ServerUpdatesCard />}
     </>
   );
 }

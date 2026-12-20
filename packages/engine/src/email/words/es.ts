@@ -7,8 +7,7 @@ import type { EmailWords } from "./index";
  * forms with `plural("es", n, { one, few, many, other })` from `@agenteschat/i18n/format`.
  */
 export const words: EmailWords = {
-  sentBy: (host) =>
-    host ? atHost("Enviado por el servidor de LazyAgents", "en", host) : "Enviado por LazyAgents.",
+  sentBy: (host) => (host ? atHost("Enviado por el servidor de LazyAgents", "en", host) : "Enviado por LazyAgents."),
   fallback: "¿El botón no funciona? Copia esta dirección en tu navegador:",
   role: { owner: "propietario", member: "miembro" },
   anAgent: "Un agente",
@@ -59,10 +58,7 @@ export const words: EmailWords = {
     personal: {
       body: (inviter, email) =>
         inviter
-          ? [
-              { b: inviter },
-              `${email ? ` (${email})` : ""} te invitó a su espacio de trabajo personal en LazyAgents.`,
-            ]
+          ? [{ b: inviter }, `${email ? ` (${email})` : ""} te invitó a su espacio de trabajo personal en LazyAgents.`]
           : "Te invitaron a un espacio de trabajo personal en LazyAgents.",
       why: () => "Recibiste este correo porque alguien invitó a esta dirección a su espacio de trabajo personal.",
     },

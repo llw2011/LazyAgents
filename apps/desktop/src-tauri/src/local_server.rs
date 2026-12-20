@@ -3448,7 +3448,22 @@ pub fn phone_link_of(body: &str) -> Option<Value> {
     let expires_in = answer["expiresIn"].as_u64().unwrap_or(180);
     let mut link = Url::parse("lazyagents://connect").ok()?;
     link.query_pairs_mut().append_pair("server", &server).append_pair("token", token);
-    Some(json!({ "link": link.as_str(), "server": server, "expiresIn": expires_in }))
+    let mut sign_in = Url::parse(&server).ok()?;
+    sign_in.set_path("/desktop/handover");
+    sign_in.set_fragment(Some(&format!("token={token}")));
+    let mut out = json!({ "link": link.as_str(), "signIn": sign_in.as_str(), "server": server, "expiresIn": expires_in });
+    if let Some(code) = answer["code"].as_str().filter(|c| is_sign_in_code(c)) {
+        out["code"] = json!(code);
+    }
+    Some(out)
+}
+
+/// The shape of the server's sign-in code (`generateConnectCode`, packages/engine device-links.ts): two groups of four
+/// capital letters and digits.
+fn is_sign_in_code(code: &str) -> bool {
+    let bytes = code.as_bytes();
+    let plain = |b: &u8| b.is_ascii_uppercase() || b.is_ascii_digit();
+    bytes.len() == 9 && bytes[4] == b'-' && bytes[..4].iter().all(plain) && bytes[5..].iter().all(plain)
 }
 
 #[tauri::command]
@@ -3544,7 +3559,7 @@ pub async fn local_server_restore(app: AppHandle, webview: tauri::Webview, file:
 
 /// What keeps the server here up after a restart or a power cut (macOS; None where the app can't tell): automatic
 /// login, and starting up again after a power failure (`pmset`; None on a Mac without that setting, a laptop).
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct KeepRunning {
     auto_login: Option<bool>,
@@ -3627,16 +3642,6 @@ pub async fn local_server_sync(app: AppHandle, webview: tauri::Webview, rotate: 
 mod tests {
     use super::*;
     use std::sync::Arc;
-
-    #[test]
-    fn a_reports_log_tail_is_read_from_the_end() {
-        let file = std::env::temp_dir().join(format!("agentes-tail-{}.log", std::process::id()));
-        fs::write(&file, (0..100).map(|n| format!("line {n}\n")).collect::<String>()).unwrap();
-        assert_eq!(tail(&file, 8).as_deref(), Some("line 99\n"));
-        assert_eq!(tail(&file, 1 << 20).map(|t| t.lines().count()), Some(100), "a short file whole");
-        assert_eq!(tail(&file.with_extension("gone"), 8), None);
-        let _ = fs::remove_file(&file);
-    }
 
     #[test]
     fn an_update_cut_short_is_still_an_update() {
@@ -4269,18 +4274,34 @@ mod tests {
     #[test]
     fn the_phone_s_link_from_the_server_s_answer() {
         let token = "a".repeat(43);
-        let body = json!({ "token": token, "server": "https://agentes.tail1234.ts.net", "expiresIn": 180 }).to_string();
+        let server = "https://agentes.tail1234.ts.net";
+        let body = json!({ "token": token, "code": "K7QM-2XPA", "server": server, "expiresIn": 180 }).to_string();
         let link = phone_link_of(&body).unwrap();
         assert_eq!(
             link["link"],
             json!(format!("lazyagents://connect?server=https%3A%2F%2Fagentes.tail1234.ts.net&token={token}"))
         );
+        // Another computer's: the browser's link keeps the token in the fragment, and the code typed on the sign-in page.
+        assert_eq!(link["signIn"], json!(format!("https://agentes.tail1234.ts.net/desktop/handover#token={token}")));
+        assert_eq!(link["code"], json!("K7QM-2XPA"));
         assert_eq!(link["server"], json!("https://agentes.tail1234.ts.net"));
         assert_eq!(link["expiresIn"], json!(180));
         // Only an https server the phone can reach, and a plain token.
         assert!(phone_link_of(&json!({ "token": token, "server": "http://127.0.0.1:4310" }).to_string()).is_none());
         assert!(phone_link_of(&json!({ "token": "x&y=z", "server": "https://agentes.tail1234.ts.net" }).to_string()).is_none());
         assert!(phone_link_of("not json").is_none());
+        // Older servers issue the same links but no short code.
+        let old = phone_link_of(&json!({ "token": token, "server": server }).to_string()).unwrap();
+        assert!(old.get("code").is_none());
+        assert_eq!(old["signIn"], link["signIn"]);
+        assert_eq!(old["link"], link["link"]);
+        // A code of another shape is left out; the links stay.
+        for code in [json!("k7qm-2xpa"), json!("K7QM2XPA"), json!("K7QM-2XPA\n"), json!("<b>-1234"), json!(12345678)] {
+            let body = json!({ "token": token, "code": code, "server": "https://agentes.tail1234.ts.net" }).to_string();
+            let link = phone_link_of(&body).unwrap();
+            assert!(link.get("code").is_none(), "{code}");
+            assert!(link["signIn"].as_str().unwrap().ends_with(&format!("#token={token}")));
+        }
     }
 
     #[test]

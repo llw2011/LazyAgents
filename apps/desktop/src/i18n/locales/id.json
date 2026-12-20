@@ -263,7 +263,12 @@
       "here": "Jalankan gratis di {{device}} ini",
       "company": "Masuk ke server",
       "foundTailnet": "LazyAgents ada di jaringanmu",
-      "foundHere": "LazyAgents berjalan di {{device}} ini"
+      "foundHere": "LazyAgents berjalan di {{device}} ini",
+      "lead": "Tim agen AI-mu, bekerja bersamamu di chat.",
+      "hereText": "Datamu tetap di sini. Tanpa akun cloud.",
+      "companyText": "Milikmu atau timmu, lewat alamatnya.",
+      "install": "Mau memasangnya di server?",
+      "installLink": "Lihat caranya"
     },
     "run": {
       "flow": "Penyiapan lokal",
@@ -315,7 +320,8 @@
       "password": "Kata sandi memungkinkan Anda masuk dari komputer lain.",
       "open": "Buka LazyAgents"
     },
-    "looking": "Mencari LazyAgents di {{device}} ini…"
+    "looking": "Mencari LazyAgents di {{device}} ini…",
+    "addLead": "Yang sudah kamu punya tetap di sini, masing-masing dengan login sendiri."
   },
   "reach": {
     "label": "Cara ponsel dan tim sampai ke sini",
@@ -356,7 +362,8 @@
     "here": "Di {{device}} ini",
     "box": "Di server atau VPS",
     "goBox": "Lihat cara memasang",
-    "goConnect": "Hubungkan"
+    "goConnect": "Hubungkan",
+    "haveOneLink": "Masuk lewat alamatnya"
   },
   "install": {
     "title": "Pasang di server atau VPS",
@@ -366,10 +373,12 @@
     "copy": "Salin petunjuk",
     "copied": "Petunjuk disalin",
     "text": "Untuk memasang LazyAgents di server atau VPS (atau komputer yang selalu menyala, seperti Mac mini):\n\n1. Di server, buka Terminal (atau masuk lewat SSH) dan tempel ini:\n{{command}}\n\n2. Di akhir muncul tautan. Kirimkan ke saya: tautan itu membuka workspace di aplikasi.",
-    "releaseLead": "Unduh versi beta. Masuk ke GitHub dengan akun yang memiliki akses ke repositori ini.",
+    "releaseLead": "Unduh versi beta.",
     "releases": "Lihat rilis",
     "guideLead": "Ikuti panduan, lalu hubungkan menggunakan alamat atau tautan dari instalasi Anda.",
-    "guide": "Panduan instalasi"
+    "guide": "Panduan instalasi",
+    "lead": "Cukup sekali. Setelah itu ia berjalan sendiri, bahkan saat aplikasi ini tertutup.",
+    "noLink": "Tidak ada tautan?"
   },
   "connect": {
     "title": "Masuk ke workspace yang sudah ada",
@@ -400,7 +409,8 @@
     "certificate": "Sertifikat {{host}} tidak valid. Hubungi orang yang mengelola server.",
     "notAgentes": "{{host}} bukan server LazyAgents. Periksa alamatnya.",
     "serverTooOld": "{{host}} perlu diperbarui agar bisa dipakai dengan aplikasi ini.",
-    "appTooOld": "Perbarui aplikasi untuk memakai {{host}}."
+    "appTooOld": "Perbarui aplikasi untuk memakai {{host}}.",
+    "addressHint": "Alamat dengan https, atau alamat Tailscale-nya, yang berakhiran .ts.net."
   },
   "here": {
     "title": "Ayo siapkan {{device}} ini",
@@ -480,7 +490,8 @@
     "notALink": "Tautan ini bukan dari server LazyAgents.",
     "chipTailnet": "Tailscale",
     "chipHere": "{{device}} ini",
-    "thisServer": "LazyAgents di {{device}} ini"
+    "thisServer": "LazyAgents di {{device}} ini",
+    "tailnetHelp": "Ada di jaringan Tailscale: hanya terbuka di perangkat yang terhubung ke Tailscale dengan akun yang sama."
   },
   "servers": {
     "title": "Server",
@@ -602,7 +613,11 @@
     "keepAwake": "Tidak tidur selama melayani",
     "keepAwakeText": "{{device}} ini tetap terjaga selama LazyAgents berjalan di sini. Jalankan LazyAgents agar tetap terjaga.",
     "keepOn": "Selesai",
-    "keepOff": "Belum"
+    "keepOff": "Belum",
+    "stopNote": "Menghentikannya memutus akses semua orang, termasuk dari ponsel.",
+    "failingWhy": "Detailnya menjelaskan alasannya: salin untuk orang yang membantumu, atau lihat log.",
+    "installedVersion": "Versi paket terpasang",
+    "internalVersion": "Versi internal server"
   },
   "pair": {
     "title": "Izinkan agen {{org}} bekerja di {{device}} ini?",
@@ -948,7 +963,9 @@
       "installerNote": "Buka file yang diunduh: file itu memasang versi baru di atas yang lama.",
       "whatsNew": "Yang baru di {{version}}",
       "copyDetails": "Salin detail sistem",
-      "off": "Build ini tidak bisa memperbarui dirinya sendiri: dibuat tanpa akses ke rilis fork ini. Ambil versi yang lebih baru dari halaman rilis."
+      "off": "Build ini tidak bisa memperbarui dirinya sendiri: dibuat tanpa akses ke rilis fork ini. Ambil versi yang lebih baru dari halaman rilis.",
+      "lastCheck": "Terakhir diperiksa: {{time}}",
+      "keepNote": "Server dan pengaturanmu tetap ada."
     },
     "activity": {
       "title": "Aktivitas",

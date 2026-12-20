@@ -11,7 +11,6 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../../app";
 import { hereBanner, type LocalServerStatus } from "../../control/local-server";
-import { readPref, writePref } from "../../hooks";
 import { Banner, HelpLink, MenuRow } from "../../ui/bits";
 import { CopyDetails } from "../../ui/here";
 import { useToast } from "../../ui/Toast";
@@ -19,7 +18,9 @@ import { clock } from "../../ui/time";
 import { hereState } from "./state";
 
 /** The version whose "went back" note the person dismissed. */
-const BACK_SEEN_PREF = "hereBackSeen";
+export const BACK_SEEN_PREF = "hereBackSeen";
+export const showsBack = (local: LocalServerStatus, seen: string) =>
+  hereBanner(local) === "back" && local.backTo !== seen;
 
 /** Where the server here writes its log (`logs/server.log` in its folder), with the folder's own separator. */
 const logsFolder = (dir: string) => `${dir}${dir.includes("\\") ? "\\" : "/"}logs`;
@@ -30,11 +31,15 @@ export function HereCard({
   also,
   onSettings,
   strong = false,
+  back,
+  onBackSeen,
 }: {
   local: LocalServerStatus;
   also?: ReactNode;
   onSettings: () => void;
   strong?: boolean;
+  back: boolean;
+  onBackSeen: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const host = useHost();
@@ -42,8 +47,6 @@ export function HereCard({
   const [more, setMore] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
   const [busy, setBusy] = useState(false);
-  // The "went back" note, dismissed for that version (it comes back for another one).
-  const [backSeen, setBackSeen] = useState(() => readPref(BACK_SEEN_PREF, ""));
   const act = (run: () => Promise<void>) => async () => {
     setMore(false);
     setStopMenu(false);
@@ -191,7 +194,7 @@ export function HereCard({
           </div>
         )}
       </section>
-      {banner === "back" && local.backTo !== backSeen && (
+      {back && (
         <Banner
           icon="alert"
           tone="warn"
@@ -199,13 +202,7 @@ export function HereCard({
           actions={
             <>
               <CopyDetails />
-              <Button
-                size="sm"
-                onClick={() => {
-                  writePref(BACK_SEEN_PREF, local.backTo ?? "");
-                  setBackSeen(local.backTo ?? "");
-                }}
-              >
+              <Button size="sm" onClick={onBackSeen}>
                 {t("desktop.server.gotIt")}
               </Button>
             </>

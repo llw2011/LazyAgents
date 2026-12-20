@@ -266,7 +266,12 @@
       "here": "Bu {{device}} üzerinde ücretsiz çalıştır",
       "company": "Bir sunucuya giriş yap",
       "foundTailnet": "LazyAgents ağınızda",
-      "foundHere": "LazyAgents bu {{device}} üzerinde çalışıyor"
+      "foundHere": "LazyAgents bu {{device}} üzerinde çalışıyor",
+      "lead": "Yapay zeka ajanlarından oluşan ekibiniz, sohbette sizinle birlikte çalışıyor.",
+      "hereText": "Verileriniz burada kalır. Bulut hesabı gerekmez.",
+      "companyText": "Sizin ya da ekibinizin çalıştırdığı, adresiyle.",
+      "install": "Bir sunucuya mı kuruyorsunuz?",
+      "installLink": "Nasıl yapılır"
     },
     "run": {
       "flow": "Yerel kurulum",
@@ -318,7 +323,8 @@
       "password": "Parolayla başka bilgisayarlarda oturum açabilirsiniz.",
       "open": "LazyAgents'i aç"
     },
-    "looking": "Bu {{device}} üzerinde LazyAgents aranıyor…"
+    "looking": "Bu {{device}} üzerinde LazyAgents aranıyor…",
+    "addLead": "Zaten sahip olduklarınız, her biri kendi girişiyle burada kalır."
   },
   "reach": {
     "label": "Telefon ve ekip buraya nasıl ulaşır",
@@ -359,7 +365,8 @@
     "here": "Bu {{device}} üzerinde",
     "box": "Bir sunucuda veya VPS'te",
     "goBox": "Nasıl kurulacağını gör",
-    "goConnect": "Bağlan"
+    "goConnect": "Bağlan",
+    "haveOneLink": "Adresiyle giriş yap"
   },
   "install": {
     "title": "Bir sunucuya veya VPS'e kur",
@@ -369,10 +376,12 @@
     "copy": "Talimatları kopyala",
     "copied": "Talimatlar kopyalandı",
     "text": "LazyAgents'i bir sunucuya veya VPS'e (ya da Mac mini gibi hep açık kalan bir bilgisayara) kurmak için:\n\n1. Sunucuda Terminal'i açın (ya da SSH ile bağlanın) ve bunu yapıştırın:\n{{command}}\n\n2. Sonunda bir bağlantı çıkar. Onu bana gönderin: workspace'i uygulamada açar.",
-    "releaseLead": "Beta sürümünü indirin. Bu depoya erişimi olan bir hesapla GitHub’a giriş yapın.",
+    "releaseLead": "Beta sürümünü indirin.",
     "releases": "Sürümleri görüntüle",
     "guideLead": "Kılavuzu izleyin, ardından kurulumunuzun adresi veya bağlantısıyla bağlanın.",
-    "guide": "Kurulum kılavuzu"
+    "guide": "Kurulum kılavuzu",
+    "lead": "Bir kez yapılır. Sonra bu uygulama kapalıyken bile kendi kendine çalışmaya devam eder.",
+    "noLink": "Bağlantı yok mu?"
   },
   "connect": {
     "title": "Var olan bir workspace'e giriş yap",
@@ -403,7 +412,8 @@
     "certificate": "{{host}} sertifikası geçerli değil. Sunucuyu yöneten kişiyle konuşun.",
     "notAgentes": "{{host}} bir LazyAgents sunucusu değil. Adresi kontrol edin.",
     "serverTooOld": "{{host}} bu uygulamayla çalışmak için güncellenmeli.",
-    "appTooOld": "{{host}} sunucusunu kullanmak için uygulamayı güncelleyin."
+    "appTooOld": "{{host}} sunucusunu kullanmak için uygulamayı güncelleyin.",
+    "addressHint": "https ile başlayan bir adres ya da .ts.net ile biten Tailscale adresi."
   },
   "here": {
     "title": "Bu {{device}} cihazını hazırlayalım",
@@ -483,7 +493,8 @@
     "notALink": "Bu bağlantı bir LazyAgents sunucusuna ait değil.",
     "chipTailnet": "Tailscale",
     "chipHere": "Bu {{device}}",
-    "thisServer": "Bu {{device}} üzerindeki LazyAgents"
+    "thisServer": "Bu {{device}} üzerindeki LazyAgents",
+    "tailnetHelp": "Bir Tailscale ağında: yalnızca aynı hesapla Tailscale'e bağlı cihazlarda açılır."
   },
   "servers": {
     "title": "Sunucular",
@@ -605,7 +616,11 @@
     "keepAwake": "Hizmet verirken uyumaz",
     "keepAwakeText": "LazyAgents burada çalıştığı sürece bu {{device}} uyanık kalır. Uyanık kalması için LazyAgents'i başlat.",
     "keepOn": "Tamam",
-    "keepOff": "Henüz değil"
+    "keepOff": "Henüz değil",
+    "stopNote": "Durdurmak herkesin erişimini keser, telefon dahil.",
+    "failingWhy": "Ayrıntılar nedenini söyler: sana yardım eden kişi için kopyala ya da kayıtlara bak.",
+    "installedVersion": "Yüklü paket sürümü",
+    "internalVersion": "Dahili sunucu sürümü"
   },
   "pair": {
     "title": "{{org}} ajanları bu {{device}} üzerinde çalışabilsin mi?",
@@ -952,7 +967,9 @@
       "installerNote": "İndirilen dosyayı açın: yeni sürümü eskisinin yerine yükler.",
       "whatsNew": "{{version}} sürümündeki yenilikler",
       "copyDetails": "Sistem ayrıntılarını kopyala",
-      "off": "Bu derleme kendini güncelleyemez: bu çatalın sürümlerine erişim olmadan derlendi. Daha yeni bir sürümü sürümler sayfasından edinin."
+      "off": "Bu derleme kendini güncelleyemez: bu çatalın sürümlerine erişim olmadan derlendi. Daha yeni bir sürümü sürümler sayfasından edinin.",
+      "lastCheck": "Son kontrol: {{time}}",
+      "keepNote": "Sunucularınız ve ayarlarınız korunur."
     },
     "activity": {
       "title": "Etkinlik",

@@ -266,7 +266,12 @@
       "here": "Gratis draaien op deze {{device}}",
       "company": "Inloggen bij een server",
       "foundTailnet": "LazyAgents staat in je netwerk",
-      "foundHere": "LazyAgents draait op deze {{device}}"
+      "foundHere": "LazyAgents draait op deze {{device}}",
+      "lead": "Je team van AI-agents, dat met je samenwerkt in de chat.",
+      "hereText": "Je gegevens blijven hier. Geen cloudaccount.",
+      "companyText": "Die van jou of je team, via het adres.",
+      "install": "Installeer je het op een server?",
+      "installLink": "Zo werkt het"
     },
     "run": {
       "flow": "Lokale installatie",
@@ -318,7 +323,8 @@
       "password": "Met een wachtwoord kun je op andere computers inloggen.",
       "open": "LazyAgents openen"
     },
-    "looking": "LazyAgents zoeken op deze {{device}}…"
+    "looking": "LazyAgents zoeken op deze {{device}}…",
+    "addLead": "Die je al hebt blijven hier, elk met een eigen aanmelding."
   },
   "reach": {
     "label": "Hoe de telefoon en het team hier komen",
@@ -359,7 +365,8 @@
     "here": "Op deze {{device}}",
     "box": "Op een server of VPS",
     "goBox": "Bekijk hoe je hem installeert",
-    "goConnect": "Verbinden"
+    "goConnect": "Verbinden",
+    "haveOneLink": "Inloggen met het adres"
   },
   "install": {
     "title": "Installeren op een server of VPS",
@@ -369,10 +376,12 @@
     "copy": "Instructies kopiëren",
     "copied": "Instructies gekopieerd",
     "text": "Zo installeer je LazyAgents op een server of VPS (of een computer die altijd aan blijft, zoals een Mac mini):\n\n1. Open op de server de Terminal (of maak verbinding via SSH) en plak dit:\n{{command}}\n\n2. Aan het eind verschijnt een link. Stuur hem naar mij: hij opent de workspace in de app.",
-    "releaseLead": "Download een bètaversie. Meld je aan bij GitHub met toegang tot deze repository.",
+    "releaseLead": "Download een bètaversie.",
     "releases": "Versies bekijken",
     "guideLead": "Volg de handleiding en maak daarna verbinding met het adres of de link van je installatie.",
-    "guide": "Installatiehandleiding"
+    "guide": "Installatiehandleiding",
+    "lead": "Dat doe je één keer. Daarna draait hij vanzelf door, ook met deze app dicht.",
+    "noLink": "Geen link?"
   },
   "connect": {
     "title": "Inloggen bij een workspace die al bestaat",
@@ -403,7 +412,8 @@
     "certificate": "Het certificaat van {{host}} is niet geldig. Neem contact op met wie de server beheert.",
     "notAgentes": "{{host}} is geen LazyAgents-server. Controleer het adres.",
     "serverTooOld": "{{host}} heeft een update nodig om met deze app te werken.",
-    "appTooOld": "Werk de app bij om {{host}} te gebruiken."
+    "appTooOld": "Werk de app bij om {{host}} te gebruiken.",
+    "addressHint": "Een adres met https, of het Tailscale-adres, dat eindigt op .ts.net."
   },
   "here": {
     "title": "Laten we deze {{device}} klaarmaken",
@@ -483,7 +493,8 @@
     "notALink": "Deze link komt niet van een LazyAgents-server.",
     "chipTailnet": "Tailscale",
     "chipHere": "Deze {{device}}",
-    "thisServer": "LazyAgents op deze {{device}}"
+    "thisServer": "LazyAgents op deze {{device}}",
+    "tailnetHelp": "Het zit in een Tailscale-netwerk: het opent alleen op apparaten die met hetzelfde account met Tailscale verbonden zijn."
   },
   "servers": {
     "title": "Servers",
@@ -605,7 +616,11 @@
     "keepAwake": "Slaapt niet zolang hij serveert",
     "keepAwakeText": "Deze {{device}} blijft wakker zolang LazyAgents hier draait. Start LazyAgents om hem wakker te houden.",
     "keepOn": "Klaar",
-    "keepOff": "Nog niet"
+    "keepOff": "Nog niet",
+    "stopNote": "Stoppen sluit iedereen af, ook op de telefoon.",
+    "failingWhy": "De details zeggen waarom: kopieer ze voor wie je helpt, of bekijk de logboeken.",
+    "installedVersion": "Geïnstalleerde pakketversie",
+    "internalVersion": "Interne serverversie"
   },
   "pair": {
     "title": "Agents van {{org}} laten werken op deze {{device}}?",
@@ -952,7 +967,9 @@
       "installerNote": "Open het gedownloade bestand: het installeert de nieuwe versie over de oude heen.",
       "whatsNew": "Nieuw in {{version}}",
       "copyDetails": "Systeemgegevens kopiëren",
-      "off": "Deze build kan zichzelf niet bijwerken: hij is gemaakt zonder toegang tot de releases van deze fork. Haal een nieuwere versie van de releasepagina."
+      "off": "Deze build kan zichzelf niet bijwerken: hij is gemaakt zonder toegang tot de releases van deze fork. Haal een nieuwere versie van de releasepagina.",
+      "lastCheck": "Laatst gecontroleerd: {{time}}",
+      "keepNote": "Je servers en instellingen blijven."
     },
     "activity": {
       "title": "Activiteit",

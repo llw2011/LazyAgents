@@ -6,6 +6,8 @@ import {
   CLI_ERROR_MAX,
   CLI_GIT_MISSING,
   CLI_HOME_ONLY,
+  CLI_NAMES,
+  type CliName,
   CURSOR_MODEL_LIMITS,
   type CursorModelInfo,
   parseExecutors,
@@ -26,16 +28,8 @@ import { localMcpServers } from "./local-mcp";
 import { usualDirs } from "./login-path";
 import { SHARED_BIN_ENV } from "./shared-folder";
 
-/**
- * Which coding CLIs this machine has (protocol 7, ADR 0029): `claude` and
- * `codex` on the PATH the runner (and so its tasks) sees, with the first line
- * of `--version`. Best effort and cached: `hello` carries the last known list
- * at once, a fresh look happens in the background at most every
- * `EXECUTORS_TTL_MS`, and a list that changed goes out as `executors.changed`.
- */
-export const EXECUTORS_TTL_MS = 10 * 60_000;
-/** After a look that couldn't tell (a CLI timed out or failed), the next one comes this soon, then doubles up to the TTL. */
-export const EXECUTORS_RETRY_MS = 30_000;
+/** A Codex turn may reuse a recent version check. This is not an inventory timer. */
+const CODEX_VERSION_TTL_MS = 10 * 60_000;
 /** A CLI whose `--version` keeps failing this many looks in a row is gone (a broken shim, a launcher left behind). */
 export const EXECUTORS_EXIT_STRIKES = 3;
 
@@ -254,10 +248,35 @@ export function windowsShellLine(
   const line = [program, ...args].map(winQuote).join(" ");
   return {
     file: windowsShell(),
-    args: ["/d", "/v:off", "/s", "/c", `"${line}"`],
+    args: ["/d", "/q", "/v:off", "/s", "/c", `"${line}"`],
     windowsVerbatimArguments: true,
     env: { ...NO_CWD_LOOKUP },
   };
+}
+
+/** Where npm puts the native Codex for each Windows CPU (`@openai/codex`'s platform packages). */
+const NPM_TARGETS: Record<string, { pkg: string; triple: string }> = {
+  x64: { pkg: "codex-win32-x64", triple: "x86_64-pc-windows-msvc" },
+  arm64: { pkg: "codex-win32-arm64", triple: "aarch64-pc-windows-msvc" },
+};
+
+/**
+ * The `codex.exe` npm's `codex.cmd` runs (through `node` and the package's launcher): in the platform package, nested
+ * in `@openai/codex` as a global install puts it, or beside it, or in the package's own `vendor` folder. It finds its
+ * helpers (the sandbox's, the code mode host, `rg`) next to itself, so it works started directly. Null: laid out
+ * some other way.
+ */
+export function codexExeBehindShim(shim: string, arch: string = process.arch, exists = isFile): string | null {
+  const target = NPM_TARGETS[arch];
+  if (!target) return null;
+  const dir = win32.dirname(shim);
+  const main = win32.join(dir, "node_modules", "@openai", "codex");
+  const exes = [
+    win32.join(main, "node_modules", "@openai", target.pkg),
+    win32.join(dir, "node_modules", "@openai", target.pkg),
+    main,
+  ].map((pkg) => win32.join(pkg, "vendor", target.triple, "bin", "codex.exe"));
+  return exes.find((exe) => exists(exe)) ?? null;
 }
 
 /**
@@ -364,6 +383,10 @@ export function cliSpawn(
     const path = pathList ?? envValue(process.env, "PATH", platform) ?? "";
     const pathExt = lookup.pathExt ?? envValue(process.env, "PATHEXT", platform);
     const found = findOnWindowsPath(file, path, pathExt, lookup.exists);
+    if (found && /^codex\.(?:cmd|bat)$/i.test(win32.basename(found))) {
+      const native = codexExeBehindShim(found, process.arch, lookup.exists);
+      if (native) return { file: native, args: [...args], env: { ...NO_CWD_LOOKUP, CODEX_MANAGED_BY_NPM: "1" } };
+    }
     const exe = !found
       ? null
       : /\.(?:exe|com)$/i.test(found)
@@ -522,7 +545,7 @@ const CURSOR_VERSION = /^\d{4}\.\d{1,2}\.\d{1,2}\b/;
  * Cursor: none when signed out or offline).
  */
 function detectCursor(run: Run): Promise<Probe> {
-  return detectWithModels(run, CURSOR_BIN, CURSOR_VERSION, parseCursorModels);
+  return detectWithModels(run, CURSOR_BIN, CURSOR_VERSION);
 }
 
 /** OpenCode's CLI (`opencode-ai` on npm). */
@@ -563,8 +586,14 @@ export const opencodeModelsArgs = (version: string) =>
  * Protocol 39 (ADR 0132): OpenCode's CLI and the models it lists (`opencode models`: the free tier with no key). Its
  * version is kept without the name.
  */
-async function detectOpencode(run: Run): Promise<Probe> {
-  const probe = await detectWithModels(run, OPENCODE_BIN, OPENCODE_VERSION, parseOpencodeModels, opencodeModelsArgs);
+async function detectOpencode(run: Run, includeModels: boolean): Promise<Probe> {
+  const probe = await detectWithModels(
+    run,
+    OPENCODE_BIN,
+    OPENCODE_VERSION,
+    includeModels ? parseOpencodeModels : undefined,
+    opencodeModelsArgs,
+  );
   if (probe.entry) probe.entry = { ...probe.entry, version: probe.entry.version.replace(/^opencode\s+/, "") };
   return probe;
 }
@@ -591,9 +620,9 @@ export function parseGrokModels(output: string): CursorModelInfo[] {
 /** Grok Build's version line: `grok 1.0.34 (3736acbc8658) [stable]`; a `grok` that says anything else is skipped. */
 const GROK_VERSION = /^grok \d+\.\d+\.\d+\b/;
 
-/** Protocol 43 (ADR 0142): Grok Build and the models it lists (`grok models`). */
+/** Protocol 43 (ADR 0142): Grok Build (model lists belong to its accounts). */
 function detectGrok(run: Run): Promise<Probe> {
-  return detectWithModels(run, GROK_BIN, GROK_VERSION, parseGrokModels);
+  return detectWithModels(run, GROK_BIN, GROK_VERSION);
 }
 
 /** Google's Antigravity CLI (ADR 0143). */
@@ -618,9 +647,9 @@ export function parseAgyModels(output: string): CursorModelInfo[] {
 /** The Antigravity CLI's version line has its version in it (`agy 1.4.12`, `1.4.12`); anything else is skipped. */
 const AGY_VERSION = /^(?:agy|antigravity(?: cli)?)?[\s:v]*\d+\.\d+\.\d+\b/i;
 
-/** Protocol 44 (ADR 0143): the Antigravity CLI and the models it lists (`agy models`). */
+/** Protocol 44 (ADR 0143): the Antigravity CLI (model lists belong to its accounts). */
 function detectAntigravity(run: Run): Promise<Probe> {
-  return detectWithModels(run, AGY_BIN, AGY_VERSION, parseAgyModels);
+  return detectWithModels(run, AGY_BIN, AGY_VERSION);
 }
 
 /** Cognition's Devin CLI (ADR 0253). */
@@ -827,6 +856,7 @@ async function detectCodex(run: Run, bins: string[]): Promise<Probe> {
 export type CodexSignInProbe = (
   bin: string,
   version: string,
+  includeModels?: boolean,
 ) => Promise<(CodexSignIn & { models?: CursorModelInfo[] }) | null>;
 
 /**
@@ -845,9 +875,7 @@ async function withCodexSignIn(run: Run, probe: Probe, ask: CodexSignInProbe): P
     (await Promise.resolve(run(bin, ["login", "status"]))
       .then((r) => (r.error ? null : codexLoginStatusOf(r.status, `${r.stdout}\n${r.stderr ?? ""}`)))
       .catch(() => null));
-  // Its own list (`CLI_MODEL_LISTS_PROTOCOL`), signed in or not: a signed-out Codex lists the models it ships with.
-  const models = read?.models?.length ? { models: read.models } : {};
-  if (!said || (!said.loggedIn && !read)) return { ...probe, entry: { ...entry, ...models } };
+  if (!said || (!said.loggedIn && !read)) return probe;
   return {
     ...probe,
     entry: {
@@ -855,7 +883,7 @@ async function withCodexSignIn(run: Run, probe: Probe, ask: CodexSignInProbe): P
       loggedIn: said.loggedIn,
       ...(said.authMethod ? { authMethod: said.authMethod } : {}),
       ...(said.plan ? { plan: said.plan } : {}),
-      ...models,
+      ...(read?.loggedIn && read.models?.length ? { models: read.models } : {}),
     },
   };
 }
@@ -865,13 +893,15 @@ async function detectWithModels(
   run: Run,
   bin: string,
   shape: RegExp,
-  parse: (output: string) => CursorModelInfo[],
+  parse?: (output: string) => CursorModelInfo[],
   modelsArgs: (version: string) => string[] = () => ["models"],
 ): Promise<Probe> {
   const r = await run(bin, ["--version"]);
   if (r.error || r.status !== 0) return versionFailed(r);
   const version = firstLine(r);
   if (!shape.test(version)) return {};
+  // Account-based CLIs publish their own listings. Inventory never needs a model command.
+  if (!parse) return { entry: { version } };
   const m = await run(bin, modelsArgs(version));
   const models = !m.error && m.status === 0 ? parse(m.stdout) : [];
   return {
@@ -880,7 +910,7 @@ async function detectWithModels(
   };
 }
 
-async function detectVersion(run: Run, name: "claude" | "codex"): Promise<Probe> {
+async function detectVersion(run: Run, name: "claude" | "codex", includeModels = false): Promise<Probe> {
   const r = await run(name, ["--version"]);
   if (r.error || r.status !== 0) return versionFailed(r);
   const version = versionLine(r);
@@ -889,7 +919,7 @@ async function detectVersion(run: Run, name: "claude" | "codex"): Promise<Probe>
   // The owner's own MCP servers, names only (`LOCAL_MCP_PROTOCOL`); a test's `run` reads none of this computer's.
   const servers = run === defaultRun ? localMcpServers() : [];
   const mcp = servers.length ? { mcpServers: servers } : {};
-  const listed = await claudeModels(run, `${version} ${JSON.stringify(auth)}`);
+  const listed = includeModels ? await claudeModels(run, `${version} ${JSON.stringify(auth)}`) : [];
   const models = listed.length ? { models: listed } : {};
   return auth
     ? { entry: { version, ...auth, ...mcp, ...models } }
@@ -983,7 +1013,7 @@ export function inHomeDirs(bin: string, home = homedir(), isExe: (file: string) 
 
 /**
  * Every CLI looked up at once. One that couldn't tell keeps its entry from `prev` (the last good look), and the
- * whole look is `unsure`, so it is retried soon instead of cached. `strikes` counts each CLI's failing exits in a
+ * whole look is `unsure`, so the next connection may try again. `strikes` counts each CLI's failing exits in a
  * row across looks (the caller keeps it). A CLI whose `--version` fails with no good look to keep, or past its
  * strikes, is `broken` with its error line: it is there and can't start, which is not missing. Claude Code on Windows
  * says why only through `gitMissing`: without Git for Windows it can't start at all. `homeOnly`: a CLI of
@@ -998,39 +1028,45 @@ export async function detectExecutors(
   codexBins: () => string[] = run === defaultRun ? codexCandidates : () => [],
   homeOnly: (bin: string) => boolean = () => false,
   codexSignIn?: CodexSignInProbe,
+  only?: CliName,
+  includeModels = true,
 ): Promise<{ found: Executors; unsure: boolean }> {
   const safe = (p: () => Promise<Probe>) => p().catch((): Probe => ({ unsure: true }));
-  const names = ["claude", "codex", "cursor", "opencode", "grok", "antigravity", "devin"] as const;
   const codex = async () => {
     const probe = await detectCodex(run, codexBins());
     return codexSignIn ? withCodexSignIn(run, probe, codexSignIn) : probe;
   };
-  const probes = await Promise.all([
-    safe(() => detectVersion(run, "claude")),
-    safe(codex),
-    safe(() => detectCursor(run)),
-    safe(() => detectOpencode(run)),
-    safe(() => detectGrok(run)),
-    safe(() => detectAntigravity(run)),
-    safe(() => detectDevin(run)),
-  ]);
-  const found: Executors = {};
-  const broken: NonNullable<Executors["broken"]> = {};
+  const probes = {
+    claude: () => detectVersion(run, "claude", includeModels),
+    codex,
+    devin: () => detectDevin(run),
+    cursor: () => detectCursor(run),
+    opencode: () => detectOpencode(run, includeModels),
+    grok: () => detectGrok(run),
+    antigravity: () => detectAntigravity(run),
+  };
+  const names = only ? [only] : CLI_NAMES;
+  const results = await Promise.all(names.map((name) => safe(probes[name])));
+  const found: Executors = { ...prev };
+  const broken = { ...prev.broken };
   let unsure = false;
   names.forEach((name, i) => {
-    let p = probes[i] ?? {};
+    let p = results[i] ?? {};
     strikes[name] = p.exited ? (strikes[name] ?? 0) + 1 : 0;
     const struck = (strikes[name] ?? 0) >= EXECUTORS_EXIT_STRIKES;
     if (p.said && (struck || !prev[name])) broken[name] = name === "claude" && gitMissing() ? CLI_GIT_MISSING : p.said;
+    else delete broken[name];
     if (struck) p = {};
     const entry = p.unsure ? (prev[name] ?? p.entry) : p.entry;
     if (entry) found[name] = entry;
+    else delete found[name];
     if (p.unsure) unsure = true;
   });
   for (const [name, bin] of Object.entries(HOME_INSTALLED) as [keyof typeof HOME_INSTALLED, string][]) {
-    if (!found[name] && !broken[name] && homeOnly(bin)) broken[name] = CLI_HOME_ONLY;
+    if ((!only || only === name) && !found[name] && !broken[name] && homeOnly(bin)) broken[name] = CLI_HOME_ONLY;
   }
   if (Object.keys(broken).length) found.broken = broken;
+  else delete found.broken;
   return { found, unsure };
 }
 
@@ -1043,24 +1079,23 @@ function keptExecutors(file: string): Executors | null {
 }
 
 export interface ExecutorsCache {
-  /** The last known list, at once; a look starts in the background when it is due. */
+  /** The last known list. Reading status never starts a program. */
   (): Executors;
   /** False until a list is known (kept on disk or looked up): an empty list then means "not looked yet", not "none". */
   readonly known: boolean;
-  /** The list, waiting for the first look when none is known yet. */
+  /** On connection, wait for the initial inventory unless one is already known. */
   ready(): Promise<Executors>;
-  /** A look now, whatever the TTL says (the app's "Check again" after an install). */
-  fresh(): Promise<Executors>;
+  /** An explicit new look (for example, "Check again" after a manual install). */
+  fresh(only?: CliName, includeModels?: boolean): Promise<Executors>;
 }
 
 /**
- * `detectExecutors` in the background, looked up again only after the TTL (sooner after an unsure look). `file`
+ * Inventory is driven by pairing, installation and explicit checks, never by elapsed time. `file`
  * keeps the last list across restarts, so the first `hello` after one already has it; `onChange` hears of a list
  * that changed.
  */
 export function cachedExecutors(
   opts: {
-    now?: () => number;
     run?: Run;
     file?: string;
     onChange?: (found: Executors) => void;
@@ -1072,35 +1107,72 @@ export function cachedExecutors(
     /** How the computer's own Codex is signed in (`readCodexAccount`); left out, only its version. */
     codexSignIn?: CodexSignInProbe;
     /** System mode: each look as the agents reach it (`agentsReach`), never what root alone can start. */
-    reach?: (found: Executors) => Promise<Executors>;
+    reach?: (found: Executors, only?: CliName) => Promise<Executors>;
   } = {},
 ): ExecutorsCache {
-  const now = opts.now ?? Date.now;
   const kept = opts.file ? keptExecutors(opts.file) : null;
   let value: Executors = kept ?? {};
   let known = kept !== null;
-  let at = Number.NEGATIVE_INFINITY;
-  let wait = EXECUTORS_TTL_MS;
-  let retry = 0;
+  let initialLook = !known;
   let running: Promise<Executors> | null = null;
   const strikes: Partial<Record<string, number>> = {};
-  const look = (): Promise<Executors> =>
-    (running ??= Promise.resolve()
+  let active: CliName | undefined;
+  let listingModels = false;
+  const look = (only?: CliName, includeModels = false): Promise<Executors> => {
+    if (running) {
+      // A mutation needs a look *after* any older observation; a full check cannot share a partial one.
+      return !only && !active && (!includeModels || listingModels)
+        ? running
+        : running.then(() => look(only, includeModels));
+    }
+    active = only;
+    listingModels = includeModels;
+    const ask = opts.codexSignIn;
+    const codex = ask ? (bin: string, version: string) => ask(bin, version, includeModels) : undefined;
+    if (!only) initialLook = false;
+    const scope = active;
+    running = Promise.resolve()
       .then(() => opts.before?.())
       .catch(() => undefined)
       .then(() =>
-        detectExecutors(opts.run, value, strikes, opts.gitMissing, undefined, opts.homeOnly, opts.codexSignIn),
+        detectExecutors(
+          opts.run,
+          value,
+          strikes,
+          opts.gitMissing,
+          undefined,
+          opts.homeOnly,
+          codex,
+          scope,
+          includeModels,
+        ),
       )
-      .then(async (look) => (opts.reach ? { ...look, found: await opts.reach(look.found) } : look))
+      .then(async (look) => (opts.reach ? { ...look, found: await opts.reach(look.found, scope) } : look))
       .then(({ found, unsure }) => {
-        at = now();
-        retry = unsure ? Math.min(retry ? retry * 2 : EXECUTORS_RETRY_MS, EXECUTORS_TTL_MS) : 0;
-        wait = retry || EXECUTORS_TTL_MS;
-        if (unsure) setTimeout(() => void look(), wait).unref?.();
+        // A timeout is not evidence that a previously unknown computer has no CLIs.
+        if (unsure && !known && !Object.keys(found).length) {
+          initialLook = true;
+          return value;
+        }
+        // A passive status check is no reason to discard a list from the same CLI and sign-in.
+        const old = value.codex;
+        const next = found.codex;
+        if (
+          old?.models &&
+          next &&
+          !next.models &&
+          old.version === next.version &&
+          old.path === next.path &&
+          old.loggedIn === next.loggedIn &&
+          old.authMethod === next.authMethod &&
+          old.plan === next.plan
+        ) {
+          found.codex = { ...next, models: old.models };
+        }
         const changed = !known || JSON.stringify(found) !== JSON.stringify(value);
         value = found;
-        known = true;
-        if (changed) {
+        if (!scope) known = true;
+        if (changed && known) {
           if (opts.file) {
             try {
               writeJson(opts.file, found);
@@ -1114,17 +1186,15 @@ export function cachedExecutors(
       })
       .finally(() => {
         running = null;
-      }));
-  const get = (() => {
-    if (now() - at >= wait) void look();
-    return value;
-  }) as ExecutorsCache;
-  get.ready = () => (known ? Promise.resolve(get()) : look());
-  // A look already running may have missed a CLI that just arrived. Requests made during that look
-  // share the next one, which starts after the last copy was picked.
-  get.fresh = async () => {
+      });
+    return running;
+  };
+  const get = (() => value) as ExecutorsCache;
+  get.ready = () => (initialLook ? look() : (running ?? Promise.resolve(value)));
+  get.fresh = async (only, includeModels) => {
+    // An install may finish during the first look. Only a subsequent look can see it.
     if (running) await running;
-    return look();
+    return look(only, includeModels);
   };
   Object.defineProperty(get, "known", { get: () => known });
   return get;
@@ -1141,7 +1211,7 @@ export function cachedCodexVersion(
 ) {
   let kept: { version?: string; at: number } | undefined;
   return async (): Promise<string | undefined | null> => {
-    if (kept && now() - kept.at < EXECUTORS_TTL_MS) return kept.version;
+    if (kept && now() - kept.at < CODEX_VERSION_TTL_MS) return kept.version;
     const p = await detectCodex(run, codexBins()).catch((): Probe => ({ unsure: true }));
     if (p.unsure) return null;
     kept = { ...(p.entry ? { version: p.entry.version } : {}), at: now() };

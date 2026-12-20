@@ -434,8 +434,7 @@ export const words: EmailWords = {
     body: (app, org) => [{ b: app }, " hat jetzt Zugriff auf dein Konto in ", { b: org }, "."],
     note: "Das warst nicht du? Trenne die Verbindung sofort und ändere dein Passwort.",
     button: "Verbundene Apps ansehen",
-    why: (org) =>
-      `Du erhältst diese E-Mail, weil eine App mit deinem Konto in ${org} auf LazyAgents verbunden wurde.`,
+    why: (org) => `Du erhältst diese E-Mail, weil eine App mit deinem Konto in ${org} auf LazyAgents verbunden wurde.`,
     personal: {
       body: (app) => [{ b: app }, " hat jetzt Zugriff auf dein Konto in deinem persönlichen Workspace."],
       why: () =>

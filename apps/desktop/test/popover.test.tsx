@@ -82,11 +82,11 @@ async function withMenu(
   }
 }
 
-/** Each banner on the menu: its title, the line under it (null without one) and its buttons. */
+/** Each banner on the menu: its title, its hint (null without one) and its buttons. */
 const banners = (el: HTMLElement) =>
   [...el.querySelectorAll(".dk-banner")].map((banner) => ({
     title: banner.querySelector(".dk-banner__text b")?.textContent,
-    line: banner.querySelector(".dk-banner__text small")?.textContent ?? null,
+    line: banner.querySelector(".dk-banner__text span[hidden]")?.textContent ?? null,
     actions: [...banner.querySelectorAll(".dk-banner__acts button")].map((b) => b.textContent),
   }));
 /** The first banner's icon, by its shapes, to compare with an icon drawn by name. */
@@ -212,7 +212,7 @@ describe("the menu's banners say only what matters there", () => {
       (el) => {
         const state = el.querySelector(".dk-trayhere__text small");
         expect(state?.textContent).toBe("Not starting");
-        expect(state?.getAttribute("data-tone")).toBe("danger");
+        expect(state?.getAttribute("data-tone")).toBe("warn");
         // No banner says it again, and Start isn't at the row's end too: Try again is under it.
         expect(banners(el).some((b) => b.title === "LazyAgents isn't starting on this Mac")).toBe(false);
         expect([...el.querySelectorAll(".dk-trayhere__row button")].map((b) => b.textContent)).not.toContain(
@@ -322,7 +322,7 @@ describe("the menu's banners say only what matters there", () => {
     );
     await withMenu(async (el) =>
       expect(await quit(el)).toBe(
-        "LazyAgents stops on this Mac: nobody can use it, here, on your phone or your teammates', until you open the app again.",
+        "LazyAgents stops on this Mac for everyone, your phone and your team too, until you open the app again.",
       ),
     );
   });
@@ -352,7 +352,7 @@ describe("Quit from the menu while agents work here", () => {
       expect(asked).toEqual([
         {
           title: "Quit LazyAgents?",
-          body: "LazyAgents stops on this Mac: nobody can use it, here, on your phone or your teammates', until you open the app again.",
+          body: "LazyAgents stops on this Mac for everyone, your phone and your team too, until you open the app again.",
           quit: "Quit",
           cancel: "Cancel",
         } as never,
@@ -416,27 +416,23 @@ describe("several workspaces on this Mac", () => {
     );
   });
 
-  test("Pause the agents: all of them, or one workspace with the same choices", () =>
+  test("Pause the agents: its three choices at once, for every workspace", () =>
     withMenu(
       async (el, store) => {
         await press(el, "Pause the agents");
-        expect(menuRows(el, ".dk-pop__foot .dk-sub > button.dk-mi")).toEqual(["All workspaces", "Acme", "Horizonte"]);
-        await press(el, "Acme");
-        expect(menuRows(el, ".dk-sub .dk-sub > button.dk-mi")).toEqual([
+        expect(menuRows(el, ".dk-pop__foot .dk-sub > button.dk-mi")).toEqual([
           "For 1 hour",
           "Until tomorrow at 9 AM",
           "Until I resume",
         ]);
+        expect(el.querySelector(".dk-pop__foot .dk-sub .dk-sub")).toBeNull();
         await press(el, "Until I resume");
         await until(() => banners(el).some((b) => b.title === "Paused until you resume"));
-        expect(banners(el).find((b) => b.title === "Paused until you resume")?.line).toBe(
-          "On hold: Acme. The other workspaces' agents keep working.",
-        );
         const paused = store
           .getSnapshot()
           .homes.filter((h) => h.status?.paused?.paused)
           .map((h) => h.status?.org?.name);
-        expect(paused).toEqual(["Acme"]);
+        expect(paused).toEqual(["Acme", "Horizonte"]);
       },
       createFakeHost("popover", "selfhost"),
       (el) => el.querySelectorAll(".dk-now__row").length === 3,
@@ -516,8 +512,8 @@ describe("this computer's essentials (ADR 0265 §7)", () => {
     writePref(ESSENTIALS_NOTIFIED_PREF, null);
     const first = createFakeHost("popover", "here");
     await withMenu(async () => {
-      // Notifications, Screen Recording and Full Disk Access not allowed yet: three things need the person.
-      await until(() => first.publishedHealth?.needs === 3);
+      // Notifications, Screen Recording and Full Disk Access not allowed yet: one grouped permission reminder.
+      await until(() => first.publishedHealth?.needs === 1);
       await until(() => first.tray === "attention");
       await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
       expect(first.notified.filter((n) => n.title.endsWith(" is off"))).toEqual([]);
@@ -577,18 +573,17 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
     await act(async () => button?.click());
   };
 
-  test("this Mac's name and how it is, in its colour: what needs the person, then All set once nothing does", async () => {
+  test("this Mac's name, and how many things need the person only when it's more than the one note below", async () => {
     writePref(ESSENTIALS_NOTIFIED_PREF, null);
     const host = createFakeHost("popover", "here", { macReady: true });
     await withMenu(async (el) => {
       expect(el.querySelector(".dk-trayhead .ac-computer")).toBeTruthy();
       expect(el.querySelector(".dk-trayhead b")?.textContent).toBeTruthy();
-      // The folder request waiting: one thing.
-      await until(() => head(el)?.textContent === "1 thing needs you");
-      expect(head(el)?.getAttribute("data-tone")).toBe("warn");
+      // The folder request waiting: its own card says it, the head adds nothing.
+      expect(head(el)).toBeNull();
       await press(el, ".dk-req button", "Allow");
-      await until(() => head(el)?.textContent === "All set");
-      expect(head(el)?.getAttribute("data-tone")).toBe("ok");
+      await until(() => !el.querySelector(".dk-req"));
+      expect(head(el)).toBeNull();
     }, host);
   });
 
@@ -610,7 +605,7 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
         host.mac.screen = true;
         await act(async () => host.sayHealth());
         await until(() => !banners(el).some((b) => b.title === "Screen Recording is off"));
-        await until(() => head(el)?.textContent === "1 thing needs you");
+        await until(() => head(el) === null);
       },
       host,
       (el) => banners(el).some((b) => b.title === "Screen Recording is off"),
@@ -770,7 +765,7 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
       (el) => {
         // LazyAgents has no cloud: the server open now is a server by its address, named in the head.
         expect(el.querySelector(".dk-trayhead b")?.textContent).toBe("agents.example.org");
-        expect(head(el)?.textContent).toBe("Nothing waiting for you");
+        expect(head(el)).toBeNull();
         const rows = [...el.querySelectorAll(".dk-tray__menu button.dk-mi")].map((b) => b.textContent);
         expect(rows).toEqual(["Open LazyAgents⌘O", "This Mac settings⌘,", "Quit LazyAgents⌘Q"]);
         expect(el.querySelector(".dk-now__row, .dk-tray__label")).toBeNull();
@@ -780,7 +775,7 @@ describe("the head, the essentials' banner and the menu (ADR 0265 §7)", () => {
     ));
 });
 
-test("a folder asked for from agentes.chat: its card says who asks and for whom, and the folder picked here is allowed for that agent", () => {
+test("a folder asked for from LazyAgents: its card says who asks and for whom, and the folder picked here is allowed for that agent", () => {
   const host = createFakeHost("popover", "here");
   return withMenu(async (el, store) => {
     const home = pairedHomes(store.getSnapshot())[0];
@@ -790,7 +785,7 @@ test("a folder asked for from agentes.chat: its card says who asks and for whom,
     const card = () => [...el.querySelectorAll(".dk-req")].find((c) => c.textContent?.includes("asks for a folder"));
     await until(card);
     expect(card()?.querySelector("b")?.textContent).toBe(`Bia Rocha asks for a folder for ${agent?.name}`);
-    expect(card()?.textContent).toContain("Choose which folder to allow on this Mac.");
+    expect(card()?.textContent).toContain("Acme");
     const choose = [...(card()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === "Choose folder");
     await act(async () => (choose as HTMLElement).click());
     await until(() => !card());

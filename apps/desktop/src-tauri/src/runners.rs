@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, Once};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -72,7 +72,7 @@ struct Runner {
 #[derive(Default)]
 pub struct Runners {
     inner: Mutex<BTreeMap<String, Runner>>,
-    prepared: Once,
+    prepared: OnceLock<()>,
     quitting: AtomicBool,
     shut_down: AtomicBool,
 }
@@ -164,7 +164,7 @@ impl Runners {
 
     /// Startup runs in the background. Finish its cleanup before a new pairing can create a still-empty home.
     fn prepare(&self, root: &std::path::Path) {
-        self.prepared.call_once(|| drop_unpaired(root));
+        self.prepared.get_or_init(|| drop_unpaired(root));
     }
 
     /// Runs the homes of the app's on disk: the runner of each one that isn't running yet starts (new homes of

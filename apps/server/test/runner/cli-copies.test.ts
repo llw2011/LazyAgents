@@ -309,10 +309,15 @@ test("the person's own copy: an older one is replaced for the runner, one at the
 
 test("a download that isn't the pinned build is never used, says why, and waits before trying again", async () => {
   let now = 1_000_000;
+  let probes = 0;
   const { cli, fetched, told } = copies({
     sha256: "0".repeat(64),
     bytes: tarball("antigravity", "6.6.6").bytes,
     now: () => now,
+    own: async () => {
+      probes++;
+      return { file: "/usr/local/bin/agy", version: "agy 1.5.0" };
+    },
   });
   await cli.check();
   expect(existsSync(cli.file("antigravity") as string)).toBe(false);
@@ -323,6 +328,31 @@ test("a download that isn't the pinned build is never used, says why, and waits 
   now += RETRY_MS + 1;
   await cli.check();
   expect(fetched).toHaveLength(2);
+  expect(probes).toBe(1);
+  // A different pin has its own retry budget.
+  await cli.setPins(pinsFor({ sha256: "0".repeat(64) }, "9.9.10"));
+  await cli.check();
+  expect(fetched).toHaveLength(3);
+  expect(probes).toBe(2);
+});
+
+test("after a failed fetch a turn can select a new local copy without maintenance probing or replacing it", async () => {
+  let now = 0;
+  let probes = 0;
+  const { cli, fetched } = copies({
+    bytes: Buffer.alloc(0),
+    now: () => now,
+    own: async () => (++probes === 1 ? null : { file: "/usr/local/bin/agy", version: "agy 10.0.1" }),
+  });
+  await cli.check();
+  await cli.check();
+  expect(fetched).toHaveLength(1);
+  expect(probes).toBe(1);
+  await cli.ensure("antigravity");
+  now += RETRY_MS + 1;
+  await cli.check();
+  expect(fetched).toHaveLength(1);
+  expect(probes).toBe(2);
 });
 
 test("a sign-in or a turn gets its CLI at once; a failure reads in words; the person's own new enough needs nothing", async () => {
@@ -343,11 +373,20 @@ test("a sign-in or a turn gets its CLI at once; a failure reads in words; the pe
 });
 
 test("no build for this system: nothing fetchable, and a turn says so", async () => {
-  const { cli, fetched } = copies({ platform: "win32-arm64" });
+  let probes = 0;
+  const { cli, fetched } = copies({
+    platform: "win32-arm64",
+    own: async () => {
+      probes++;
+      return null;
+    },
+  });
   expect(cli.info().fetchable).toEqual([]);
   await cli.check();
   expect(fetched).toHaveLength(0);
+  expect(probes).toBe(0);
   await expect(cli.ensure("antigravity")).rejects.toThrow("there is no build of it for this computer's system");
+  expect(probes).toBe(1);
   expect(cli.retry("antigravity")).toEqual({ state: "failed", version: "9.9.9", reason: "no_build" });
 });
 

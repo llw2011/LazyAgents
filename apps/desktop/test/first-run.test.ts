@@ -3,15 +3,13 @@ import { connectLink, parseConnectLink, readInstance, type ServerCheck } from "@
 import { LOCALES } from "@agenteschat/i18n/locale";
 import { menuBarShown } from "../src/control/dock";
 import {
+  accessAction,
   attachableServer,
   connectOutcome,
-  defaultPlace,
   escapeAction,
   foundServers,
-  hereSteps,
   INSTALL_GUIDE_FILE,
   linkView,
-  needsPrivateNetwork,
   noneFoundText,
   ownAddresses,
   PROBLEM_TEXT,
@@ -374,30 +372,15 @@ describe("the menu bar and the labels Rust shows", () => {
 });
 
 describe("running LazyAgents here (ADR 0265 §3)", () => {
-  test("the steps: the owner only while there is none, how people get here only when it is needed", () => {
-    expect(hereSteps(true, true)).toEqual(["owner", "where", "net"]);
-    expect(hereSteps(true, false)).toEqual(["owner", "where"]);
-    expect(hereSteps(false, true)).toEqual(["where", "net"]);
-    expect(hereSteps(false, false)).toEqual(["where"]);
-  });
-
-  test("how people get here: only beyond this computer, and never with the system's Tailscale on (ADR 0265 §4)", () => {
-    expect(needsPrivateNetwork("everywhere", { state: "off" })).toBe(true);
-    expect(needsPrivateNetwork("everywhere", { state: "missing" })).toBe(true);
-    // Not read yet: asked.
-    expect(needsPrivateNetwork("everywhere", null)).toBe(true);
-    expect(needsPrivateNetwork("here", { state: "off" })).toBe(false);
-    expect(needsPrivateNetwork("here", null)).toBe(false);
-    // The system's, on: used as it is.
-    expect(needsPrivateNetwork("everywhere", { state: "on" })).toBe(false);
-  });
-
-  test("where it will be used, chosen at first: everywhere only with the system's Tailscale on", () => {
-    expect(defaultPlace({ state: "on" })).toBe("everywhere");
-    expect(defaultPlace({ state: "off" })).toBe("here");
-    expect(defaultPlace({ state: "missing" })).toBe("here");
-    // Not read yet: only here.
-    expect(defaultPlace(null)).toBe("here");
+  test("detecting access changes only the action, never skips confirmation", () => {
+    const way = { kind: "tailscale" } as const;
+    expect(accessAction(way, null, "mac")).toBe("check");
+    expect(accessAction(way, { state: "missing" }, "mac")).toBe("download");
+    expect(accessAction(way, { state: "off", app: true }, "mac")).toBe("app");
+    expect(accessAction(way, { state: "off", app: false }, "mac")).toBe("check");
+    expect(accessAction(way, { state: "off", app: true }, "windows")).toBe("check");
+    expect(accessAction(way, { state: "on", device: "host.example.com" }, "linux")).toBe("confirm");
+    expect(accessAction({ kind: "address", url: "https://chat.example.com" }, null, "windows")).toBe("confirm");
   });
 
   test("the phone's code: asked again every 150 s, sooner when it lasts less, at most every 10 s", () => {

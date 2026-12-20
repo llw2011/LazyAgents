@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { CURSOR_MODEL_LIMITS, type CursorModelInfo } from "@agenteschat/adapters/machine-protocol";
+import { type CursorModelInfo, parseCursorModels } from "@agenteschat/adapters/machine-protocol";
 import { CodexAppClient, codexAtLeast } from "./brain-codex-app";
 import { type CodexSignIn, codexAccountOf } from "./codex-sign-in";
 import { codexLaunch } from "./codex-windows";
@@ -22,6 +22,8 @@ export async function readCodexAccount(opts: {
   version: string;
   env?: NodeJS.ProcessEnv;
   platform?: NodeJS.Platform;
+  /** Only an explicit CLI check needs a list. Account status alone never asks for models. */
+  includeModels?: boolean;
   timeoutMs?: number;
   spawn?: Spawn;
 }): Promise<(CodexSignIn & { models?: CursorModelInfo[] }) | null> {
@@ -57,8 +59,9 @@ export async function readCodexAccount(opts: {
     );
     client.notify("initialized");
     const signIn = codexAccountOf(await client.request("account/read", { refreshToken: false }, ms));
+    if (!opts.includeModels || !signIn?.loggedIn) return signIn;
     const models = parseCodexModels(await client.request("model/list", {}, ms).catch(() => null));
-    return signIn && models.length ? { ...signIn, models } : signIn;
+    return models.length ? { ...signIn, models } : signIn;
   } catch {
     return null;
   } finally {
@@ -66,16 +69,11 @@ export async function readCodexAccount(opts: {
   }
 }
 
-/** Codex's `model/list` answer (`data[]`: `model`, `displayName`, `hidden`): the models it offers, hidden ones left out. */
+/** The same bounded IDs and labels as the saved inventory. Codex can also return hidden entries. */
 export function parseCodexModels(result: unknown): CursorModelInfo[] {
   const data = (result as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) return [];
-  const out: CursorModelInfo[] = [];
-  for (const m of data as { model?: unknown; id?: unknown; displayName?: unknown; hidden?: unknown }[]) {
-    const id = m?.model ?? m?.id;
-    if (typeof id !== "string" || m.hidden === true) continue;
-    out.push({ id, ...(typeof m.displayName === "string" ? { label: m.displayName } : {}) });
-    if (out.length >= CURSOR_MODEL_LIMITS.models) break;
-  }
-  return out;
+  return parseCursorModels(
+    data.filter((m) => m && m.hidden !== true).map((m) => ({ id: m.model ?? m.id, label: m.displayName })),
+  );
 }

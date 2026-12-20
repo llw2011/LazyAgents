@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
   type CodexWindowsSandbox,
-  codexExeBehindShim,
   codexLaunch,
   codexSandboxReport,
   codexStdinPrompt,
@@ -14,6 +13,7 @@ import {
   WINDOWS_SANDBOX_RETRY_MS,
   windowsCodexSandbox,
 } from "../../runner/codex-windows";
+import { cliSpawn, codexExeBehindShim } from "../../runner/executors";
 import { removeDirs, tempDir, waitFor } from "./helpers";
 
 /**
@@ -57,6 +57,12 @@ test("npm's codex.cmd: the codex.exe its package carries, nested as a global ins
   expect(codexExeBehindShim(SHIM, "ia32", () => true)).toBeNull();
 });
 
+test("a version probe of an absolute npm shim starts native Codex with no shell", () => {
+  const exe = process.arch === "arm64" ? nested("codex-win32-arm64", "aarch64-pc-windows-msvc") : NESTED;
+  const run = cliSpawn([SHIM], ["--version"], "", "win32", { exists: has(SHIM, exe) });
+  expect(run).toEqual({ file: exe, args: ["--version"], env: { ...NO_CWD_LOOKUP, CODEX_MANAGED_BY_NPM: "1" } });
+});
+
 test("starting Codex on Windows: codex.exe as it is, npm's launcher as the exe behind it, cmd.exe only with our words", () => {
   const args = [
     "exec",
@@ -83,8 +89,8 @@ test("starting Codex on Windows: codex.exe as it is, npm's launcher as the exe b
   // A launcher laid out some other way: through cmd.exe, by its full path, nothing looked up in the current folder.
   const shell = codexLaunch(args, { ...win, exists: has(SHIM) });
   expect(shell).toMatchObject({ windowsVerbatimArguments: true, env: NO_CWD_LOOKUP });
-  expect("args" in shell && shell.args.slice(0, 4)).toEqual(["/d", "/v:off", "/s", "/c"]);
-  expect("args" in shell && shell.args[4]?.startsWith(`""${SHIM}" "exec"`)).toBe(true);
+  expect("args" in shell && shell.args.slice(0, -1)).toEqual(["/d", "/q", "/v:off", "/s", "/c"]);
+  expect("args" in shell && shell.args.at(-1)?.startsWith(`""${SHIM}" "exec"`)).toBe(true);
   // ...and never with what cmd.exe would read, nor past its line.
   expect(codexLaunch(["exec", "-c", 'x="%USERPROFILE%"'], { ...win, exists: has(SHIM) })).toMatchObject({
     error: expect.stringContaining("% or !"),
@@ -209,6 +215,7 @@ test.if(posix)("Codex's check of a sandbox: its mark and a good end is a yes, it
     "--",
     "cmd.exe",
     "/d",
+    "/q",
     "/c",
     "echo",
     "MXC_OK",

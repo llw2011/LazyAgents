@@ -276,7 +276,7 @@ export function FirstRun({
         />
       );
     case "install":
-      return <Install onBack={back} />;
+      return <Install onBack={back} onConnect={() => go("company")} />;
     case "here":
       return (
         <RunHere start={dev} onBack={back} onUse={finish} onConfirm={confirm} onLink={openLink} onBusy={setBusy} />
@@ -315,6 +315,7 @@ export function FirstRun({
           found={discovery.found}
           ways={ways}
           onHere={() => go("here")}
+          onInstall={() => go("install")}
           onCompany={() => go("company")}
           onLeave={serverOpen && trail.length === 0 ? leave : undefined}
         />

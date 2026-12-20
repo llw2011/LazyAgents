@@ -263,7 +263,12 @@
       "here": "在这台 {{device}} 上免费运行",
       "company": "登录服务器",
       "foundTailnet": "你的网络上有 LazyAgents",
-      "foundHere": "LazyAgents 正在这台 {{device}} 上运行"
+      "foundHere": "LazyAgents 正在这台 {{device}} 上运行",
+      "lead": "你的 AI 智能体团队，在聊天中与你一起工作。",
+      "hereText": "数据留在这里。无需云端账号。",
+      "companyText": "你或你的团队运行的服务器，通过其地址。",
+      "install": "要安装到服务器上吗？",
+      "installLink": "查看方法"
     },
     "run": {
       "flow": "本地设置",
@@ -315,7 +320,8 @@
       "password": "设置密码后，即可在其他电脑上登录。",
       "open": "打开 LazyAgents"
     },
-    "looking": "正在这台 {{device}} 上查找 LazyAgents…"
+    "looking": "正在这台 {{device}} 上查找 LazyAgents…",
+    "addLead": "你已有的工作区都保留在这里，各自保持登录。"
   },
   "reach": {
     "label": "手机和团队到达这里的方式",
@@ -356,7 +362,8 @@
     "here": "在这台 {{device}} 上",
     "box": "在服务器或 VPS 上",
     "goBox": "查看安装方法",
-    "goConnect": "连接到它"
+    "goConnect": "连接到它",
+    "haveOneLink": "用地址登录"
   },
   "install": {
     "title": "安装到服务器或 VPS 上",
@@ -366,10 +373,12 @@
     "copy": "复制说明",
     "copied": "说明已复制",
     "text": "要在服务器或 VPS（或一台始终开机的电脑，比如 Mac mini）上安装 LazyAgents：\n\n1. 在服务器上打开终端（或通过 SSH 连接），粘贴这一行：\n{{command}}\n\n2. 最后会出现一个链接。把它发给我：它会在应用中打开工作区。",
-    "releaseLead": "下载测试版本。请使用有此仓库访问权限的 GitHub 账户登录。",
+    "releaseLead": "下载测试版本。",
     "releases": "查看发布版本",
     "guideLead": "按指南完成安装后，使用安装时得到的地址或链接连接。",
-    "guide": "安装指南"
+    "guide": "安装指南",
+    "lead": "只需做一次。之后即使关闭这个应用，它也会自己持续运行。",
+    "noLink": "没有链接？"
   },
   "connect": {
     "title": "登录到已有的工作区",
@@ -400,7 +409,8 @@
     "certificate": "{{host}} 的证书无效。请联系服务器的管理者。",
     "notAgentes": "{{host}} 不是 LazyAgents 服务器。请检查地址。",
     "serverTooOld": "{{host}} 需要更新才能配合此应用使用。",
-    "appTooOld": "请更新应用以使用 {{host}}。"
+    "appTooOld": "请更新应用以使用 {{host}}。",
+    "addressHint": "一个 https 地址，或它以 .ts.net 结尾的 Tailscale 地址。"
   },
   "here": {
     "title": "一起准备这台 {{device}}",
@@ -480,7 +490,8 @@
     "notALink": "此链接不是来自 LazyAgents 服务器。",
     "chipTailnet": "Tailscale",
     "chipHere": "这台 {{device}}",
-    "thisServer": "这台 {{device}} 上的 LazyAgents"
+    "thisServer": "这台 {{device}} 上的 LazyAgents",
+    "tailnetHelp": "它在一个 Tailscale 网络中：只能在用同一账号连接到 Tailscale 的设备上打开。"
   },
   "servers": {
     "title": "服务器",
@@ -602,7 +613,11 @@
     "keepAwake": "运行时不睡眠",
     "keepAwakeText": "LazyAgents 在这里运行时,这台{{device}}会保持唤醒。启动 LazyAgents 就能让它保持唤醒。",
     "keepOn": "已完成",
-    "keepOff": "尚未设置"
+    "keepOff": "尚未设置",
+    "stopNote": "停止会让所有人都无法访问，包括手机。",
+    "failingWhy": "详细信息说明了原因：复制给帮助你的人，或查看日志。",
+    "installedVersion": "已安装的软件包版本",
+    "internalVersion": "服务器内部版本"
   },
   "pair": {
     "title": "允许 {{org}} 的智能体在这台 {{device}} 上工作？",
@@ -948,7 +963,9 @@
       "installerNote": "打开下载的文件：它会用新版本覆盖旧版本。",
       "whatsNew": "{{version}} 的新功能",
       "copyDetails": "复制系统详情",
-      "off": "此版本无法自动更新：构建时没有访问此分支发布版本的权限。请从发布页面获取新版本。"
+      "off": "此版本无法自动更新：构建时没有访问此分支发布版本的权限。请从发布页面获取新版本。",
+      "lastCheck": "上次检查：{{time}}",
+      "keepNote": "你的服务器和设置都会保留。"
     },
     "activity": {
       "title": "动态",

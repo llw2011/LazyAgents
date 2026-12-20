@@ -114,7 +114,7 @@ test("an organization's logo shows whole, on the web's plate: only where the sur
 });
 
 describe("This Mac is the kit's dialog (DK-02, DK-09)", () => {
-  const src = (path: string) => Bun.file(new URL(`../src/${path}`, import.meta.url).pathname).text();
+  const src = (path: string) => Bun.file(new URL(`../src/${path}`, import.meta.url)).text();
   const thisMac = [
     "Access",
     "Accounts",

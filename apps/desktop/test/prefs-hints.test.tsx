@@ -4,7 +4,6 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 setupDom();
 
 import type { ComputerDevice } from "@agenteschat/client";
-import { CLOUD_SERVER } from "@agenteschat/client/lib/server";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -380,7 +379,7 @@ describe("Settings › This computer: its sections", () => {
     pane(
       "selfhost",
       <Settings section="app" />,
-      (el) => navItems(el).includes("Activity") && rowEl(el, "agentes.chat"),
+      (el) => navItems(el).includes("Activity") && rowEl(el, "agents.example.org"),
       async (el, host) => {
         const pick = async (query: string, description: string) => {
           const input = el.querySelector<HTMLInputElement>('input[aria-label="Search settings"]');
@@ -684,7 +683,7 @@ describe("Settings › This computer › Server on this computer", () => {
         // The phone first: its QR code, then its steps, Tailscale with the same account among them.
         expect(el.querySelector(".dk-sx__qr svg")?.getAttribute("aria-label")).toBe("QR code to sign in on the phone");
         expect(steps(el)).toEqual([
-          "Install the agentes.chat app on your phone.",
+          "Install the LazyAgents app on your phone.",
           "Install Tailscale and sign in with the same account as this Mac.",
           "Point the camera at the code. The app opens signed in to your account.",
         ]);
@@ -715,14 +714,14 @@ describe("Settings › This computer › Server on this computer", () => {
           actions: ["Copy address"],
         });
         expect(steps(el)).toEqual([
-          "Install the agentes.chat app on your phone.",
+          "Install the LazyAgents app on your phone.",
           "Point the camera at the code. The app opens signed in to your account.",
         ]);
         // Another computer goes straight to the address.
         await pressTab(el, "Another computer");
         await until(() => el.querySelector(".dk-sx__code"));
         expect(steps(el)).toEqual([
-          "Open agentes.chat there and go to agentes.example.com.",
+          "Open LazyAgents there and go to agentes.example.com.",
           "Choose Have a code? and type this code.",
         ]);
         // The team signs in at the address: nothing to share in Tailscale.
@@ -883,7 +882,7 @@ describe("Settings › This computer › Server on this computer", () => {
         expect(cardUnder(el, "Use on another device")).toBeUndefined();
         await act(async () => buttonIn(el, "Show the logs")?.click());
         await until(() => revealed.length > 0);
-        expect(revealed).toEqual(["/Users/voce/.agentes/logs"]);
+        expect(revealed).toEqual(["/Users/voce/.lazyagents/logs"]);
       },
       {
         here: { phase: "failing" },
@@ -943,9 +942,9 @@ describe("Settings › This computer › Server on this computer", () => {
         await act(async () => items.find((m) => m.textContent === "Erase and start over")?.click());
         await until(() => document.querySelector('[role="dialog"]:not(.dk-sx)'));
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)') as HTMLElement;
-        expect(dialog.textContent).toContain("Erase agentes.chat on this Mac?");
+        expect(dialog.textContent).toContain("Erase LazyAgents on this Mac?");
         // Its date never breaks at a hyphen (U+2011).
-        expect(dialog.textContent).toContain("~/agentes.chat erased 2026‑11‑14");
+        expect(dialog.textContent).toContain("~/LazyAgents erased 2026‑11‑14");
         expect([...dialog.querySelectorAll("button")].map((b) => b.textContent).filter(Boolean)).toEqual([
           "Cancel",
           "Erase it",
@@ -960,7 +959,7 @@ describe("Settings › This computer › Server on this computer", () => {
           () => !navItems(el).includes("Server on this Mac") && !document.querySelector('[role="dialog"]:not(.dk-sx)'),
         );
         expect(document.querySelector(".dk-toast")?.textContent).toContain(
-          "Erased. Its old data is in ~/agentes.chat erased 2026-11-14.",
+          "Erased. Its old data is in ~/LazyAgents erased 2026-11-14.",
         );
         expect(host.layer.route).toEqual({ screen: "firstRun", mode: "owner" });
         expect(await host.localServer()).toMatchObject({ installed: "none", run: false });
@@ -977,7 +976,7 @@ describe("Settings › This computer › Server on this computer", () => {
         expect(head(el)).toEqual({
           title: "Stopped",
           address: null,
-          line: "Not running here. Its data is still in ~/.agentes.",
+          line: "Not running here. Its data is still in ~/.lazyagents.",
           actions: ["Start it here"],
         });
         expect(primaries(el)).toEqual(["Start it here"]);
@@ -990,7 +989,7 @@ describe("Settings › This computer › Server on this computer", () => {
         await until(() => dialog.querySelector('[role="alert"]'));
         expectFailureInDialog(
           dialog,
-          "Its data couldn't be moved, so nothing was erased and it stays in ~/.agentes. It's stopped until you start it again.",
+          "Its data couldn't be moved, so nothing was erased and it stays in ~/.lazyagents. It's stopped until you start it again.",
         );
         // Opened again later, it starts clean.
         await act(async () => buttonIn(dialog, "Cancel")?.click());
@@ -1020,13 +1019,13 @@ describe("Settings › This computer › Server on this computer", () => {
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)') as HTMLElement;
         // Everything that goes and everything that stays, in that order.
         expect(dialog.textContent).toContain(
-          "Its workspaces go for everyone who uses them, on every device. Its data moves to ~/agentes.chat erased 2026‑11‑14 and stays there. What its agents kept on this Mac, such as their browsers and sign-ins, is deleted. The agents' files in ~/agentes are yours and stay where they are. Then you set it up again with a new owner.",
+          "Its workspaces go for everyone who uses them, on every device. Its data moves to ~/LazyAgents erased 2026‑11‑14 and stays there. What its agents kept on this Mac, such as their browsers and sign-ins, is deleted. The agents' files in ~/agentes are yours and stay where they are. Then you set it up again with a new owner.",
         );
         await act(async () => buttonIn(dialog, "Erase it")?.click());
         await until(() => dialog.querySelector('[role="alert"]'));
         expectFailureInDialog(
           dialog,
-          "Another agentes.chat server is using its folder, so nothing was erased. Stop that server, then try again.",
+          "Another LazyAgents server is using its folder, so nothing was erased. Stop that server, then try again.",
         );
         await act(async () => buttonIn(dialog, "Erase it")?.click());
         await until(() => !document.querySelector('[role="dialog"]:not(.dk-sx)'));
@@ -1151,11 +1150,21 @@ describe("Settings › This computer › Folders and tools", () => {
           [...el.querySelectorAll('[role="switch"]')].map((s) => [s.id, s.getAttribute("aria-checked")]);
         const before = state();
         expect(before).toContainEqual(["tool-codex", "false"]);
+        const checks: string[] = [];
+        for (const runner of host.runners.values()) {
+          const handle = runner.handle.bind(runner);
+          runner.handle = (line) => {
+            const msg = JSON.parse(line);
+            if (msg.type === "executors.check") checks.push(msg.tool);
+            return handle(line);
+          };
+        }
         await act(async () => download(el, "Codex")?.click());
         await until(() => row(el, "Codex")?.line === "Not signed in");
         expect(host.runners.size).toBe(2);
         for (const runner of host.runners.values()) expect(runner.executors.codex).toMatchObject({ loggedIn: false });
         expect(state()).toEqual(before);
+        expect(checks).toEqual(["codex", "codex"]);
         expect(download(el, "Codex")).toBeUndefined();
       },
       { programs: "missing", someCommands: true, here: { pace: 1 } },
@@ -1300,7 +1309,7 @@ describe("Settings › This computer › Folders and tools", () => {
           "Devin CLI",
         ]);
         expect(tools[1]?.hint).toBe(
-          "Tests, builds and other Terminal commands. Each one shows in Activity. Commands run as you. They can read anything you can on this Mac, agentes.chat's database and keys included. Turn them on only for workspaces you trust with all of it.",
+          "Tests, builds and other Terminal commands. Each one shows in Activity. Commands run as you. They can read anything you can on this Mac, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",
         );
         expect(row(card, "Browser")?.line).toBe("Opens sites in a separate profile.");
         expect(row(card, "Commands")?.line).toBe("Runs commands with your permissions.");
@@ -1445,7 +1454,7 @@ describe("Settings › This computer › App settings", () => {
       (el) =>
         row(el, "Let me know when an agent asks for a folder") &&
         row(el, "Open at login")?.hint &&
-        row(cardUnder(el, "Servers and accounts") ?? el, "agentes.chat"),
+        row(cardUnder(el, "Servers and accounts") ?? el, "agents.example.org"),
       (el) => {
         expect(rows(cardUnder(el, "Notifications") as HTMLElement)).toEqual([
           {
@@ -1485,19 +1494,13 @@ describe("Settings › This computer › App settings", () => {
       },
     ));
 
-  test("the server here: what the usage switch sends and that changing it restarts agentes.chat sit behind its ⓘ", () =>
+  test("the server here has no usage report switch", () =>
     pane(
       "here",
       <Settings section="app" />,
-      (el) =>
-        row(el, "Send anonymous usage statistics to agentes.chat") &&
-        row(el, "Reach it from your phone and teammates")?.line === null,
+      (el) => row(el, "Reach it from your phone and teammates")?.line === null,
       (el) => {
-        expect(row(el, "Send anonymous usage statistics to agentes.chat")).toEqual({
-          title: "Send anonymous usage statistics to agentes.chat",
-          hint: "Counts such as people, agents, machine sizes, AI tokens used, how much data the agents' browsers send and receive, and how fast the apps open and run. Never messages, files, names or sites. Changing it restarts agentes.chat for a moment.",
-          line: null,
-        });
+        expect(el.textContent).not.toContain("Send anonymous usage statistics");
         // The server here has its own section: never in the servers' list.
         expect(cardUnder(el, "Servers and accounts")?.textContent ?? "").not.toContain("127.0.0.1");
       },
@@ -1512,7 +1515,7 @@ describe("Settings › This computer › App settings", () => {
         const reach = () => row(el, "Reach it from your phone and teammates");
         const toggle = () => el.querySelector("#here-reach") as HTMLElement;
         expect(reach()?.hint).toBe(
-          "Through Tailscale, a free private network for your devices, or through an address of your own: your phone and the people you invite open agentes.chat from anywhere.",
+          "Through Tailscale, a free private network for your devices, or through an address of your own: your phone and the people you invite open LazyAgents from anywhere.",
         );
         // On: the picker opens, the switch stays off until reach is on.
         await act(async () => toggle().click());
@@ -1529,14 +1532,14 @@ describe("Settings › This computer › App settings", () => {
       },
     ));
 
-  test("About: no version rows (they are in Copy details), and Jev's key a button away", () =>
+  test("About: installed bundle and internal server versions are distinct, and Jev's key a button away", () =>
     pane(
       "here",
       <About />,
       (el) => rowEl(el, "Jev"),
       async (el, _host, opened) => {
-        expect(row(el, "Installed package version")).toBeUndefined();
-        expect(row(el, "Internal server version")).toBeUndefined();
+        expect(row(el, "Installed package version")?.line).toBe("0.8.5");
+        expect(row(el, "Internal server version")?.line).toBe("0.1.1");
         // Jev's key is the server's: its card on the web, at the address the server has now.
         const jev = rowEl(el, "Jev");
         expect(jev?.querySelector("button.ac-hint")?.getAttribute("aria-label")).toBe("About Jev");
@@ -1569,7 +1572,7 @@ describe("App settings › Updates", () => {
     check: async () => null,
     version: "0.6.0",
   });
-  const latest = { version: "9.9.9", url: "https://app.agentes.chat/api/desktop/download/9.9.9/agentes.dmg" };
+  const latest = { version: "9.9.9", url: "https://github.com/llw2011/LazyAgents/releases/tag/v9.9.9" };
 
   test("the version's row: its state in words, Update and reopen at its end, and the manual way keeps what stays", () =>
     pane(
@@ -1578,9 +1581,10 @@ describe("App settings › Updates", () => {
       (el) => rowEl(el, "Version 0.6.0")?.querySelector(".ac-setrow__end button"),
       async (el, host) => {
         const version = rowEl(el, "Version 0.6.0") as HTMLElement;
-        expect(row(el, "Version 0.6.0")?.line).toBe("Version 9.9.9 is available");
-        // Good news in the line's own ink, never the waiting colour: its button is the call.
-        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")).toBeNull();
+        expect(row(el, "Version 0.6.0")?.line).toBe("Version 9.9.9 is available · Not checked yet");
+        expect(version.querySelector(".ac-setrow__text > small .dk-sx__warn")?.textContent).toBe(
+          "Version 9.9.9 is available",
+        );
         expect(el.querySelector(".ac-chip")).toBeNull();
         // Update and reopen alone at the row's end, the screen's one filled button.
         const end = version.querySelector(".ac-setrow__end") as HTMLElement;
@@ -1589,7 +1593,7 @@ describe("App settings › Updates", () => {
         host.installUpdate = async () => false;
         await act(async () => (end.querySelector("button") as HTMLButtonElement).click());
         await until(() => el.textContent?.includes("Download version 9.9.9"));
-        expect(el.querySelector(".dk-ver__acts .dk-help")).toBeNull();
+        expect(el.querySelector(".dk-ver__acts .dk-help")?.textContent).toBe("Your servers and settings stay.");
         // The row goes back to Check now: the download is the way now.
         expect(rowEl(el, "Version 0.6.0")?.querySelector(".ac-setrow__end")?.textContent).toBe("Check now");
         expect(primaries(el)).toEqual(["Download version 9.9.9"]);
@@ -1649,7 +1653,7 @@ describe("App settings › Updates", () => {
         (el) => rowEl(el, "Version 0.6.0")?.querySelector('button[aria-label="More options"]'),
         async (el) => {
           const line =
-            "agentes.chat 0.6.0 · Linux · Ubuntu 26.04 LTS · wayland (GNOME) · WebKitGTK 2.50.4 · Intel (i915) · CPU (chosen) · AppImage";
+            "LazyAgents 0.6.0 · Linux · Ubuntu 26.04 LTS · wayland (GNOME) · WebKitGTK 2.50.4 · Intel (i915) · CPU (chosen) · AppImage";
           // In the version row's ⋯, not a row of its own.
           const more = rowEl(el, "Version 0.6.0")?.querySelector<HTMLButtonElement>(
             'button[aria-label="More options"]',
@@ -1828,7 +1832,7 @@ describe("App settings: Compatibility mode (Linux)", () => {
       { host: (h) => (h.compat = { on: true, fellBack: true, own: false }) },
     ));
 
-  test("the fallback's way back asks first when agentes.chat starts running here after the window opened", () => {
+  test("the fallback's way back asks first when LazyAgents starts running here after the window opened", () => {
     const listeners: ((status: LocalServerStatus) => void)[] = [];
     return pane(
       "linux",
@@ -1847,8 +1851,8 @@ describe("App settings: Compatibility mode (Linux)", () => {
         await act(async () => buttonIn(toast() as HTMLElement, "Try the graphics card again")?.click());
         await until(() => document.querySelector('[role="dialog"]:not(.dk-sx)'));
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)')?.textContent;
-        expect(dialog).toContain("Reopen agentes.chat?");
-        expect(dialog).toContain("agentes.chat stops on this computer for everyone");
+        expect(dialog).toContain("Reopen LazyAgents?");
+        expect(dialog).toContain("LazyAgents stops on this computer for everyone");
         expect(reopened).toBe(0);
       },
       {
@@ -1883,7 +1887,7 @@ describe("App settings: Compatibility mode (Linux)", () => {
         await act(async () => buttonIn(toast() as HTMLElement, "Reopen now")?.click());
         await until(() => document.querySelector('[role="dialog"]:not(.dk-sx)'));
         const dialog = document.querySelector('[role="dialog"]:not(.dk-sx)') as HTMLElement;
-        expect(dialog.textContent).toContain("Reopen agentes.chat?");
+        expect(dialog.textContent).toContain("Reopen LazyAgents?");
         expect(dialog.textContent).toContain("Agents can't use this computer until the app opens again.");
         expect(reopened).toBe(0);
         await act(async () => buttonIn(dialog, "Reopen now")?.click());
@@ -1931,27 +1935,23 @@ describe("Agents use this computer's internet: what goes through it, by server",
     mayManage: true,
     shareInternet: { on: true, inUse: false },
   } as unknown as ComputerDevice;
-  test("all TCP on agentes.chat; what follows proxy settings on a self-hosted server", async () => {
-    for (const [server, has] of [
-      [CLOUD_SERVER, "websites, git, SSH, databases and other TCP connections"],
-      ["https://agents.example.com", "ignore proxy settings use their usual connection"],
-    ] as const)
-      await pane(
-        "selfhost",
-        <InternetRow server={server} orgId="o-1" computer={computer} />,
-        (el) => row(el, "Agents use this computer's internet"),
-        (el) => {
-          expect(row(el, "Agents use this computer's internet")?.hint).toContain(has);
-          expect(row(el, "Agents use this computer's internet")?.hint).toContain("port 25");
-        },
-      );
-  });
+  test("self-hosted workspaces only forward traffic that follows proxy settings", () =>
+    pane(
+      "selfhost",
+      <InternetRow server="https://agents.example.com" orgId="o-1" computer={computer} />,
+      (el) => row(el, "Agents use this computer's internet"),
+      (el) => {
+        const hint = row(el, "Agents use this computer's internet")?.hint;
+        expect(hint).toContain("ignore proxy settings use their usual connection");
+        expect(hint).toContain("port 25");
+      },
+    ));
 
   test("use only this computer's internet: nested under the switch while it lends, none from an older server", async () => {
     const lent = { ...computer, shareInternet: { on: true, inUse: false, only: false } } as ComputerDevice;
     await pane(
       "selfhost",
-      <InternetRow server={CLOUD_SERVER} orgId="o-1" computer={lent} />,
+      <InternetRow server="https://agents.example.com" orgId="o-1" computer={lent} />,
       (el) => row(el, "Use only this computer's internet"),
       (el) => {
         const only = row(el, "Use only this computer's internet");
@@ -1962,7 +1962,7 @@ describe("Agents use this computer's internet: what goes through it, by server",
     );
     await pane(
       "selfhost",
-      <InternetRow server={CLOUD_SERVER} orgId="o-1" computer={computer} />,
+      <InternetRow server="https://agents.example.com" orgId="o-1" computer={computer} />,
       (el) => row(el, "Agents use this computer's internet"),
       (el) => {
         expect(row(el, "Use only this computer's internet")).toBeUndefined();

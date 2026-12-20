@@ -269,7 +269,12 @@
       "here": "Úsalo gratis en esta {{device}}",
       "company": "Entrar en un servidor",
       "foundTailnet": "LazyAgents está en tu red",
-      "foundHere": "LazyAgents se está ejecutando en esta {{device}}"
+      "foundHere": "LazyAgents se está ejecutando en esta {{device}}",
+      "lead": "Tu equipo de agentes de IA, trabajando contigo en el chat.",
+      "hereText": "Tus datos se quedan aquí. Sin cuenta en la nube.",
+      "companyText": "Uno tuyo o de tu equipo, por su dirección.",
+      "install": "¿Lo vas a instalar en un servidor?",
+      "installLink": "Ver cómo"
     },
     "run": {
       "flow": "Instalación local",
@@ -321,7 +326,8 @@
       "password": "Con una contraseña puedes iniciar sesión en otros ordenadores.",
       "open": "Abrir LazyAgents"
     },
-    "looking": "Buscando LazyAgents en este {{device}}…"
+    "looking": "Buscando LazyAgents en este {{device}}…",
+    "addLead": "Los que ya tienes siguen aquí, cada uno con su propio inicio de sesión."
   },
   "reach": {
     "label": "Cómo llegan aquí el teléfono y el equipo",
@@ -362,7 +368,8 @@
     "here": "En esta {{device}}",
     "box": "En un servidor o VPS",
     "goBox": "Ver cómo instalarlo",
-    "goConnect": "Conectar"
+    "goConnect": "Conectar",
+    "haveOneLink": "Entrar con su dirección"
   },
   "install": {
     "title": "Instalar en un servidor o VPS",
@@ -372,10 +379,12 @@
     "copy": "Copiar las instrucciones",
     "copied": "Instrucciones copiadas",
     "text": "Para instalar LazyAgents en un servidor o VPS (o en una computadora que queda siempre encendida, como una Mac mini):\n\n1. En el servidor, abre la Terminal (o conéctate por SSH) y pega esto:\n{{command}}\n\n2. Al final aparece un enlace. Envíamelo: abre el workspace en la app.",
-    "releaseLead": "Descarga una versión beta. Inicia sesión en GitHub con acceso a este repositorio.",
+    "releaseLead": "Descarga una versión beta.",
     "releases": "Ver versiones",
     "guideLead": "Sigue la guía y luego conéctate con la dirección o el enlace de tu instalación.",
-    "guide": "Guía de instalación"
+    "guide": "Guía de instalación",
+    "lead": "Se hace una vez. Después sigue funcionando solo, incluso con esta app cerrada.",
+    "noLink": "¿Sin el enlace?"
   },
   "connect": {
     "title": "Entrar en un workspace que ya existe",
@@ -406,7 +415,8 @@
     "certificate": "El certificado de {{host}} no es válido. Habla con quien administra el servidor.",
     "notAgentes": "{{host}} no es un servidor de LazyAgents. Revisa la dirección.",
     "serverTooOld": "{{host}} necesita una actualización para funcionar con esta app.",
-    "appTooOld": "Actualiza la app para usar {{host}}."
+    "appTooOld": "Actualiza la app para usar {{host}}.",
+    "addressHint": "Una dirección con https, o la de Tailscale, que termina en .ts.net."
   },
   "here": {
     "title": "Vamos a preparar esta {{device}}",
@@ -486,7 +496,8 @@
     "notALink": "Este enlace no es de un servidor de LazyAgents.",
     "chipTailnet": "Tailscale",
     "chipHere": "Esta {{device}}",
-    "thisServer": "LazyAgents en esta {{device}}"
+    "thisServer": "LazyAgents en esta {{device}}",
+    "tailnetHelp": "Está en una red de Tailscale: solo se abre en dispositivos conectados a Tailscale con la misma cuenta."
   },
   "servers": {
     "title": "Servidores",
@@ -608,7 +619,11 @@
     "keepAwake": "No se duerme mientras sirve",
     "keepAwakeText": "Este {{device}} sigue despierto mientras LazyAgents funciona aquí. Inicia LazyAgents para mantenerlo despierto.",
     "keepOn": "Listo",
-    "keepOff": "Todavía no"
+    "keepOff": "Todavía no",
+    "stopNote": "Detenerlo deja a todos sin acceso, también desde el móvil.",
+    "failingWhy": "Los detalles dicen por qué: cópialos para quien te ayuda o mira los registros.",
+    "installedVersion": "Versión del paquete instalado",
+    "internalVersion": "Versión interna del servidor"
   },
   "pair": {
     "title": "¿Dejar que los agentes de {{org}} trabajen en esta {{device}}?",
@@ -956,7 +971,9 @@
       "installerNote": "Abre el archivo descargado: instala la versión nueva sobre la anterior.",
       "whatsNew": "Novedades de la {{version}}",
       "copyDetails": "Copiar detalles del sistema",
-      "off": "Esta versión no puede actualizarse sola: se compiló sin acceso a las versiones de este fork. Descarga una versión más nueva desde la página de versiones."
+      "off": "Esta versión no puede actualizarse sola: se compiló sin acceso a las versiones de este fork. Descarga una versión más nueva desde la página de versiones.",
+      "lastCheck": "Última verificación: {{time}}",
+      "keepNote": "Tus servidores y tu configuración se mantienen."
     },
     "activity": {
       "title": "Actividad",

@@ -2340,26 +2340,41 @@ test.if(posix)(
         "process.exit(1);",
       ].join("\n"),
     );
+    const agy = path.join(home, "fake-agy.mjs");
+    const agyLooks = path.join(home, "agy.log");
+    writeFileSync(
+      agy,
+      `import { appendFileSync } from "node:fs";
+      appendFileSync(${JSON.stringify(agyLooks)}, "a");
+      console.log("gemini-test Test");`,
+    );
+    mkdirSync(path.join(root, "antigravity", LOGIN(196)), { recursive: true });
     const id = LOGIN(195);
     const dir = path.join(root, "grok", id);
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "auth.json"), grokAuth("r1", Date.now() + 6 * 3600_000));
     const m = new AccountManager({
       root,
-      commands: { grok: [process.execPath, cli] },
+      commands: { grok: [process.execPath, cli], antigravity: [process.execPath, agy] },
       statusRetryMs: 20,
       listTtlMs: 100,
     });
     managers.push(m);
     const looks = () => (existsSync(looked) ? readFileSync(looked, "utf8").length : 0);
 
-    expect(await m.list()).toEqual([
-      { id, kind: "grok", loggedIn: true, statusUnknown: true, shared: true, authMethod: "cli_login" },
-    ]);
+    expect(await m.list()).toContainEqual({
+      id,
+      kind: "grok",
+      loggedIn: true,
+      statusUnknown: true,
+      shared: true,
+      authMethod: "cli_login",
+    });
     // Again after 20, 40 and 80 ms; the next wait (160 ms) passes the 100 ms TTL, so no timer is set.
     await waitFor(() => looks() >= 4, 5000);
     await new Promise((r) => setTimeout(r, 600));
     expect(looks()).toBe(4);
+    expect(readFileSync(agyLooks, "utf8")).toBe("a");
   },
   15_000,
 );
@@ -2693,8 +2708,11 @@ test.if(posix)(
     rmSync(signedIn);
     await m.refused("codex", id, { by: "turn", httpStatus: 401, message: "401 Unauthorized" });
     expect(JSON.parse(readFileSync(invalid, "utf8"))).toMatchObject({ httpStatus: 401, retried: true });
-    // A check that answers later, at the runner's start or after a self-check, signs it in again.
+    // The restored sign-in can be checked again only when its own retry is due.
     writeFileSync(signedIn, "");
+    await m.recheckSignedOut();
+    expect(existsSync(invalid)).toBe(true);
+    clock += 6 * 3600_000;
     await m.recheckSignedOut();
     expect(existsSync(invalid)).toBe(false);
     // Due for its refresh, root never reads it (that would rotate every agent's copy): marked as before.
@@ -2725,6 +2743,9 @@ test.if(posix)(
     await m.refused("grok", id, { by: "turn", message: "You are not authenticated." });
     expect(JSON.parse(readFileSync(invalid, "utf8"))).toMatchObject({ retried: true });
     writeFileSync(auth, kept);
+    await m.recheckSignedOut();
+    expect(existsSync(invalid)).toBe(true);
+    clock += 6 * 3600_000;
     await m.recheckSignedOut();
     expect(existsSync(invalid)).toBe(false);
     // An agent's refreshed copy coming back proves grok.com takes the sign-in.

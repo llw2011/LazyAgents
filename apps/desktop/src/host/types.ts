@@ -90,6 +90,7 @@ export interface AppInfo {
   arch: string;
   /** The system's own version where the app reads it (macOS: `15.1`). */
   system?: string | null;
+  renderer: "gpu" | "cpu";
   /** The line to copy: versions, and on Linux how it draws ("LazyAgents 0.8.9 · Linux · Ubuntu 26.04 LTS · …"). */
   details: string;
 }
@@ -119,6 +120,8 @@ export interface BadgeCounts {
  * What the web view may ask of the app around it: the Tauri shell in the real app, an in-browser fake
  * in development (`bun run dev`). Nothing here reaches the file system or a shell beyond these calls.
  */
+export type WindowButton = "minimize" | "maximize" | "close";
+
 export interface Host {
   readonly window: WindowName;
   /** The in-browser fake (design work), not the real app. */
@@ -148,6 +151,7 @@ export interface Host {
   onLayer(cb: (state: LayerState) => void): () => void;
   /** The layer painted route `seq`: it shows now. */
   layerPainted(seq: number): Promise<void>;
+  windowButton(button: WindowButton): Promise<void>;
   /** A workspace section of the layer's settings list: the layer steps aside and the site moves to `path`. */
   siteGo(path: string): Promise<void>;
   /** The popover's count of this computer's essentials that need the person, for the site (`thisMacHealth`). */
@@ -228,7 +232,6 @@ export interface Host {
    */
   askQuit(words: { title: string; body: string; quit: string; cancel: string }): Promise<boolean>;
   appInfo(): Promise<AppInfo>;
-  /** This computer's system, size and web view's memory, and this opening, for a problem report (vitals.rs). */
   /** Linux: Compatibility mode as the next opening will have it. */
   compatMode(): Promise<CompatMode>;
   setCompatMode(on: boolean): Promise<void>;

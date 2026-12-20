@@ -69,6 +69,17 @@ import { isPersonalWorkspace } from "./workspace-mode";
 
 const { channels, channelMembers, agents, organizationMembers, organizations, users } = schema;
 
+/** Channel row through the per-process cache. */
+export function getChannelCached(db: Database, orgId: string, channelId: string) {
+  return caches.channels.getOrLoad(`${orgId}:${channelId}`, async () => {
+    const [row] = await db
+      .select()
+      .from(channels)
+      .where(and(eq(channels.id, channelId), eq(channels.orgId, orgId)));
+    return row ?? null;
+  }) as Promise<typeof channels.$inferSelect | null>;
+}
+
 export type Channel = typeof channels.$inferSelect;
 
 export const CHANNEL_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;

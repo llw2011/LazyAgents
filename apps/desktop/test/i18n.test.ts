@@ -63,6 +63,20 @@ describe("desktop strings", () => {
     expect(desktopStrings("ja").device.windows).toBe(desktopEn.device.windows);
   });
 
+  test("the desktop can translate every literal desktop key used by its views", async () => {
+    const keys = new Set(leaves(desktopEn));
+    const src = join(import.meta.dir, "../src");
+    const missing = new Set<string>();
+    for (const file of new Bun.Glob("**/*.{ts,tsx}").scanSync(src)) {
+      const code = await Bun.file(join(src, file)).text();
+      for (const [, key] of code.matchAll(/\bt\(["']desktop\.([\w.]+)["']/g)) {
+        if (key && !keys.has(key) && !keys.has(`${key}_other`) && ![...keys].some((leaf) => leaf.startsWith(`${key}.`)))
+          missing.add(key);
+      }
+    }
+    expect([...missing]).toEqual([]);
+  });
+
   test("no empty strings and no internal names in the UI", () => {
     for (const s of [...values(desktopPtBR), ...values(desktopEn)]) {
       expect(s.trim().length).toBeGreaterThan(0);
@@ -190,7 +204,6 @@ describe("desktop strings", () => {
       expect(s).not.toMatch(/\b(this|este|neste|deste) Mac\b/i);
     }
   });
-
 
   test("picks the Mac's language", () => {
     expect(pickLocale(["pt-PT"])).toBe("pt-BR");

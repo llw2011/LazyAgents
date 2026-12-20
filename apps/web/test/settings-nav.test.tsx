@@ -248,12 +248,12 @@ describe("finding the settings", () => {
     }
   });
 
-  test("Sobre o agentes.chat: for a member too, with the license's attribution, the version and the source", async () => {
+  test("Sobre o LazyAgents: for a member too, with the license's attribution, the version and the source", async () => {
     const state = seedState();
     if (state.me?.organizations[0]) state.me.organizations[0].role = "member";
     state.instance = { version: "2026.11.06.1", sourceUrl: "https://git.example.com/fork" };
     await go("settings/about", state);
-    expect(screen().getAllByRole("heading", { level: 2, name: "Sobre o agentes.chat" }).length).toBeGreaterThan(0);
+    expect(screen().getAllByRole("heading", { level: 2, name: "Sobre o LazyAgents" }).length).toBeGreaterThan(0);
     const site = screen().getByRole("link", { name: "agentes.chat" });
     expect(site.closest("h2")?.textContent).toBe("Baseado no agentes.chat da AGENTESCHAT, LLC");
     expect(site.getAttribute("href")).toBe("https://agentes.chat");
@@ -269,55 +269,54 @@ describe("finding the settings", () => {
     expect(screen().getByText("Copyright © 2026 AGENTESCHAT, LLC e colaboradores")).toBeTruthy();
   });
 
-  test("a newer server release: who configures the workspace gets its upgrade and one notice, a member neither", async () => {
-    const release = { version: "0.1.19", url: "https://github.com/agentes-chat/agentes-chat/releases/tag/v0.1.19" };
+  test("a newer server release: the owner sees the fork release and manual installer, a member neither", async () => {
     const state = seedState({ authConfig: { cloud: false } });
-    state.instance = { version: "0.1.18" };
-    state.serverRelease = release;
+    const current = "0.0.1-beta.4";
+    state.instance = { version: current };
+    state.serverUpdates = {
+      current,
+      releases: [{ version: "0.0.1-beta.5", publishedAt: null, prerelease: true }],
+      blocked: null,
+      updating: false,
+      log: [],
+    };
     await go("settings/about", state);
-    expect(screen().getByRole("heading", { level: 2, name: "Atualize para a 0.1.19" })).toBeTruthy();
-    expect(screen().getByRole("link", { name: "Saiu a 0.1.19" }).getAttribute("href")).toBe(release.url);
-    const commands = [...document.querySelectorAll(".about-update .machine-command code")].map((c) => c.textContent);
-    expect(commands).toEqual([
-      "curl -fsSLO https://raw.githubusercontent.com/agentes-chat/agentes-chat/v0.1.19/docker-compose.yml\ndocker compose pull\ndocker compose up -d",
-      "~/.agentes/app/0.1.19/bin/agentes-server service install --data ~/.agentes",
-    ]);
-    expect(screen().getByText("Saiu o agentes.chat 0.1.19 para este servidor")).toBeTruthy();
-    expect(state.serverReleaseAsked).toBeGreaterThan(0);
+    expect(screen().getByRole("link", { name: "Saiu a 0.0.1-beta.5" }).getAttribute("href")).toBe(
+      "https://github.com/llw2011/LazyAgents/releases/tag/v0.0.1-beta.5",
+    );
+    expect(screen().getByText("Saiu o LazyAgents 0.0.1-beta.5 para este servidor")).toBeTruthy();
+    expect(screen().getByRole("button", { name: "Instalar" })).toBeTruthy();
+    expect(state.calls.some((call) => call.method === "system.startServerUpdate")).toBe(false);
     cleanup();
 
     const member = seedState({ authConfig: { cloud: false } });
     if (member.me?.organizations[0]) member.me.organizations[0].role = "member";
-    member.instance = { version: "0.1.18" };
-    member.serverRelease = release;
-    await go("settings/about", member);
-    expect(screen().getByText("0.1.18")).toBeTruthy();
-    expect(screen().queryByRole("heading", { level: 2, name: "Atualize para a 0.1.19" })).toBeNull();
-    // Nothing asked of GitHub for whoever can't act on it.
-    expect(member.serverReleaseAsked ?? 0).toBe(0);
+    member.instance = state.instance;
+    const api = createFakeApi(member);
+    const list = spyOn(api.system, "serverUpdates");
+    await renderApp(`/org/${ORG_ID}/settings/about`, { api });
+    await settle(6);
+    expect(screen().getByText("0.0.1-beta.4")).toBeTruthy();
+    expect(screen().queryByRole("button", { name: "Instalar" })).toBeNull();
+    expect(screen().queryByRole("link", { name: "Saiu a 0.0.1-beta.5" })).toBeNull();
+    expect(list).not.toHaveBeenCalled();
   });
 
-  test("Sobre o agentes.chat only on a self-hosted server: agentes.chat Cloud lists it nowhere, its link opens Sua conta", async () => {
+  test("the fork always exposes its license and source, even with a legacy cloud flag", async () => {
     const nav = () => within(screen().getByRole("navigation", { name: "Seções das configurações" }));
     const license = () => screen().queryByRole("link", { name: "GNU Affero General Public License v3" });
     const inPalette = async () => {
       await act(async () => fireEvent.keyDown(window, { key: "k", metaKey: true }));
       await type(screen().getByRole("combobox", { name: "Ir para, ou pedir a um agente" }), "sobre");
-      return screen().queryByRole("option", { name: /Sobre o agentes\.chat/ }) !== null;
+      return screen().queryByRole("option", { name: /Sobre o LazyAgents/ }) !== null;
     };
-    await go("settings/about", seedState({ authConfig: { cloud: false } }));
-    expect(nav().getByRole("link", { name: "Sobre o agentes.chat" }).getAttribute("aria-current")).toBe("page");
-    expect(license()).not.toBeNull();
-    expect(await inPalette()).toBe(true);
-    cleanup();
-
-    await go("settings/about", seedState({ authConfig: { cloud: true } }));
-    expect(nav().queryByRole("link", { name: "Sobre o agentes.chat" })).toBeNull();
-    expect(screen().getByRole("heading", { level: 2, name: "Sua conta" })).toBeTruthy();
-    // The Cloud has no Sobre for anyone: nothing to say about the person's role.
-    expect(screen().queryByText(/não abre com o seu cargo/)).toBeNull();
-    expect(license()).toBeNull();
-    expect(await inPalette()).toBe(false);
+    for (const cloud of [false, true]) {
+      await go("settings/about", seedState({ authConfig: { cloud } }));
+      expect(nav().getByRole("link", { name: "Sobre o LazyAgents" }).getAttribute("aria-current")).toBe("page");
+      expect(license()).not.toBeNull();
+      expect(await inPalette()).toBe(true);
+      cleanup();
+    }
   });
 
   test("a section the person's role doesn't open says so where it lands, never silently on Sua conta", async () => {

@@ -56,10 +56,6 @@ async function firstRun(scenario: Scenario, check: (screen: Screen) => Promise<v
   host.openTailscale = async (page) => {
     tailscale.push(page);
   };
-  const signIns: string[] = [];
-  host.firstRunSignIn = async (method) => {
-    signIns.push(method);
-  };
   const choices: LocalChoice[] = [];
   const install = host.installLocalServer;
   host.installLocalServer = (choice) => {
@@ -86,9 +82,9 @@ async function firstRun(scenario: Scenario, check: (screen: Screen) => Promise<v
         </I18nextProvider>,
       ),
     );
-    // Whether this build runs agentes.chat here arrives from the host first.
+    // Whether this build runs LazyAgents here arrives from the host first.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    await check(screenOf(el, { opened, tailscale, signIns, choices, host }));
+    await check(screenOf(el, { opened, tailscale, choices, host }));
   } finally {
     await act(async () => root.unmount());
     el.remove();
@@ -101,7 +97,7 @@ type Screen = ReturnType<typeof screenOf>;
 
 function screenOf(
   el: HTMLElement,
-  seen: { opened: string[]; tailscale: string[]; signIns: string[]; choices: LocalChoice[]; host: FakeHost },
+  seen: { opened: string[]; tailscale: string[]; choices: LocalChoice[]; host: FakeHost },
 ) {
   const buttons = () => [...el.querySelectorAll("button")];
   // The button named exactly so, else the first whose words hold the name (a row's title and its line).
@@ -169,39 +165,22 @@ async function toSetup(screen: Screen) {
   await until(() => screen.step() === "setup");
 }
 
-describe("Sign in first", () => {
-  test("Google, Apple or email in this window, the other ways under it, and the install as the last line", () =>
-    firstRun("first", async ({ el, press, title, lead, signIns }) => {
-      expect(title()).toBe("Welcome to agentes.chat");
-      expect(lead()).toBeUndefined();
-      expect([...el.querySelectorAll(".dk-welcome__signin button")].map((b) => b.textContent)).toEqual([
-        "Continue with Google",
-        "Continue with Apple",
-        "Continue with email",
-      ]);
-      // Each provider by its own mark, e-mail by the kit's icon.
-      expect(el.querySelectorAll(".dk-welcome__signin svg.dk-welcome__mark")).toHaveLength(2);
-      expect(el.querySelector(".dk-welcome__or")?.textContent).toBe("Other ways to use it");
+describe("Choose a server", () => {
+  test("the fork offers only local setup, a server address and the installation guide", () =>
+    firstRun("first", async ({ el, title, lead, button }) => {
+      expect(title()).toBe("Welcome to LazyAgents");
+      expect(lead()).toBe("Your team of AI agents, working with you in the chat.");
+      expect(el.querySelector(".dk-welcome__signin, .dk-welcome__found, .dk-welcome__card .dk-flow__foot")).toBeNull();
+      expect(button("Continue with Google")).toBeUndefined();
       expect([...el.querySelectorAll(".ac-optrow__title")].map((r) => r.textContent)).toEqual([
         "Run free on this Mac",
         "Sign in to a server",
       ]);
-      // The rows alone (no line under each), and installing one is the server screen's.
-      expect(el.querySelector(".ac-optrow small, .ac-optrow__desc")).toBeNull();
-      expect(el.querySelector(".dk-welcome__card > .dk-first__foot")).toBeNull();
-      // Nothing found: nothing on top. No server open under it: no Back either.
-      expect(el.querySelector(".dk-welcome__found")).toBeNull();
-      expect(el.querySelector(".dk-welcome__card .dk-flow__foot")).toBeNull();
-      // The team's sky behind the card, and the team drawn on it (the cloud's scene, no place picked yet).
+      expect(el.querySelector(".dk-welcome__card > .dk-first__foot")?.textContent).toContain("See how");
       expect(el.querySelector(".dk-first__sky canvas")).not.toBeNull();
-      expect(el.querySelector(".dk-welcome__card .dk-first__art .ac-place")?.getAttribute("data-place")).toBe("cloud");
-      await press("Continue with Google");
-      await press("Continue with Apple");
-      await press("Continue with email");
-      expect(signIns).toEqual(["google", "apple", "email"]);
     }));
 
-  test("a build without the server: only a server by its address under the sign-in", () =>
+  test("a build without the server: only a server by its address", () =>
     firstRun(
       "first",
       async ({ el }) => {
@@ -224,7 +203,7 @@ describe("Sign in first", () => {
       async ({ el, press, host }) => {
         await until(() => el.querySelector(".dk-welcome__found"));
         const found = el.querySelector(".dk-welcome__found") as HTMLElement;
-        expect(found.querySelector("b")?.textContent).toBe("agentes.chat is on your network");
+        expect(found.querySelector("b")?.textContent).toBe("LazyAgents is on your network");
         expect(found.querySelector("small")?.textContent).toBe("agentes.tail1234.ts.net");
         // Tailscale's own mark, bare in the rows' icon column: never a tile (ADR 0265 §6).
         expect(found.querySelector(".dk-first__glyph svg.dk-tailscale")).not.toBeNull();
@@ -242,35 +221,23 @@ describe("Sign in first", () => {
       },
     ));
 
-  test("Add a workspace: its own title and the same sign-in, a new workspace the line under it", () => {
-    const chosen: (string | undefined)[] = [];
-    return firstRun(
-      "first",
-      async ({ press, title, button }) => {
-        await until(() => button("Create one"));
-        expect(title()).toBe("Add a workspace");
-        expect(button("Continue with Google")).toBeTruthy();
-        await press("Create one");
-        expect(chosen).toEqual(["/onboarding"]);
-      },
-      { host: adding(false, chosen) },
-    );
-  });
-
-  test("Add a workspace, signed in to agentes.chat here already: making one is the button", () => {
-    const chosen: (string | undefined)[] = [];
-    return firstRun(
-      "first",
-      async ({ press, button }) => {
-        await until(() => button("Create a workspace on agentes.chat"));
-        expect(button("Continue with Google")).toBeUndefined();
-        expect(button("Create one")).toBeUndefined();
-        await press("Create a workspace on agentes.chat");
-        expect(chosen).toEqual(["/onboarding"]);
-      },
-      { host: adding(true, chosen) },
-    );
-  });
+  for (const signedIn of [false, true]) {
+    test(`Add a workspace: no implicit account or server selection (signed in: ${signedIn})`, () => {
+      const chosen: (string | undefined)[] = [];
+      return firstRun(
+        "first",
+        async ({ title, lead, button }) => {
+          await until(() => button("Back"));
+          expect(title()).toBe("Add a workspace");
+          expect(lead()).toContain("each with its own sign-in");
+          expect(button("Sign in to a server")).toBeTruthy();
+          expect(button("Continue with Google")).toBeUndefined();
+          expect(chosen).toEqual([]);
+        },
+        { host: adding(signedIn, chosen) },
+      );
+    });
+  }
 });
 
 describe("Add a workspace: the way back", () => {
@@ -308,15 +275,12 @@ describe("Add a workspace: the way back", () => {
   });
 });
 
-/**
- * The first run opened by the site's "Add workspace" over agentes.chat open in the window, with agentes.chat signed in
- * here or not. `hides`: each time the layer stepped aside.
- */
-function adding(cloud: boolean, chosen: (string | undefined)[], hides: number[] = []) {
+/** Add a workspace over an existing self-hosted server. */
+function adding(signedIn: boolean, chosen: (string | undefined)[], hides: number[] = []) {
   return (host: FakeHost) => {
     host.layer.route = { screen: "firstRun", mode: "add" };
-    host.list.current = "https://app.agentes.chat";
-    host.workspaces = async () => [{ server: "https://app.agentes.chat", signedIn: cloud, orgs: [] }];
+    host.list.current = "https://team.example.com";
+    host.workspaces = async () => [{ server: "https://team.example.com", signedIn, orgs: [] }];
     host.chooseServer = async (_server, page) => {
       chosen.push(page);
     };
@@ -343,10 +307,10 @@ describe("A server by its address", () => {
         "Check the address, something like agentes.example.com.",
       );
       await press("Back");
-      expect(title()).toBe("Welcome to agentes.chat");
+      expect(title()).toBe("Welcome to LazyAgents");
     }));
 
-  test("installing for the team: two steps with the command, the words to send, and its address after", async () => {
+  test("installing for the team: two steps with the release and guide, the words to send, and its address after", async () => {
     const copied: string[] = [];
     const clipboard = Object.getOwnPropertyDescriptor(window.navigator, "clipboard");
     Object.defineProperty(window.navigator, "clipboard", {
@@ -358,21 +322,22 @@ describe("A server by its address", () => {
       },
     });
     try {
-      await firstRun("first", async ({ el, press, title, step, button }) => {
+      await firstRun("first", async ({ el, press, title, step, button, opened }) => {
         await press("Sign in to a server");
         await press("See how to install");
         expect(step()).toBe("install");
-        expect(title()).toBe("Install on a server or VPS");
+        expect(title()).toBe("Install on a computer that's always on");
         expect([...el.querySelectorAll(".dk-first__numbered > li > b")].map((b) => b.textContent)).toEqual([
-          "On the server, open the Terminal (or connect over SSH) and paste this",
-          "At the end a link shows up. Open it here and that's it.",
+          "Download a beta release.",
+          "Follow the guide, then connect using the address or link from your installation.",
         ]);
-        expect(el.querySelector(".dk-first__numbered code")?.textContent).toBe(
-          "curl -fsSL https://agentes.chat/install | sh",
-        );
+        await press("View releases");
+        expect(opened).toEqual(["https://github.com/llw2011/LazyAgents/releases"]);
         await press("Copy the instructions");
         await until(() => button("Instructions copied"));
-        expect(copied[0]).toContain("curl -fsSL https://agentes.chat/install | sh");
+        expect(copied[0]).toBe(
+          "Install on a computer that's always on\nhttps://github.com/llw2011/LazyAgents/releases\nSELF_HOSTING.md",
+        );
         // Back retraces the way: the server's address, then the welcome.
         await press("Back");
         expect(title()).toBe("Sign in to a workspace that already exists");
@@ -396,6 +361,7 @@ describe("A server by its address", () => {
         // The question first, then what it means: the owner made now.
         expect([...el.querySelectorAll(".dk-linksheet__body p")].map((p) => p.textContent)).toEqual([
           "You create its owner account now.",
+          "It's on a Tailscale network: it only opens on devices connected to Tailscale with the same account.",
         ]);
         expect([...el.querySelectorAll(".dk-sh__acts button")].map((b) => b.textContent)).toEqual([
           "Cancel",
@@ -676,21 +642,21 @@ describe("Preparing the agents' programs", () => {
         expect(screen.title()).toBe("Setup didn't finish");
         const failed = stepOf(screen.el, "Connecting this Mac to your agents");
         expect(failed?.dataset.state).toBe("failed");
-        expect(failed?.textContent).toContain("This Mac couldn't connect to agentes.chat.");
+        expect(failed?.textContent).toContain("This Mac couldn't connect to LazyAgents.");
       },
       { here: { fail: "computer", pace: 1 } },
     ));
 });
 
 describe("Local setup", () => {
-  test("owner, access and usage together, with one local action and the first error focused", () =>
+  test("owner and access together without telemetry, with one local action and the first error focused", () =>
     firstRun("first", async ({ el, press, step, title, lead, counter, foot, submit, choices }) => {
       await press("Run free on this Mac");
       await until(() => step() === "owner");
       expect(el.querySelector(".dk-first__card .dk-first__art .ac-place")?.getAttribute("data-place")).toBe("here");
       expect(counter()).toBe("Local setup");
-      expect(title()).toBe("Install agentes.chat on this Mac");
-      expect(lead()).toBe("You'll own the server. Your data stays in ~/.agentes.");
+      expect(title()).toBe("Install LazyAgents on this Mac");
+      expect(lead()).toBe("You'll own the server. Your data stays in ~/.lazyagents.");
       const name = el.querySelector<HTMLInputElement>('input[autocomplete="name"]');
       const email = el.querySelector<HTMLInputElement>('input[type="email"]');
       expect(name?.value).toBe("Ana Souza");
@@ -699,8 +665,8 @@ describe("Local setup", () => {
         "Your name",
         "Your email",
       ]);
-      expect(el.querySelector(".dk-first__check label")?.textContent).toBe("Send anonymous usage statistics");
-      expect(el.querySelector("#here-usage")?.getAttribute("aria-checked")).toBe("true");
+      expect(el.textContent).not.toContain("Send anonymous usage statistics");
+      expect(el.querySelector("#here-usage")).toBeNull();
       expect(el.textContent).toContain("Quitting the app stops the server.");
       expect(el.textContent).toContain("access files with your permissions");
       expect(foot()).toEqual(["Back", "Install on this Mac"]);
@@ -717,7 +683,7 @@ describe("Local setup", () => {
       expect(step()).toBe("owner");
     }));
 
-  test("a connected Tailscale never opts a new installation in, and usage can be turned off independently", () =>
+  test("a connected Tailscale never opts a new installation in, or asks for usage data", () =>
     firstRun(
       "first",
       async (screen) => {
@@ -732,9 +698,9 @@ describe("Local setup", () => {
         await press("Other devices");
         expect(foot()).toEqual(["Back", "Choose access"]);
         await press("Only on this Mac");
-        await act(async () => (el.querySelector("#here-usage") as HTMLElement).click());
+        expect(el.querySelector("#here-usage")).toBeNull();
         await submit("dk-first-owner");
-        expect(choices).toEqual([{ name: "Ana Souza", email: "ana@example.com", place: "here", usage: false }]);
+        expect(choices).toEqual([{ name: "Ana Souza", email: "ana@example.com", place: "here" }]);
       },
       { here: { hold: "database" } },
     ));
@@ -826,7 +792,7 @@ describe("Local setup", () => {
         expect(choices).toEqual([]);
         await press("Install and enable access");
         expect(choices).toEqual([
-          { name: "Ana Souza", email: "ana@example.com", place: "everywhere", way: { kind: "tailscale" }, usage: true },
+          { name: "Ana Souza", email: "ana@example.com", place: "everywhere", way: { kind: "tailscale" } },
         ]);
       },
       {
@@ -863,13 +829,12 @@ describe("Local setup", () => {
             email: "ana@example.com",
             place: "everywhere",
             way: { kind: "address", url: "https://agentes.example.com" },
-            usage: true,
           },
         ]);
         // It leads here: the phone's code, without Tailscale's step on the phone.
         await until(() => step() === "done");
         expect([...el.querySelectorAll(".dk-first__numbered > li > b")].map((b) => b.textContent)).toEqual([
-          "Install the agentes.chat app",
+          "Install the LazyAgents app",
           "Point the camera at the code",
         ]);
         await until(() => el.querySelector(".dk-first__addr b")?.textContent === "agentes.example.com");
@@ -958,7 +923,7 @@ describe("Local setup", () => {
       { here: { addr: "other", pace: 10 } },
     ));
 
-  test("Install only on this Mac: agentes.chat only on this Mac, no access step", () =>
+  test("Install only on this Mac: LazyAgents only on this Mac, no access step", () =>
     firstRun(
       "first",
       async (screen) => {
@@ -983,7 +948,7 @@ describe("Local setup", () => {
         expect(screen.choices).toEqual([]);
         await screen.press("Install and enable access");
         expect(screen.choices).toEqual([
-          { name: "Ana Souza", email: "ana@example.com", place: "everywhere", way: { kind: "tailscale" }, usage: true },
+          { name: "Ana Souza", email: "ana@example.com", place: "everywhere", way: { kind: "tailscale" } },
         ]);
       },
       { here: { hold: "account", pace: 10 } },
@@ -1123,7 +1088,7 @@ describe("Setting everything up", () => {
         await until(() => button("Try again"));
         const failed = stepOf(el, "Starting the server") as HTMLElement;
         expect(failed.dataset.state).toBe("failed");
-        expect(failed.querySelector(".dk-honest")?.textContent).toBe("agentes.chat didn't start on this Mac.");
+        expect(failed.querySelector(".dk-honest")?.textContent).toBe("LazyAgents didn't start on this Mac.");
         // The title says how it ended, never that it is still getting ready.
         expect(title()).toBe("Setup didn't finish");
         expect(foot()).toEqual(["Cancel", "Copy details", "Try again"]);
@@ -1247,7 +1212,7 @@ describe("Setting everything up", () => {
 });
 
 describe("Done, take it to your phone", () => {
-  test("the code beside its three steps, the address with Copy, and Open agentes.chat the one way on", async () => {
+  test("the code beside its three steps, the address with Copy, and Open LazyAgents the one way on", async () => {
     const copied: string[] = [];
     const clipboard = Object.getOwnPropertyDescriptor(window.navigator, "clipboard");
     Object.defineProperty(window.navigator, "clipboard", {
@@ -1274,7 +1239,7 @@ describe("Done, take it to your phone", () => {
           );
           // Titles only: why Tailscale too is behind its ⓘ.
           expect([...el.querySelectorAll(".dk-first__numbered > li b")].map((b) => b.textContent)).toEqual([
-            "Install the agentes.chat app",
+            "Install the LazyAgents app",
             "Install Tailscale and sign in with the same account",
             "Point the camera at the code",
           ]);
@@ -1287,9 +1252,9 @@ describe("Done, take it to your phone", () => {
           await press("Copy");
           await until(() => button("Copied"));
           expect(copied).toEqual(["https://ana-mac.tail1234.ts.net"]);
-          // One button: opening agentes.chat is also how the phone is left for later.
-          expect(foot()).toEqual(["Open agentes.chat"]);
-          await press("Open agentes.chat");
+          // One button: opening LazyAgents is also how the phone is left for later.
+          expect(foot()).toEqual(["Open LazyAgents"]);
+          await press("Open LazyAgents");
           await until(() => host.layer.route === null);
         },
         { here: { pace: 10 } },
@@ -1333,7 +1298,7 @@ describe("Done, take it to your phone", () => {
         await until(() => el.querySelector(".dk-first__problem"));
         expect(el.querySelector(".dk-first__problem")?.textContent).toBe("The code didn't load.");
         expect(el.querySelector(".dk-first__qr, .dk-first__numbered")).toBeNull();
-        expect(screen.foot()).toEqual(["Try again", "Open agentes.chat"]);
+        expect(screen.foot()).toEqual(["Try again", "Open LazyAgents"]);
         expect(el.querySelector(".dk-first__addr")).toBeNull();
         await press("Try again");
         await until(() => el.querySelector('.dk-first__qr svg[role="img"]'));
@@ -1356,7 +1321,7 @@ describe("Run here as it already is", () => {
       async (screen) => {
         const { el, step, lead, submit, choices } = screen;
         await until(() => step() === "owner");
-        expect(lead()).toBe("You'll own the server. Your data stays in ~/.agentes.");
+        expect(lead()).toBe("You'll own the server. Your data stays in ~/.lazyagents.");
         expect(screen.foot()).toEqual(["Back", "Create owner account"]);
         const [name, email] = [...el.querySelectorAll(".dk-first__fields input")];
         await act(async () => typeInto(name ?? null, "Carla Dias"));
@@ -1374,7 +1339,7 @@ describe("Run here as it already is", () => {
         await host.eraseLocalServer();
       });
       await until(() => step() === "owner");
-      expect(lead()).toBe("Erased. Its old data is in ~/agentes.chat erased 2026-11-14.");
+      expect(lead()).toBe("Erased. Its old data is in ~/LazyAgents erased 2026-11-14.");
     }));
 
   test("having run here before: no owner step, and where it is used says where its data still is", () =>
@@ -1383,14 +1348,14 @@ describe("Run here as it already is", () => {
       async ({ press, step, lead, counter }) => {
         await press("Run free on this Mac");
         await until(() => step() === "where");
-        expect(lead()).toBe("It ran here before, and its data is still in ~/.agentes.");
+        expect(lead()).toBe("It ran here before, and its data is still in ~/.lazyagents.");
         // Only this Mac, as it was: one step, so no count.
         expect(counter()).toBe("Local setup");
       },
       { here: { run: false } },
     ));
 
-  test("an existing server keeps its access, address and usage without asking for the owner again", () =>
+  test("an existing server keeps its access and address without asking for the owner again", () =>
     firstRun(
       "here",
       async ({ press, el, step, submit, choices, foot }) => {
@@ -1405,9 +1370,9 @@ describe("Run here as it already is", () => {
         expect(url).toBe("https://agentes.example.com");
         expect(foot()).toEqual(["Back", "Start only on this Mac", "Start and enable access"]);
         await press("Start and enable access");
-        expect(choices).toEqual([{ place: "everywhere", usage: false, way: { kind: "address", url } }]);
+        expect(choices).toEqual([{ place: "everywhere", way: { kind: "address", url } }]);
       },
-      { here: { run: false, reach: true, way: "address", usage: false, hold: "start", pace: 10 } },
+      { here: { run: false, reach: true, way: "address", hold: "start", pace: 10 } },
     ));
 
   test("a failed address change never claims the previous sharing was turned off", () =>
@@ -1420,11 +1385,11 @@ describe("Run here as it already is", () => {
         await until(() => step() === "net");
         await press("Start and enable access");
         await until(() => foot().includes("Try again"));
-        expect(title()).toBe("agentes.chat already runs on this Mac");
-        expect(foot()).toEqual(["Open agentes.chat", "Change the address", "Try again"]);
+        expect(title()).toBe("LazyAgents already runs on this Mac");
+        expect(foot()).toEqual(["Open LazyAgents", "Change the address", "Try again"]);
         await press("Change the address");
         await until(() => step() === "net");
-        expect(foot()).toEqual(["Open agentes.chat", "Enable access"]);
+        expect(foot()).toEqual(["Open LazyAgents", "Enable access"]);
       },
       { here: { run: false, reach: true, way: "address", addr: "unreachable", pace: 10 } },
     ));
@@ -1436,7 +1401,7 @@ describe("Run here as it already is", () => {
         await press("Run free on this Mac");
         await until(() => step() === "stopped");
         expect(foot()).toEqual(["Back", "Check again"]);
-        expect(el.textContent).toContain("agentes-server");
+        expect(el.textContent).toContain("lazyagents-server");
         const read = host.localServer;
         host.localServer = async () => ({ ...(await read()), serving: true });
         await press("Check again");
@@ -1470,11 +1435,11 @@ describe("Run here as it already is", () => {
       { realChecks: true },
     ));
 
-  test("running here already: one sentence, never its address, and Open agentes.chat", () =>
+  test("running here already: one sentence, never its address, and Open LazyAgents", () =>
     firstRun("here", async ({ press, title, lead, button }) => {
       await press("Run free on this Mac");
-      await until(() => title() === "agentes.chat already runs on this Mac");
+      await until(() => title() === "LazyAgents already runs on this Mac");
       expect(lead()).toBe("This app runs it. Open it to sign in.");
-      expect(button("Open agentes.chat")).toBeTruthy();
+      expect(button("Open LazyAgents")).toBeTruthy();
     }));
 });

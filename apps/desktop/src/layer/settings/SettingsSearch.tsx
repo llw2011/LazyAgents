@@ -120,7 +120,6 @@ export function SettingsSearch({
         t("desktop.settings.server.devices"),
         t("desktop.settings.server.wayTailscale"),
       ]);
-      add("app", t("desktop.here.usage"), "here-usage-prefs");
     }
     add("app", t("desktop.settings.app.notifications"), "notifications", [
       t("shell.notifications"),

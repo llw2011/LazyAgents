@@ -1,4 +1,3 @@
-import type { OsPermission } from "@agenteschat/adapters/machine-protocol";
 /**
  * The host for a plain browser (`bun run dev`): fake runners and servers in memory instead of the Tauri
  * shell, so the screens can be designed and checked without building the app. One page shows one screen at
@@ -41,7 +40,7 @@ import type { OsPermission } from "@agenteschat/adapters/machine-protocol";
 
 import { CLI_NAMES, type OsPermission } from "@agenteschat/adapters/machine-protocol";
 import type { AppProgram, AppProgramInfo } from "@agenteschat/adapters/runner-control";
-import { isLoopback, readInstance, type ServerCheck } from "@agenteschat/client/lib/server";
+import { isLoopback, readInstance, type ServerCheck, signInLink } from "@agenteschat/client/lib/server";
 import type { Health, NotifyPermission } from "../control/essentials";
 import type { Candidate } from "../control/first-run";
 import {
@@ -308,7 +307,7 @@ export function createFakeHost(
           serverVersion: running && (here.phase ?? "running") === "running" ? LOCAL_SERVER_VERSION : null,
           backTo: here.back ?? null,
           awake: running && here.awake !== false,
-          eraseTo: "/Users/voce/agentes.chat erased 2026-11-14",
+          eraseTo: "/Users/voce/LazyAgents erased 2026-11-14",
           backups: {
             nightly: here.backup !== "off",
             copyTo: null,
@@ -608,6 +607,7 @@ export function createFakeHost(
       return () => layerListeners.delete(cb);
     },
     layerPainted: async () => {},
+    windowButton: async () => {},
     siteGo: async (path) => {
       sitePaths.push(path);
       console.info("[fake] the site moves to", path);
@@ -689,6 +689,7 @@ export function createFakeHost(
       version,
       os: platform === "mac" ? "macos" : platform,
       arch: platform === "mac" ? "aarch64" : "x86_64",
+      renderer: platform === "linux" ? "cpu" : "gpu",
       system: platform === "mac" ? "15.5" : null,
       details:
         platform === "linux"
@@ -1011,7 +1012,13 @@ export function createFakeHost(
       if (!local.reach || !local.publicUrl) return Promise.reject("not_served");
       const token = `fake${Date.now().toString(36)}${"x".repeat(32)}`;
       const query = new URLSearchParams({ server: local.publicUrl, token });
-      return { link: `lazyagents://connect?${query}`, server: local.publicUrl, expiresIn: 180 };
+      return {
+        link: `lazyagents://connect?${query}`,
+        signIn: signInLink(local.publicUrl, token),
+        code: "K7QM-2XPA",
+        server: local.publicUrl,
+        expiresIn: 180,
+      };
     },
     onNewHostHome: () => () => {},
     // Screen Recording and Full Disk Access take effect once the app opens again, as on a Mac.

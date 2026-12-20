@@ -5966,7 +5966,7 @@ export const TimelineMessage = memo(function TimelineMessage({
               {m.author.type === "agent" && !m.local && <ViewChips message={m} />}
               {m.author.type === "agent" && !m.local && <TeamChecks message={m} />}
               {reach.length > 0 && <ReachLines message={m} list={reach} />}
-              {offer && <FeedbackOfferRow message={m} offer={offer} />}
+              {offer && <FeedbackOfferRow message={m} />}
               {agent &&
                 memoryUpdates
                   .filter((u) => u.action !== "proposed")

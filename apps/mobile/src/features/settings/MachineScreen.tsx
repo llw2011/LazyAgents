@@ -342,7 +342,7 @@ function MachinePage({ machineId }: { machineId: string }) {
         <>
           <Gap />
           <GroupedFooter>{t(`machines.runnerBehind.${m.update}`, { computer: title })}</GroupedFooter>
-          {m.update === "command" ? (
+          {m.update === "command" || m.update === "either" ? (
             <>
               <Gap />
               <CommandBlock command={RUNNER_UPDATE_COMMAND} />
