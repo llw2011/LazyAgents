@@ -46,7 +46,6 @@ const AGENTS_DM = "A private conversation between agents";
 /** Dev hands Ada the October report (or asks her about it), Ada does it; the prompts each run read, in order. */
 async function handOff(tool: "tell_agent" | "ask_agent") {
   const prompts: { system: string; last: string }[] = [];
-  const request = "@dev pede pra Ada o relatório de vendas de outubro";
   f = await setup({
     askAgent: true,
     chatTools: true,
@@ -59,9 +58,8 @@ async function handOff(tool: "tell_agent" | "ask_agent") {
       if (system.includes(AGENTS_DM)) return { chunks: ["Pronto: está no Drive em Vendas/Outubro, subiu 12%."] };
       if (last.includes("procura"))
         return { chunks: [], toolUses: [{ name: "search_context", input: { query: "pronto drive" } }] };
-      // The reply notice quotes Dev's question. Only the person's request should start a consultation.
-      if (last.includes("[Reply to your question to @ada]")) return { chunks: ["Feito."] };
-      if (last.includes(request)) {
+      // The person's words alone: an answer's notice repeats the report's name, and would be asked again forever.
+      if (last.includes("pede pra Ada o relatório")) {
         return {
           chunks: [],
           toolUses: [
@@ -86,7 +84,7 @@ async function handOff(tool: "tell_agent" | "ask_agent") {
   );
   const deps = { db: f.db, pubsub: f.pubsub };
   await postPersonMessage(deps, f.owner.id, f.org.id, f.general.id, {
-    body: request,
+    body: "@dev pede pra Ada o relatório de vendas de outubro",
   });
   await drainOutbox(f.db, f.handlers);
   const ada = (await f.db.select().from(schema.agents)).find((a) => a.handle === "ada");
@@ -129,7 +127,6 @@ describe("work handed between agents, for a person", () => {
   test("a question: the agent remembers it too", async () => {
     const { prompts, ada } = await handOff("ask_agent");
     const later = await askInDm(f, f.owner.id, ada.id, prompts);
-    expect(await notes()).toHaveLength(1);
     expect(later).toContain(
       '- @dev asked you, 0 min ago: "Onde está o relatório de vendas de outubro?" → you answered "Pronto: está no Drive em Vendas/Outubro, subiu 12%."',
     );

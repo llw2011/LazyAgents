@@ -3,6 +3,7 @@ import {
   adoptFirstAgent,
   armFirstDelivery,
   composioConnectorsOf,
+  connectorsInReview,
   dropFirstAgentRest,
   FIRST_AGENT_LIMITS,
   FIRST_AGENT_REST_LIMITS,
@@ -201,6 +202,12 @@ export function firstAgentRoutes(deps: AppDeps) {
     oauthApps: connectorOAuthApps(config),
     mail: adapters.mail,
     composio: composioConnectorsOf(adapters.mail),
+    cloud: false,
+    inReview: connectorsInReview(
+      connectorOAuthApps(config),
+      false,
+      config.CONNECTOR_META_ADS_APPROVED,
+    ),
   };
   const pickDeps = () => ({
     db,

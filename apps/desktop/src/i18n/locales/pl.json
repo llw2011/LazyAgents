@@ -62,6 +62,7 @@
     "bodyTray": "Znajdziesz go w zasobniku systemowym. Stamtąd go otworzysz lub zakończysz."
   },
   "common": {
+    "retry": "Spróbuj ponownie",
     "cancel": "Anuluj",
     "close": "Zamknij",
     "continue": "Dalej",
@@ -69,7 +70,6 @@
     "skip": "Pomiń",
     "open": "Otwórz",
     "remove": "Usuń",
-    "retry": "Spróbuj ponownie",
     "soon": "Wkrótce",
     "less": "Mniej",
     "more": "Więcej",
@@ -133,8 +133,6 @@
     "pausedEmptyTitle": "Wszystko wstrzymane",
     "pausedEmptyBody": "Nic nowego się nie zacznie, dopóki nie wznowisz.",
     "waiting_one": "{{count}} czeka na ciebie",
-    "waiting_few": "{{count}} czekają na ciebie",
-    "waiting_many": "{{count}} czeka na ciebie",
     "waiting_other": "{{count}} czeka na ciebie",
     "pause": "Wstrzymaj agentów",
     "pause1h": "Na 1 godzinę",
@@ -162,8 +160,6 @@
     "pausedOthersBody": "Agenci z pozostałych przestrzeni roboczych pracują dalej.",
     "alsoWorksFor": "Pracuje też dla: {{orgs}}",
     "otherWorkspaces_one": "{{count}} innej przestrzeni roboczej",
-    "otherWorkspaces_few": "{{count}} innych przestrzeni roboczych",
-    "otherWorkspaces_many": "{{count}} innych przestrzeni roboczych",
     "otherWorkspaces_other": "{{count}} innej przestrzeni roboczej",
     "resumeNow": "Wznów teraz",
     "plusHour": "+1 godzina",
@@ -204,8 +200,6 @@
     "quitHereBody": "LazyAgents zatrzymuje się na tym urządzeniu ({{device}}) dla wszystkich, także na twoim telefonie i w zespole, dopóki znowu nie otworzysz aplikacji.",
     "quitConfirm": "Zakończ",
     "needsYou_one": "{{count}} sprawa wymaga twojej uwagi",
-    "needsYou_few": "{{count}} sprawy wymagają twojej uwagi",
-    "needsYou_many": "{{count}} spraw wymaga twojej uwagi",
     "needsYou_other": "{{count}} sprawy wymaga twojej uwagi",
     "thisDevice": "Ten {{device}}",
     "settings": "Ustawienia – ten {{device}}",
@@ -258,7 +252,13 @@
         "title": "Aktualizacje nie instalują się same",
         "body": "Włącz je, żeby to urządzenie ({{device}}) miało wersję, która dalej działa."
       }
-    }
+    },
+    "waiting_few": "{{count}} czekają na ciebie",
+    "waiting_many": "{{count}} czeka na ciebie",
+    "otherWorkspaces_few": "{{count}} innych przestrzeni roboczych",
+    "otherWorkspaces_many": "{{count}} innych przestrzeni roboczych",
+    "needsYou_few": "{{count}} sprawy wymagają twojej uwagi",
+    "needsYou_many": "{{count}} spraw wymaga twojej uwagi"
   },
   "first": {
     "addTitle": "Dodaj przestrzeń roboczą",
@@ -455,10 +455,10 @@
       "warn": "wymaga twojej uwagi"
     },
     "fail": {
+      "computer": "Urządzenie {{device}} nie mogło połączyć się z LazyAgents.",
       "start": "LazyAgents nie uruchomił się na tym urządzeniu ({{device}}).",
       "database": "Baza danych nie została przygotowana.",
-      "account": "Twoje konto nie zostało utworzone.",
-      "computer": "Urządzenie {{device}} nie mogło połączyć się z LazyAgents."
+      "account": "Twoje konto nie zostało utworzone."
     },
     "reason": {
       "https": "HTTPS jest wyłączone w twojej sieci Tailscale",
@@ -474,6 +474,9 @@
     "operatorRun": "Daj to pozwolenie raz, w terminalu:",
     "turnOn": "Włącz",
     "copyDetails": "Kopiuj szczegóły",
+    "foreign": "{{folder}} zawiera bazę danych utworzoną przez inną aplikację. LazyAgents zostawia ją bez zmian.",
+    "newDatabase": "Zacznij z nową bazą danych",
+    "help": "Potrzebujesz pomocy? <report>Wyślij raport</report> lub <issues>zapytaj na GitHubie</issues>.",
     "slow": "Trwa to trochę dłużej, niż oczekiwano",
     "notifyFailed": "Konfiguracja LazyAgents na tym urządzeniu ({{device}}) się nie zakończyła",
     "notifyFailedBody": "Otwórz LazyAgents, aby zobaczyć, co się stało.",
@@ -640,6 +643,7 @@
     "linkBody": "Jeśli to nie Ty prosisz, wybierz Nie teraz.",
     "waiting": "Czekam na zgodę od {{by}}…",
     "done": "Połączono z {{org}}",
+    "already": "To urządzenie ({{device}}) jest już połączone z {{org}}",
     "doneLead": "Agenci mogą już pracować na tym urządzeniu ({{device}}).",
     "share": "Pozwól całej przestrzeni roboczej z niego korzystać",
     "internet": "Agenci korzystają z internetu tego komputera",
@@ -664,7 +668,9 @@
     "ready": {
       "title": "Przygotować to urządzenie ({{device}}) dla agentów z {{org}}?",
       "browser": "Własna przeglądarka agentów",
-      "browserDesc": "Bez twoich loginów i haseł.",
+      "browserDesc": "Bez twoich loginów i haseł. Połącz swojego Chrome w Urządzeniach, żeby używali go, gdy poprosisz.",
+      "apps": "Twoje aplikacje, gdy żadna przeglądarka nie da rady",
+      "appsDesc": "Agenci używają ich przez dostępność systemu, nigdy twojej myszy ani klawiatury.",
       "code": "Polecenia i narzędzia do kodu",
       "codeOne": "{{tool}} już tu jest. Działają jako twój użytkownik.",
       "codeTwo": "{{a}} i {{b}} już tu są. Działają jako twój użytkownik.",
@@ -677,11 +683,12 @@
       "allow": "Przygotuj"
     },
     "prepare": {
-      "title": "macOS pyta o trzy rzeczy, jeden raz",
+      "title": "macOS pyta o cztery rzeczy, jeden raz",
       "notifications": "Powiadomienia",
       "notificationsDesc": "Gdy agent cię potrzebuje.",
       "screenDesc": "Żeby agenci widzieli, co robią na ekranie.",
       "diskDesc": "Żeby otwierać foldery, na które pozwolisz, bez ponownych pytań macOS.",
+      "accessibilityDesc": "Żeby agenci mogli używać twoich aplikacji bez twojej myszy i klawiatury.",
       "waitList": "W Ustawieniach systemowych, które się otworzyły, włącz LazyAgents na liście.",
       "waitNotifications": "W Ustawieniach systemowych, które się otworzyły, zezwól na powiadomienia LazyAgents.",
       "later": "Zrób to później"
@@ -695,6 +702,7 @@
     "screenAgain": "macOS pyta ponownie mniej więcej raz w miesiącu. Wybierz Zezwól.",
     "disk": "Pełny dostęp do dysku",
     "diskDesc": "Pozwala agentom otwierać twoje pliki bez pytań macOS o każdy folder.",
+    "accessibility": "Dostępność",
     "notifications": "Powiadomienia",
     "notificationsDesc": "Mówią ci, kiedy agenci cię potrzebują i kiedy coś na tym urządzeniu ({{device}}) przestaje działać.",
     "diskHow": "W Ustawieniach włącz LazyAgents na liście albo dodaj go przyciskiem +.",
@@ -739,6 +747,20 @@
         "body": "Uruchom ponownie LazyAgents tutaj, żeby urządzenie nie usypiało, gdy korzystają z niego twój telefon i zespół."
       }
     }
+  },
+  "programs": {
+    "title": "Co zainstalować dla agentów?",
+    "lead": "Możesz też zainstalować te programy później w sekcji Foldery i narzędzia.",
+    "tools": "Narzędzia programistyczne",
+    "desktop": "Pulpit wirtualny dla agentów",
+    "install": "Zainstaluj i kontynuuj",
+    "installed": "Zainstalowano {{name}}.",
+    "permission": "System może poprosić o zgodę na instalację przy użyciu {{manager}}.",
+    "manual": "Zainstaluj program w systemie.",
+    "checkFailed": "Nie udało się sprawdzić programów na urządzeniu {{device}}.",
+    "failed": "Program jest nadal niedostępny. Spróbuj ponownie lub zainstaluj go później.",
+    "wait": "Jeśli przejdziesz dalej, zakończy się tylko bieżąca instalacja.",
+    "leave": "Kontynuuj bez czekania"
   },
   "tools": {
     "accessHelp": "Przełącznikami wybierasz, z czego mogą korzystać agenci. Instalacja nie zmienia uprawnień.",
@@ -839,8 +861,6 @@
       "saved": "Nazwa zapisana",
       "orgs": "Przestrzenie robocze",
       "agents_one": "{{count}} agent może z niego korzystać",
-      "agents_few": "{{count}} agenci mogą z niego korzystać",
-      "agents_many": "{{count}} agentów może z niego korzystać",
       "agents_other": "{{count}} agenta może z niego korzystać",
       "noAgents": "Żaden agent jeszcze z niego nie korzysta",
       "leave": "Odłącz",
@@ -867,7 +887,9 @@
       "compatTryCard": "Spróbuj ponownie z kartą graficzną",
       "compatOwn": "Teraz decyduje o tym WEBKIT_DISABLE_DMABUF_RENDERER. Aby wybrać tutaj, zamknij aplikację i otwórz ją bez tej zmiennej.",
       "reopenTitle": "Otworzyć ponownie LazyAgents?",
-      "reopenBody": "Agenci nie mogą korzystać z tego komputera, dopóki aplikacja znów się nie otworzy. To, co już działa, najpierw się skończy."
+      "reopenBody": "Agenci nie mogą korzystać z tego komputera, dopóki aplikacja znów się nie otworzy. To, co już działa, najpierw się skończy.",
+      "agents_few": "{{count}} agenci mogą z niego korzystać",
+      "agents_many": "{{count}} agentów może z niego korzystać"
     },
     "thisMac": {
       "agents": "Agenci",
@@ -1069,9 +1091,9 @@
       "clearSearch": "Wyczyść wyszukiwanie",
       "noResults": "Nie znaleziono ustawień",
       "needs_one": "{{count}} sprawa wymaga twojej uwagi",
+      "needs_other": "{{count}} sprawy wymaga twojej uwagi",
       "needs_few": "{{count}} sprawy wymagają twojej uwagi",
-      "needs_many": "{{count}} spraw wymaga twojej uwagi",
-      "needs_other": "{{count}} sprawy wymaga twojej uwagi"
+      "needs_many": "{{count}} spraw wymaga twojej uwagi"
     },
     "away": {
       "title": "Brak połączenia z {{name}}.",
@@ -1199,6 +1221,7 @@
     "progress": "Konfiguracja iPhone'a"
   },
   "cover": {
+    "retry": "Spróbuj ponownie",
     "offline": "Brak połączenia z internetem · próbujemy ponownie…",
     "unreachable": "Nie można połączyć się z {{host}} · próbujemy ponownie…",
     "starting": "Uruchamianie LazyAgents na tym urządzeniu ({{device}})…",
@@ -1208,7 +1231,6 @@
     "start": "Uruchom",
     "copy": "Kopiuj szczegóły",
     "copied": "Skopiowano",
-    "retry": "Spróbuj ponownie",
     "openTailscale": "Otwórz Tailscale",
     "otherServer": "Użyj innego serwera",
     "stuck": "Strona się nie otworzyła.",
@@ -1275,19 +1297,5 @@
     "bringAllToFront": "Przenieś wszystko na wierzch",
     "help": "Pomoc",
     "downloaded": "Pobieranie zakończone"
-  },
-  "programs": {
-    "title": "Co zainstalować dla agentów?",
-    "lead": "Możesz też zainstalować te programy później w sekcji Foldery i narzędzia.",
-    "tools": "Narzędzia programistyczne",
-    "desktop": "Pulpit wirtualny dla agentów",
-    "install": "Zainstaluj i kontynuuj",
-    "permission": "System może poprosić o zgodę na instalację przy użyciu {{manager}}.",
-    "manual": "Zainstaluj program w systemie.",
-    "checkFailed": "Nie udało się sprawdzić programów na urządzeniu {{device}}.",
-    "failed": "Program jest nadal niedostępny. Spróbuj ponownie lub zainstaluj go później.",
-    "wait": "Jeśli przejdziesz dalej, zakończy się tylko bieżąca instalacja.",
-    "leave": "Kontynuuj bez czekania",
-    "installed": "Zainstalowano {{name}}."
   }
 }

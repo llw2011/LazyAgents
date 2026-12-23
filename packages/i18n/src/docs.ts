@@ -18,3 +18,7 @@ export const docsUrl = (locale: AppLocale, slug?: string, section?: string, serv
 
 /** Where LazyAgents's desktop app is downloaded: this fork's own releases (never upstream's download page). */
 export const DOWNLOAD_URL = "https://github.com/llw2011/LazyAgents/releases";
+
+/** The public changelog (What's new) in `locale`: Portuguese's page has its own name. */
+export const changelogUrl = (locale: AppLocale) =>
+  locale === "pt-BR" ? `${DOCS_SITE}/pt/atualizacoes` : `${DOCS_SITE}/${FOLDER[locale] ?? `${locale}/`}changelog`;

@@ -6,7 +6,7 @@ import type {
   PermissionNeed,
   PhoneDevice,
 } from "@agenteschat/client";
-import { useMachinePause, useMachines } from "@agenteschat/client";
+import { codingApps, useAuthConfig, useMachinePause, useMachines } from "@agenteschat/client";
 import {
   deviceName,
   doctorShown,
@@ -22,6 +22,7 @@ import {
   powerChoice,
   processorText,
   RUNNER_DOCTOR_COMMAND,
+  RUNNER_UPDATE_COMMAND,
   SPILL_USES,
   shareInternetHint,
   shareInternetText,
@@ -77,7 +78,7 @@ import { useTranslation } from "react-i18next";
 import { AgentProxyCard } from "@/components/computer/AgentProxy";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { MachineAccessCards, MachineAgents, MachineFactsExtra, MachinePage } from "@/components/Machines";
-import { CommandBlock, MaintenanceHint, RunnerBehind } from "@/components/machine-bits";
+import { CommandBlock, MaintenanceHint } from "@/components/machine-bits";
 import { SignedOutLines } from "@/components/NoAi";
 import { useOrg } from "@/components/org-context";
 import { OrgMark } from "@/components/ProfilePhoto";
@@ -310,6 +311,8 @@ const TOOL_MARK: Record<string, string> = {
   androidSdk: "android",
   adb: "android",
   xcode: "apple",
+  orca: "orca",
+  "orca-ide": "orca",
 };
 const TOOL_ORDER = ["java", "androidSdk", "adb", "git", "xcode", "node", "maestro", "scrcpy"];
 
@@ -330,7 +333,9 @@ function Toolchains({ tools }: { tools: Record<string, string> }) {
         const mark = TOOL_MARK[k];
         return (
           <Chip key={k} lead={mark ? <ProviderLogo id={mark} size="xs" /> : undefined}>
-            {say(`devices.tools.${TOOL_ORDER.includes(k) ? k : "other"}`, { version: shown, name: k }).trim()}
+            {mark === "orca"
+              ? codingApps.orca.label
+              : say(`devices.tools.${TOOL_ORDER.includes(k) ? k : "other"}`, { version: shown, name: k }).trim()}
           </Chip>
         );
       })}
@@ -367,6 +372,7 @@ function ComputerPage({ machineId }: { machineId: string }) {
   const toast = useToast();
   const devices = useDevices(org.id);
   const machines = useMachines(org.id);
+  const auth = useAuthConfig();
   const update = useUpdateComputer(org.id);
   const back = useBackToList();
   const [renaming, setRenaming] = useState<DeviceTarget | null>(null);
@@ -486,7 +492,12 @@ function ComputerPage({ machineId }: { machineId: string }) {
           <PermissionWait key={need.permission} need={need} computer={d.name} />
         ))}
         {pausable && !pausable.remotePause && <span className="small muted">{t("machines.remotePause.outdated")}</span>}
-        <RunnerBehind machine={machine} computer={d.name} />
+        {machine?.canManage && machine.update && (
+          <>
+            <span className="small muted">{t(`machines.runnerBehind.${machine.update}`, { computer: d.name })}</span>
+            {machine.update === "command" && <CommandBlock command={RUNNER_UPDATE_COMMAND} />}
+          </>
+        )}
         {machine?.canManage && status.kind === "offline" && status.elsewhere && terminalInstall(machine) && (
           <>
             <span className="small muted">{t("devices.bringBack")}</span>
@@ -611,7 +622,7 @@ function ComputerPage({ machineId }: { machineId: string }) {
             <SettingRow
               id="dv-pc-internet"
               title={t("devices.shareInternet")}
-              hint={shareInternetHint(t)}
+              hint={shareInternetHint(t, auth.data)}
               status={shareInternetText(t, d, lending)}
             >
               {mayPick ? (

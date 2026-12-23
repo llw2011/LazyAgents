@@ -1,5 +1,6 @@
 import {
   ApiError,
+  instanceQuery,
   invitationQuery,
   meQuery,
   type SignInOptions,
@@ -53,8 +54,11 @@ import {
   thisMac,
 } from "@/lib/desktop";
 import { useHumanCheck } from "@/lib/human-check";
+import { usePageTitle } from "@/lib/page-title";
 import { ownOrigins, publicOrigin } from "@/lib/public-origin";
+import { softBreaks } from "@/lib/soft-breaks";
 import { STORAGE_KEYS, sessionStore, storage } from "@/lib/storage";
+import { useToast } from "@/lib/toast";
 import { inAppPath } from "@/lib/web-push";
 
 /**
@@ -225,6 +229,7 @@ export function AuthPage({
   startWith?: BrowserStartProvider;
 }) {
   const { t } = useTranslation();
+  usePageTitle([start === "up" ? t("auth.createAccount") : t("auth.signIn")]);
   const api = useApi();
   const auth = useAuth();
   const navigate = useNavigate();
@@ -243,8 +248,17 @@ export function AuthPage({
   const [resent, setResent] = useState(false);
   const [options, setOptions] = useState<SignInOptions | null>(null);
   const canReset = config.data?.passwordReset === true;
-  // Cancelled at the provider (`access_denied`): the person chose it, so the page comes back as it was, with no alert.
-  const refusal = refused && !cancelledReturn(refused) ? signInRefusalText(t, refused, canReset) : null;
+  // Cancelled at the provider (`access_denied`): news, never an error, as every provider's return says it: the page
+  // comes back as it was, with no alert, and a toast says so once.
+  const cancelled = cancelledReturn(refused);
+  const refusal = refused && !cancelled ? signInRefusalText(t, refused, canReset) : null;
+  const toast = useToast();
+  const cancelSaid = useRef(false);
+  useEffect(() => {
+    if (!cancelled || cancelSaid.current) return;
+    cancelSaid.current = true;
+    toast.show(t("auth.refused.cancelled"), "info");
+  }, [cancelled, t, toast]);
   const [error, setError] = useState<string | null>(refusal);
   const [wrong, setWrong] = useState(false);
   const [pending, setPending] = useState(false);
@@ -259,6 +273,7 @@ export function AuthPage({
   const termsUrl = config.data?.termsUrl;
   const privacyUrl = config.data?.privacyUrl;
   const desktop = inDesktopApp();
+  const instance = useQuery(instanceQuery(api));
   const [hosting, setHosting] = useState(false);
   const lastId = useId();
   // The e-mail's Continue carries "Último usado" too, on the first step, as the providers' buttons do.
@@ -297,6 +312,9 @@ export function AuthPage({
   // The server the app runs on this computer: its owner signs in with Continue on this Mac, and a provider's sign-in
   // needs an address registered with that provider, which a computer's own server doesn't have.
   const offeredProviders = local || !placeKnown ? [] : allProviders;
+  // A window on another computer of a server the app runs (run here): its owner has no password, so the way back in
+  // (the code from Open on another device) is said before the email.
+  const ownerElsewhere = placeKnown && !local && start === "in" && config.data?.ownerOnItsComputer === true;
   useEffect(() => {
     if (!desktop) return;
     void thisMac
@@ -619,7 +637,11 @@ export function AuthPage({
   // A step with nothing to add under its question has no lead: the field and its help line say the rest.
   const bubble: Record<Step, [string, string?]> = {
     email:
-      start === "up" ? [t("auth.flow.emailUp")] : purpose ? [t("auth.flow.email"), purpose] : [t("auth.flow.email")],
+      start === "up"
+        ? [t("auth.flow.emailUp")]
+        : purpose || ownerElsewhere
+          ? [t("auth.flow.email"), purpose ?? t("auth.flow.ownerElsewhere")]
+          : [t("auth.flow.email")],
     password: wrong ? [t("auth.flow.wrong")] : purpose ? [t("auth.flow.password"), purpose] : [t("auth.flow.password")],
     social: [t("auth.flow.social", { providers: providerNames })],
     noPassword: canReset
@@ -656,16 +678,19 @@ export function AuthPage({
   const fix = step === "email" || step === "forgot" ? emailTypoFix(email) : null;
   const help = passwordHelp(t, password);
   const mail = webmailOf(email);
-  // Only with an address typed: a provider's sign-in has none, and its account is the one picked at the provider.
+  // Only with an address typed: a provider's sign-in has none, and its account is the one picked at the provider. A dead
+  // end (closed, expired) has its own "Use another email", so no Change beside the address.
   const who = email.trim() !== "" &&
     step !== "email" &&
+    step !== "closed" &&
+    step !== "expired" &&
     step !== "forgot" &&
     step !== "sent" &&
     step !== "browser" &&
     step !== "code" && (
-      <span className="auth__who">
+      <span className="auth__who ac-iconline">
         <Icon name="mail" size={14} />
-        <span className="auth__who-email">{email.trim()}</span>
+        <span className="auth__who-email">{softBreaks(email.trim(), "@")}</span>
         <button type="button" className="auth__who-change" onClick={() => go("email")}>
           {t("auth.flow.change")}
         </button>
@@ -674,11 +699,27 @@ export function AuthPage({
 
   // Which server this signs in to, on every step, with Change: the desktop app's window of servers (it keeps several,
   // and the same screen on another one looks the same, ADR 0158), or on the web "Onde fica o seu workspace?". Said
-  // once the server has answered (and, in the app, whether it is the app's own). Never on a registered
+  // once the server said whether it is the Cloud (and, in the app, whether it is the app's own). Never on a registered
   // host (ADR 0194): its pages name it, not the product's service, and the product's chooser isn't theirs.
   const here = window.location.origin;
+  const cloudHere = instance.data?.cloud;
   const changes = !desktop || desktopPicksServer();
-  const serverLine = placeKnown && config.data !== undefined && !config.data.host && (
+  const placeShown = cloudHere !== undefined && placeKnown && config.data !== undefined && !config.data.host;
+  // The web's Cloud is where nearly everyone signs in: no line for it, only the cloud beside the language, which opens
+  // the same choice. The app on a computer and a server of one's own keep the line: there, which one is news.
+  const cloudCorner = placeShown && cloudHere && !desktop && !local && (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      iconOnly
+      icon="cloud"
+      title={t("auth.server.change")}
+      aria-label={t("auth.server.change")}
+      onClick={() => setHosting(true)}
+    />
+  );
+  const serverLine = placeShown && !cloudCorner && (
     <p className="auth__place">
       <Icon name={local ? "computer" : "globe"} size={14} />
       <span className="auth__place-where">
@@ -756,7 +797,7 @@ export function AuthPage({
   };
 
   return (
-    <AuthShell>
+    <AuthShell corner={cloudCorner}>
       <form className="auth__form" onSubmit={submit} noValidate>
         <header className="auth__ask" ref={header} data-burst>
           <AgentAvatar
@@ -940,11 +981,18 @@ export function AuthPage({
                 </>
               )}
 
-              {step === "email" && start === "in" && !local && (
-                <button type="button" className="auth__quiet" onClick={() => go("code")}>
-                  {t("auth.code.ask")}
-                </button>
-              )}
+              {step === "email" &&
+                start === "in" &&
+                !local &&
+                (ownerElsewhere ? (
+                  <Button type="button" size="lg" block onClick={() => go("code")}>
+                    {t("auth.code.ask")}
+                  </Button>
+                ) : (
+                  <button type="button" className="auth__quiet" onClick={() => go("code")}>
+                    {t("auth.code.ask")}
+                  </button>
+                ))}
 
               {step === "code" && (
                 <button type="button" className="auth__quiet" onClick={() => go("email")}>
@@ -1035,6 +1083,12 @@ export function AuthPage({
                 </>
               )}
 
+              {step === "noPassword" && !canReset && !local && (
+                <Button type="button" variant="primary" size="lg" block onClick={() => go("code")}>
+                  {t("auth.code.ask")}
+                </Button>
+              )}
+
               {(step === "closed" || step === "expired" || step === "noPassword") && (
                 <Button type="button" size="lg" block onClick={() => go("email")}>
                   {t("auth.flow.otherEmail")}
@@ -1111,7 +1165,9 @@ export function AuthPage({
           </button>
         )}
       </form>
-      {!desktop && <HostingSheet open={hosting} onOpenChange={setHosting} here={here} />}
+      {!desktop && cloudHere !== undefined && (
+        <HostingSheet open={hosting} onOpenChange={setHosting} here={here} />
+      )}
     </AuthShell>
   );
 }

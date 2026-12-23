@@ -17,7 +17,7 @@ HIDDEN = {".claude", ".github", ".impeccable", ".storybook", ".dockerignore", ".
 BLOCKED = {"node_modules", "dist", "target", "coverage", "diagnostics", "backups", "ota-token",
            "credentials.json", "auth.json", "google-services.json", "googleservice-info.plist",
            "id_rsa", "id_ed25519", "local.properties", "key.properties", "server.json"}
-EXTENSIONS = set("""b64 css csv gradle html ico jpg js json jsonl kt lock material-symbols md mjs mts nsi
+EXTENSIONS = set("""b64 css csv gradle html ico jpg js json jsonl kt lock m material-symbols md mjs mp4 mts nsi
 ods patch plist png podspec py rs sh sig snap sql strings svg swift tflite toml ts tsx ttf txt webmanifest
 woff2 xcstrings xls xml yaml yml""".split())
 LOCAL_PATH = re.compile(rb"(?i)(?:[a-z]:[\\/]+(?:users[\\/]+administrator|lazyagents)|/home/administrator|/mnt/[a-z]/lazyagents)[\\/]")

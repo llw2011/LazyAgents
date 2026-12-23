@@ -842,7 +842,7 @@ export const COMPUTER_WAIT_S = 90;
 
 export interface ThisMachine {
   platform: Platform;
-  /** `process.arch`: on Linux on ARM the agents' browser is Chromium (ADR 0153). */
+  /** `process.arch`. */
   arch: string;
   /** In bytes. */
   memory: number;
@@ -862,9 +862,12 @@ export interface ThisMachine {
 
 /**
  * `simple`: Linux without systemd's BPF_FRAMEWORK (Ubuntu), where agents can't each be a user of their own: offered
- * in simple mode instead, all of them as one user without sudo (`SIMPLE_USER`, ADR 0153 §5).
+ * in simple mode instead, all of them as one user without sudo (`SIMPLE_USER`, ADR 0153 §5). `lite`: a machine too
+ * small for agents' screens and browsers, offered without them: the terminal and the AI plans' programs.
  */
-export type ComputerOffer = { mac: boolean; simple: boolean; yes: boolean; why: string | null } | { problem: Problem };
+export type ComputerOffer =
+  | { mac: boolean; simple: boolean; lite?: true; yes: boolean; why: string | null }
+  | { problem: Problem };
 
 /**
  * A setting the server refuses to start with alongside HOST_COMPUTER_TOKEN (packages/config, `loadConfig`),
@@ -880,7 +883,8 @@ export function hostTokenConflict(content: string | null): { now: string; off: s
 
 /**
  * Whether this machine can be its agents' computer, and the answer when nobody gives one: yes, except on
- * a Linux machine too small for agents' screens or without apt-get for their packages, which `why` says.
+ * a Linux machine without apt-get for their packages, which `why` says. One too small for agents' screens is still
+ * offered without them (`lite`): an AI plan signs in only on the agents' computer, and needs no screen there.
  * `dir` is the folder the setup runs in, where a run as root goes on.
  */
 export function computerOffer(
@@ -944,8 +948,9 @@ export function computerOffer(
   return {
     mac,
     simple,
-    yes: false,
-    why: `This machine has ${gb} GB of memory. Each agent's screen needs about 0.2 GB, and its browser 0.6 GB more.`,
+    lite: true,
+    yes: true,
+    why: `This machine has ${gb} GB of memory, too little for agents' screens and browsers (about 0.8 GB each). So they work in its terminal, with no screen or browser: enough for AI plans like Claude and ChatGPT.`,
   };
 }
 
@@ -1007,6 +1012,8 @@ export interface ComputerInstall {
 export function computerInstall(p: {
   mac: boolean;
   simple?: boolean;
+  /** No screens or browsers (`ComputerOffer.lite`). */
+  lite?: boolean;
   server: string;
   tokenFile: string;
   commands: boolean;
@@ -1015,7 +1022,7 @@ export function computerInstall(p: {
     server: p.server,
     script: `${p.server}/api/machines/install.sh`,
     args: [
-      ...(p.mac || p.simple ? [] : ["--system", "--desktop"]),
+      ...(p.mac || p.simple ? [] : ["--system", p.lite ? "--no-browser" : "--desktop"]),
       "--server",
       p.server,
       "--host-token-file",
@@ -1059,6 +1066,8 @@ export interface RequirementCheck {
 export function checkRequirements(m: {
   mac: boolean;
   simple: boolean;
+  /** No screens or browsers (`ComputerOffer.lite`): only the AI plans' programs and the tools. */
+  lite?: boolean;
   arch: string;
   commands?: boolean;
   /** A simple-mode service that fell back to Node can connect but can't start a screen. */
@@ -1091,7 +1100,6 @@ export function checkRequirements(m: {
       },
     ];
   }
-  const arm = m.arch === "arm64";
   const has = (name: string) => any([`/usr/local/bin/${name}`, `/usr/bin/${name}`]);
   // Match cli_whole in the computers' installer. Older installs put only the binary here, without its helpers.
   const codex = "/usr/local/bin/codex";
@@ -1101,13 +1109,11 @@ export function checkRequirements(m: {
     if (target === "/usr/local/lib/codex/bin/codex") return m.exists("/usr/local/lib/codex/bin/codex-code-mode-host");
     return Boolean(target || m.exists("/usr/local/bin/codex-code-mode-host"));
   };
-  const checks: RequirementCheck[] = [
+  const screens: RequirementCheck[] = [
     {
       id: "browser",
-      label: arm
-        ? "Chromium (the agents' browser; Google makes no Chrome for Linux on ARM)"
-        : "Google Chrome (the agents' browser)",
-      present: any(["/opt/google/chrome/chrome", ...(arm ? ["/usr/bin/chromium", "/snap/bin/chromium"] : [])]),
+      label: "Google Chrome (the agents' browser)",
+      present: any(["/opt/google/chrome/chrome"]),
       withComputer: !m.simple,
     },
     {
@@ -1118,6 +1124,9 @@ export function checkRequirements(m: {
       present: !m.needsBun && DESKTOP_PROGRAMS.every(([command]) => has(command)),
       withComputer: !m.simple,
     },
+  ];
+  const checks: RequirementCheck[] = [
+    ...(m.lite ? [] : screens),
     {
       id: "claude",
       label: "Claude Code (for agents that think with a Claude plan)",
@@ -1140,7 +1149,7 @@ export function checkRequirements(m: {
       withComputer: false,
       packages: tools,
     });
-    if (!m.simple) {
+    if (!m.simple && !m.lite) {
       const control = DESKTOP_USE_PACKAGES.filter((pkg) =>
         DESKTOP_USE_PROGRAMS.includes(pkg) ? !has(pkg) : !m.installed?.(pkg),
       );
@@ -1199,6 +1208,8 @@ export type ComputerPlan =
       mac: boolean;
       /** Simple mode: every agent as `SIMPLE_USER` (`ComputerOffer.simple`). */
       simple: boolean;
+      /** No screens or browsers (`ComputerOffer.lite`). */
+      lite?: true;
       commands: boolean;
       install: ComputerInstall;
       /** On before this run, and nothing asked to change it: set up again only when it needs to be. */
@@ -1253,7 +1264,7 @@ export function decideComputer(p: {
   const on = p.computer ? p.computer === "yes" : now ? now === "on" : p.answers.on;
   if (on === undefined) return { ask: "computer", yes: p.offer.yes };
   if (!on) return off();
-  const { mac, simple } = p.offer;
+  const { mac, simple, lite } = p.offer;
   // Commands start on everywhere (product decision). On a Mac agents work as the person, so the question is still
   // asked there, with yes as its answer by default.
   const unsaid = mac ? (now === "on" ? true : p.answers.commands) : true;
@@ -1264,8 +1275,9 @@ export function decideComputer(p: {
       state: "on",
       mac,
       simple,
+      ...(lite ? { lite } : {}),
       commands,
-      install: computerInstall({ mac, simple, server: p.server, tokenFile: p.tokenFile, commands }),
+      install: computerInstall({ mac, simple, lite, server: p.server, tokenFile: p.tokenFile, commands }),
       kept: now === "on" && !p.computer && !p.commands,
     },
     entries: now === "on" ? {} : { HOST_COMPUTER_TOKEN: randomBytes(48).toString("base64") },
@@ -1514,7 +1526,9 @@ function computerStep(c: ComputerPlan): string {
     ? `this Mac, agents working as you in folders of their own, commands ${c.commands ? "on" : "off"}`
     : c.simple
       ? `this machine in simple mode, every agent as the user ${SIMPLE_USER} (no sudo), commands ${c.commands ? "on" : "off"}`
-      : "this machine, each agent a user of its own with a screen";
+      : c.lite
+        ? "this machine, each agent a user of its own, in the terminal (no screens or browsers)"
+        : "this machine, each agent a user of its own with a screen";
   return `agents' computer: ${who} (HOST_COMPUTER_TOKEN, also in ${HOST_TOKEN_FILE})`;
 }
 

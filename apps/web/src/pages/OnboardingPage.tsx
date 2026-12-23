@@ -66,7 +66,7 @@ import { useAuth } from "@/auth/context";
 import { BillingLinkButton } from "@/components/BillingLinkButton";
 import { DeleteAccountDialog } from "@/components/DeleteAccount";
 import { DeleteWorkspaceDialog } from "@/components/DeleteWorkspace";
-import { useDesktopOrgs } from "@/components/DesktopMenus";
+import { useDesktopLocale, useDesktopOrgs } from "@/components/DesktopMenus";
 import { ErrorState } from "@/components/Loading";
 import { OrgProvider } from "@/components/org-context";
 import { ImageCropDialog, OrgMark } from "@/components/ProfilePhoto";
@@ -156,6 +156,7 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
   const me = useQuery({ ...meQuery(api), refetchOnWindowFocus: "always" });
   // In the desktop app, the workspace made here has this computer join it at once (its own server's computer).
   useDesktopOrgs(me.data?.organizations);
+  useDesktopLocale();
   const config = useAuthConfig();
   const authConfig = config.data;
   const unfinished = me.data?.organizations.find(settingUp);
@@ -722,7 +723,7 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
                     onClick={() => setLogoOpen(true)}
                   >
                     {shownLogo ? (
-                      <OrgMark logo={shownLogo} size={48} />
+                      <OrgMark logo={shownLogo} size={40} />
                     ) : typed.trim() ? (
                       <span className="onb__logo-letter">{typed.trim().charAt(0).toUpperCase()}</span>
                     ) : (
@@ -730,7 +731,6 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
                     )}
                   </button>
                   <Input
-                    className="onb__big"
                     aria-label={t("onboarding.workspace.name")}
                     value={typed}
                     onChange={(e) => setOrgName(e.target.value)}
@@ -990,7 +990,8 @@ export function OnboardingPage({ returned = null }: { returned?: ConnectReturn |
             ) : undefined
           }
           title={t("onboarding.flow.ai.title")}
-          // Agents that already think (a server's own key) go on with Continue; else connecting later asks first.
+          // Agents that already think (a server's own key) go on with Continue; else connecting later asks first,
+          // and that question says what waits without an AI.
           acts={
             thinks === true ? (
               <Button

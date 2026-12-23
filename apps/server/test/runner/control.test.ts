@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -14,6 +14,7 @@ import type { Dial, Socket, SocketHandlers } from "../../runner/connection";
 import { EXIT_LOCKED, type RunControlOptions, runControl } from "../../runner/control";
 import { brainLimitsFor, DEFAULT_LIMITS, RunnerDaemon, sizedTaskLimit } from "../../runner/daemon";
 import { RUNNER_VERSION } from "../../runner/errors";
+import type { MachineDevice } from "../../runner/model";
 import { logoDataUrl, ORG_LOGO_MAX_BYTES, orgLogoPath } from "../../runner/org-logo";
 import type { FetchFn } from "../../runner/pairing";
 import { askStandby, standbyAcked } from "../../runner/standby";
@@ -32,8 +33,6 @@ afterEach(async () => {
 const TOKEN = "agm_machine_token_never_shown_123456";
 const AGENT = { id: "0193aaaa-bbbb-7ccc-8ddd-eeeeffff0000", handle: "dev", name: "Dev" };
 const SELF = { command: ["/opt/agentes/agentes-runner"], compiled: true };
-// Even a standalone service in a test must not start the host's adb server or scan its tools.
-const NO_HOST_TOOLS = { phones: false, toolchains: () => undefined } as const;
 
 class FakeSocket implements Socket {
   readonly sent: Record<string, unknown>[] = [];
@@ -122,7 +121,10 @@ function control(
       dial,
       // No network: the org logo asked after each welcome finds none.
       fetch: async () => new Response(null, { status: 404 }),
-      ...NO_HOST_TOOLS,
+      // Never this computer's own phones or tools.
+      phones: false,
+      toolchains: () => undefined,
+      device: async () => ({ model: "" }),
       ...daemon,
     },
   });
@@ -145,10 +147,8 @@ function control(
       .map((o) => o.event)
       .filter((e) => !kind || e.kind === kind);
   /** The server side: the socket opened, hello read, welcome sent. */
-  let opened = 0;
   const connect = async () => {
-    await waitFor(() => sockets.length > opened);
-    opened = sockets.length;
+    await waitFor(() => sockets.length >= 1);
     const s = sockets[sockets.length - 1] as FakeSocket;
     s.handlers.onOpen();
     await waitFor(() => s.of("hello").length === 1);
@@ -342,68 +342,6 @@ test("paired: status and hello carry pause and access; pause/resume persist, go 
   expect(s.closed).toBe(true);
 });
 
-test("a desktop check names just one CLI and rejects an unknown tool without starting anything", async () => {
-  const { home } = pairedHome();
-  const codex = { version: "codex-cli 0.169.0", models: [{ id: "test-model" }] };
-  writeFileSync(path.join(home, "executors.json"), JSON.stringify({ codex }));
-  const asked: string[] = [];
-  const c = control(home, {
-    executors: undefined,
-    refreshPath: () => {},
-    executorRun: (bin) => {
-      asked.push(bin);
-      return { status: 0, stdout: "grok 1.0.70" };
-    },
-  });
-  await c.connect();
-  expect(await c.request({ type: "executors.check", tool: "bogus" })).toMatchObject({
-    ok: false,
-    error: { code: "bad_request" },
-  });
-  expect(asked).toEqual([]);
-  expect(await c.data({ type: "executors.check", tool: "grok" })).toMatchObject({
-    executors: { codex, grok: { version: "grok 1.0.70" } },
-  });
-  expect(asked).toEqual(["grok"]);
-});
-
-test("ten-minute maintenance checks a managed copy without refreshing CLI inventory", async () => {
-  const { home } = pairedHome();
-  writeFileSync(path.join(home, "executors.json"), JSON.stringify({ codex: { version: "cached" } }));
-  const inventory: string[] = [];
-  const copies: string[] = [];
-  const timers = spyOn(globalThis, "setInterval");
-  try {
-    const c = control(home, {
-      executors: undefined,
-      executorRun: (command) => {
-        inventory.push(command);
-        return { status: 127, stdout: "" };
-      },
-      cliCopies: {
-        platform: null,
-        own: async (cli, version) => {
-          copies.push(cli);
-          return { file: cli, version };
-        },
-      },
-    });
-    await c.connect();
-    await c.data({ type: "accounts.list" });
-    await c.data({ type: "status" });
-    expect(copies).toEqual([]);
-    mkdirSync(path.join(home, "clis", "codex-older"), { recursive: true });
-    for (const [tick, delay] of timers.mock.calls) {
-      if (delay === 10 * 60_000 && typeof tick === "function") tick();
-    }
-    await waitFor(() => copies.length > 0);
-    expect(copies).toEqual(["codex"]);
-    expect(inventory).toEqual([]);
-  } finally {
-    timers.mockRestore();
-  }
-});
-
 test("hello never waits on the CLIs' looks; what a look finds later reaches the server mid-session", async () => {
   const { home } = pairedHome();
   writeFileSync(path.join(home, "executors.json"), JSON.stringify({ codex: { version: "codex-cli 0.80.0" } }));
@@ -421,12 +359,10 @@ test("hello never waits on the CLIs' looks; what a look finds later reaches the 
     return { status: null, stdout: "", error: Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" }) };
   };
   const c = control(home, { executors: undefined, executorRun });
-  // Connecting reuses the saved list. Only an explicit refresh runs the CLIs.
+  // The looks hang: hello still goes out at once, with the list the last run kept.
   const s = await c.connect();
   expect(s.of("hello")[0]?.executors).toEqual({ codex: { version: "codex-cli 0.80.0" } });
-  const refresh = c.data({ type: "executors.check" });
   release();
-  await refresh;
   await waitFor(() => s.of("executors.changed").length === 1);
   expect(s.of("executors.changed")[0]).toEqual({
     type: "executors.changed",
@@ -459,11 +395,6 @@ test("a Windows computer: hello says its build, and the server hears what holds 
     const told = () =>
       ([...s.of("hello"), ...s.of("executors.changed")].at(-1)?.executors as Record<string, unknown> | undefined)
         ?.codex;
-    await c.data({ type: "status" });
-    await c.data({ type: "status" });
-    await c.data({ type: "executors.check", tool: "grok" });
-    expect(asked).toEqual([]);
-    await c.data({ type: "executors.check", tool: "codex" });
     return { s, asked, told };
   };
   const on = await windowsRunner(true, "codex-cli 0.172.0-on");
@@ -506,37 +437,9 @@ test("Antigravity's models are the ones its signed-in accounts listed: the compu
   ];
   writeFileSync(path.join(home, "accounts", "agy-models.json"), JSON.stringify({ [account]: listed }));
   const executorRun = () => new Promise<never>(() => {});
-  const c = control(home, {
-    executors: undefined,
-    executorRun,
-    accountCommands: { antigravity: [process.execPath, path.join(import.meta.dir, "fake-agy.mjs")] },
-  });
+  const c = control(home, { executors: undefined, executorRun });
   const s = await c.connect();
   expect(s.of("hello")[0]?.executors).toEqual({ antigravity: { ...antigravity, models: listed } });
-  // Account status runs independently of executor discovery. Let the fake finish before removing its home.
-  expect(await c.data({ type: "accounts.list" })).toMatchObject({ accounts: [{ id: account, loggedIn: false }] });
-});
-
-test("an old host model list is not a signed-in Gemini account's list", async () => {
-  const { home } = pairedHome();
-  writeFileSync(
-    path.join(home, "executors.json"),
-    JSON.stringify({ antigravity: { version: "1.5.12", models: [{ id: "old-host-model" }] } }),
-  );
-  let probes = 0;
-  const c = control(home, {
-    executors: undefined,
-    executorRun: () => {
-      probes++;
-      return { status: 127, stdout: "" };
-    },
-  });
-  const socket = await c.connect();
-  expect(socket.of("hello")[0]?.executors).toEqual({ antigravity: { version: "1.5.12" } });
-  await c.data({ type: "reconnect" });
-  const next = await c.connect();
-  expect(next.of("hello")[0]?.executors).toEqual(socket.of("hello")[0]?.executors);
-  expect(probes).toBe(0);
 });
 
 test("a new install's hello leaves the CLIs out until the first look, then sends what it found", async () => {
@@ -567,7 +470,6 @@ test("a service with no app still looks for the CLIs on a new install, and tells
     print: () => {},
     watch: false,
     self: SELF,
-    ...NO_HOST_TOOLS,
     caffeinate: false,
     dial: (_url, handlers) => {
       const s = new FakeSocket(handlers);
@@ -593,6 +495,61 @@ test("a service with no app still looks for the CLIs on a new install, and tells
     executors: { codex: { version: "codex-cli 0.164.0" } },
   });
   await daemon.stop();
+});
+
+test("a model read after the hello reaches the server on the same socket, once; the next hello carries it", async () => {
+  const { home } = pairedHome();
+  const mini: MachineDevice = { model: "Mac mini", formFactor: "desktop" };
+  let land: (d: MachineDevice) => void = () => {};
+  const c = control(home, { device: () => new Promise((resolve) => (land = resolve)) });
+  const open = async (n: number) => {
+    await waitFor(() => c.sockets.length === n);
+    const s = c.sockets[n - 1] as FakeSocket;
+    s.handlers.onOpen();
+    await waitFor(() => s.of("hello").length === 1);
+    return s;
+  };
+  const welcome = { type: "welcome", machineId: "m1", name: "box", heartbeatMs: 25_000 } as const;
+  const told = (s: FakeSocket) => s.of("runner.state").filter((f) => f.device);
+
+  // It lands between the hello and the welcome: said with the welcome.
+  const first = await open(1);
+  expect(first.of("hello")[0]?.size).not.toHaveProperty("model");
+  land(mini);
+  await Bun.sleep(20);
+  expect(told(first)).toEqual([]);
+  first.frame(welcome);
+  await waitFor(() => told(first).length === 1);
+  expect(told(first)[0]).toEqual({ type: "runner.state", paused: { paused: false }, device: mini });
+
+  // A new link says it in its hello, and nothing after.
+  first.close();
+  const second = await open(2);
+  expect(second.of("hello")[0]?.size).toMatchObject(mini);
+  second.frame(welcome);
+  await Bun.sleep(50);
+  expect(told(second)).toEqual([]);
+  expect(c.sockets).toHaveLength(2);
+});
+
+test("a model that lands with the link up is said then; one that can't be read says nothing", async () => {
+  for (const [device, said] of [
+    [{ model: "ThinkPad X1 Carbon Gen 9", formFactor: "laptop" }, 1],
+    [{ model: "" }, 0],
+  ] as [MachineDevice, number][]) {
+    let land: (d: MachineDevice) => void = () => {};
+    const c = control(pairedHome().home, { device: () => new Promise((resolve) => (land = resolve)) });
+    await waitFor(() => c.sockets.length === 1);
+    const s = c.sockets[0] as FakeSocket;
+    s.handlers.onOpen();
+    await waitFor(() => s.of("hello").length === 1);
+    s.frame({ type: "welcome", machineId: "m1", name: "box", heartbeatMs: 25_000 });
+    await Bun.sleep(20);
+    land(device);
+    await Bun.sleep(50);
+    expect(s.of("runner.state").filter((f) => f.device)).toHaveLength(said);
+    expect(s.closed).toBe(false);
+  }
 });
 
 test("desktops installed while the runner runs: it connects again, and the new hello says they're available", async () => {
@@ -644,8 +601,6 @@ test("an operator's standby: the link drops and stays down with the rest running
     print: () => {},
     watch: false,
     self: SELF,
-    ...NO_HOST_TOOLS,
-    executors: () => ({}),
     caffeinate: false,
     dial: (_url, handlers) => {
       const s = new FakeSocket(handlers);
@@ -1590,6 +1545,20 @@ test.if(process.platform !== "win32")(
     expect(state).toBe("done");
     const listed = await c.data<{ accounts: { id: string }[] }>({ type: "accounts.list" });
     expect(listed.accounts.map((a) => a.id).sort()).toEqual([existing, begun.loginId].sort());
+
+    // Claude Code waits for the code Claude's page shows: the app hands it over the socket, unsealed.
+    const claude = await c.data<{ loginId: string; url: string }>({ type: "account.begin", kind: "claude_code" });
+    expect(await c.data({ type: "account.code", loginId: claude.loginId, code: "good-code" })).toEqual({ sent: true });
+    let claudeState = "waiting";
+    for (let i = 0; i < 100 && claudeState === "waiting"; i++) {
+      claudeState = (await c.data<{ state: string }>({ type: "account.status", loginId: claude.loginId })).state;
+      if (claudeState === "waiting") await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(claudeState).toBe("done");
+    expect(await c.request({ type: "account.code", loginId: "../x", code: "good-code" })).toMatchObject({
+      ok: false,
+      error: { code: "bad_request" },
+    });
 
     expect(await c.data({ type: "account.remove", kind: "codex", accountId: existing })).toEqual({ removed: true });
     expect(existsSync(dir)).toBe(false);

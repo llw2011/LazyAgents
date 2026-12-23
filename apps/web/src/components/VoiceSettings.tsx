@@ -639,7 +639,7 @@ function TtsSettingsSection() {
   const activeServer = cfg.providers.find((p) => p.id === serverEngine);
   const activeCloud = cfg.providers.find((p) => p.id === cloudProvider);
   const activeInfo = cfg.providers.find((p) => p.id === cfg.defaultProvider);
-  const cloudMeta = TTS_CLOUD_PROVIDERS.find((p) => p.id === cloudProvider) ?? TTS_CLOUD_PROVIDERS[0];
+  const cloudMeta = TTS_CLOUD_PROVIDERS.find((p) => p.id === cloudProvider) ?? TTS_CLOUD_PROVIDERS[0]!;
 
   const options: OptionListItem<TtsWay>[] = [
     {

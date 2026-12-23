@@ -62,6 +62,7 @@
     "bodyTray": "Il se trouve dans la zone de notification. Ouvrez-le ou quittez-le depuis là."
   },
   "common": {
+    "retry": "Réessayer",
     "cancel": "Annuler",
     "close": "Fermer",
     "continue": "Continuer",
@@ -69,7 +70,6 @@
     "skip": "Passer",
     "open": "Ouvrir",
     "remove": "Retirer",
-    "retry": "Réessayer",
     "soon": "Bientôt",
     "less": "Moins",
     "more": "Plus",
@@ -133,7 +133,6 @@
     "pausedEmptyTitle": "Tout est en pause",
     "pausedEmptyBody": "Rien de nouveau ne démarre tant que vous ne reprenez pas.",
     "waiting_one": "{{count}} vous attend",
-    "waiting_many": "{{count}} vous attendent",
     "waiting_other": "{{count}} vous attendent",
     "pause": "Mettre les agents en pause",
     "pause1h": "Pendant 1 heure",
@@ -161,7 +160,6 @@
     "pausedOthersBody": "Les agents des autres espaces de travail continuent.",
     "alsoWorksFor": "Travaille aussi pour {{orgs}}",
     "otherWorkspaces_one": "{{count}} autre espace de travail",
-    "otherWorkspaces_many": "{{count}} autres espaces de travail",
     "otherWorkspaces_other": "{{count}} autres espaces de travail",
     "resumeNow": "Reprendre maintenant",
     "plusHour": "+1 heure",
@@ -202,7 +200,6 @@
     "quitHereBody": "LazyAgents s'arrête sur ce {{device}} pour tout le monde, votre téléphone et votre équipe aussi, jusqu'à ce que vous rouvriez l'app.",
     "quitConfirm": "Quitter",
     "needsYou_one": "{{count}} chose a besoin de vous",
-    "needsYou_many": "{{count}} choses ont besoin de vous",
     "needsYou_other": "{{count}} choses ont besoin de vous",
     "thisDevice": "Ce {{device}}",
     "settings": "Paramètres de ce {{device}}",
@@ -241,7 +238,7 @@
       "backup": {
         "off": {
           "title": "La sauvegarde de chaque nuit est désactivée",
-          "body": "Activez-la pour que LazyAgents garde une copie chaque nuit."
+          "body": "Activez-la pour qu'LazyAgents garde une copie chaque nuit."
         },
         "backup": {
           "body": "Sauvegardez maintenant pour que le travail d'aujourd'hui ait une copie."
@@ -255,7 +252,10 @@
         "title": "Les mises à jour ne s'installent pas toutes seules",
         "body": "Activez-les pour que ce {{device}} reste sur une version qui continue de fonctionner."
       }
-    }
+    },
+    "waiting_many": "{{count}} vous attendent",
+    "otherWorkspaces_many": "{{count}} autres espaces de travail",
+    "needsYou_many": "{{count}} choses ont besoin de vous"
   },
   "first": {
     "addTitle": "Ajouter un espace de travail",
@@ -430,7 +430,7 @@
     "reachStage": {
       "sharing": "Demande de partage à Tailscale…",
       "approve": "Tailscale demande d'activer HTTPS sur votre réseau. Activez-le sur sa page : le reste se fait tout seul.",
-      "restarting": "Redémarrage de LazyAgents à sa nouvelle adresse…"
+      "restarting": "Redémarrage d'LazyAgents à sa nouvelle adresse…"
     },
     "approveOpen": "Ouvrir la page de Tailscale",
     "approveStop": "Ne plus attendre",
@@ -452,10 +452,10 @@
       "warn": "demande votre attention"
     },
     "fail": {
+      "computer": "Ce {{device}} n’a pas pu se connecter à LazyAgents.",
       "start": "LazyAgents n'a pas démarré sur ce {{device}}.",
       "database": "La base de données n'a pas été préparée.",
-      "account": "Votre compte n'a pas été créé.",
-      "computer": "Ce {{device}} n’a pas pu se connecter à LazyAgents."
+      "account": "Votre compte n'a pas été créé."
     },
     "reason": {
       "https": "HTTPS est désactivé sur votre réseau Tailscale",
@@ -471,8 +471,11 @@
     "operatorRun": "Donnez cette autorisation une fois, dans le terminal :",
     "turnOn": "L'activer",
     "copyDetails": "Copier les détails",
+    "foreign": "{{folder}} contient une base de données créée par une autre app. LazyAgents la laisse telle quelle.",
+    "newDatabase": "Commencer avec une nouvelle base de données",
+    "help": "Besoin d’aide ? <report>Envoyez un rapport</report> ou <issues>demandez sur GitHub</issues>.",
     "slow": "Ça prend un peu plus de temps que prévu",
-    "notifyFailed": "L'installation de LazyAgents sur ce {{device}} n'a pas abouti",
+    "notifyFailed": "L'installation d'LazyAgents sur ce {{device}} n'a pas abouti",
     "notifyFailedBody": "Ouvrez LazyAgents pour voir ce qui s'est passé.",
     "already": "LazyAgents est déjà installé sur ce {{device}}",
     "alreadyText": "Il tourne tout seul, installé depuis le terminal. Utilisez-le dans cette app.",
@@ -617,7 +620,7 @@
     "keepPowerText": "Après une coupure de courant, ce {{device}} reste éteint jusqu'à ce qu'on appuie sur son bouton. Les réglages Énergie peuvent le rallumer tout seul.",
     "keepPowerOpen": "Ouvrir les réglages Énergie",
     "keepAwake": "Ne se met pas en veille pendant le service",
-    "keepAwakeText": "Ce {{device}} reste éveillé tant que LazyAgents tourne ici. Démarre LazyAgents pour le garder éveillé.",
+    "keepAwakeText": "Ce {{device}} reste éveillé tant qu'LazyAgents tourne ici. Démarre LazyAgents pour le garder éveillé.",
     "keepOn": "Fait",
     "keepOff": "Pas encore",
     "stopNote": "L’arrêter coupe l’accès à tout le monde, téléphone compris.",
@@ -637,6 +640,7 @@
     "linkBody": "Si vous n'avez rien demandé, choisissez Plus tard.",
     "waiting": "En attente que {{by}} le laisse entrer…",
     "done": "Connecté à {{org}}",
+    "already": "Ce {{device}} est déjà connecté à {{org}}",
     "doneLead": "Ses agents peuvent maintenant travailler sur ce {{device}}.",
     "share": "Laisser tout l'espace de travail l'utiliser",
     "internet": "Les agents utilisent la connexion internet de cet ordinateur",
@@ -661,7 +665,9 @@
     "ready": {
       "title": "Préparer ce {{device}} pour les agents de {{org}} ?",
       "browser": "Le navigateur propre aux agents",
-      "browserDesc": "Sans vos identifiants ni vos mots de passe.",
+      "browserDesc": "Sans vos identifiants ni vos mots de passe. Connectez votre propre Chrome dans Appareils pour qu'ils l'utilisent quand vous le demandez.",
+      "apps": "Vos apps, quand aucun navigateur n'y arrive",
+      "appsDesc": "Les agents les utilisent via l'accessibilité du système, jamais avec votre souris ni votre clavier.",
       "code": "Commandes et outils de code",
       "codeOne": "{{tool}}, déjà installé ici. Ils tournent sous votre utilisateur.",
       "codeTwo": "{{a}} et {{b}}, déjà installés ici. Ils tournent sous votre utilisateur.",
@@ -674,11 +680,12 @@
       "allow": "Le préparer"
     },
     "prepare": {
-      "title": "macOS demande trois choses, une seule fois",
+      "title": "macOS demande quatre choses, une seule fois",
       "notifications": "Notifications",
       "notificationsDesc": "Quand un agent a besoin de vous.",
       "screenDesc": "Pour que les agents voient ce qu'ils font à l'écran.",
       "diskDesc": "Pour ouvrir les dossiers que vous autorisez sans que macOS redemande.",
+      "accessibilityDesc": "Pour que les agents utilisent vos apps sans votre souris ni votre clavier.",
       "waitList": "Dans les Réglages Système qui se sont ouverts, activez LazyAgents dans la liste.",
       "waitNotifications": "Dans les Réglages Système qui se sont ouverts, autorisez les notifications d'LazyAgents.",
       "later": "Plus tard"
@@ -692,6 +699,7 @@
     "screenAgain": "macOS redemande environ une fois par mois. Choisissez Autoriser.",
     "disk": "Accès complet au disque",
     "diskDesc": "Permet aux agents d'ouvrir vos fichiers sans que macOS demande pour chaque dossier.",
+    "accessibility": "Accessibilité",
     "notifications": "Notifications",
     "notificationsDesc": "Vous prévient quand les agents ont besoin de vous, et quand quelque chose sur ce {{device}} cesse de fonctionner.",
     "diskHow": "Dans les Réglages, activez LazyAgents dans la liste, ou ajoutez-le avec +.",
@@ -737,6 +745,20 @@
       }
     }
   },
+  "programs": {
+    "title": "Que souhaitez-vous installer pour vos agents ?",
+    "lead": "Vous pourrez aussi installer ces programmes plus tard dans Dossiers et outils.",
+    "tools": "Outils de développement",
+    "desktop": "Bureau virtuel des agents",
+    "install": "Installer et continuer",
+    "installed": "Installation de {{name}} terminée.",
+    "permission": "Le système peut vous demander une autorisation pour installer avec {{manager}}.",
+    "manual": "Installez ce programme depuis votre système.",
+    "checkFailed": "Impossible de vérifier les programmes sur ce {{device}}.",
+    "failed": "Ce programme reste indisponible. Réessayez ou installez-le plus tard.",
+    "wait": "Si vous continuez maintenant, seule l’installation en cours se terminera.",
+    "leave": "Continuer sans attendre"
+  },
   "tools": {
     "accessHelp": "Les interrupteurs déterminent ce que les agents peuvent utiliser. L’installation ne change pas les autorisations.",
     "beforePairing": "Connectez un espace de travail pour choisir ce que les agents peuvent utiliser.",
@@ -780,10 +802,10 @@
     "commandsDesc": "Tests, builds et autres commandes du Terminal. Chacune apparaît dans Activité.",
     "commandsWarn": "Les commandes peuvent atteindre le reste de ce {{device}}, pas seulement les dossiers autorisés.",
     "commandsWarnOrgs": "Les commandes peuvent atteindre le reste de ce {{device}}, y compris les dossiers des autres espaces de travail.",
-    "commandsWarnHere": "Les commandes tournent en votre nom et peuvent atteindre le reste de ce {{device}}, y compris les données de LazyAgents.",
+    "commandsWarnHere": "Les commandes tournent en votre nom et peuvent atteindre le reste de ce {{device}}, y compris les données d'LazyAgents.",
     "commandsSome": "Activé uniquement pour {{orgs}}. Activez-le pour chaque espace de travail ici.",
-    "commandsAbout": "Tests, builds et autres commandes du Terminal. Chacune apparaît dans Activité. Les commandes tournent en votre nom. Elles peuvent lire tout ce que vous pouvez lire sur ce {{device}}, y compris la base de données et les clés de LazyAgents. Activez-les seulement pour les workspaces à qui vous confiez tout cela.",
-    "commandsReach": "Les commandes tournent en votre nom. Elles peuvent lire tout ce que vous pouvez lire sur ce {{device}}, y compris la base de données et les clés de LazyAgents. Activez-les seulement pour les workspaces à qui vous confiez tout cela.",
+    "commandsAbout": "Tests, builds et autres commandes du Terminal. Chacune apparaît dans Activité. Les commandes tournent en votre nom. Elles peuvent lire tout ce que vous pouvez lire sur ce {{device}}, y compris la base de données et les clés d'LazyAgents. Activez-les seulement pour les workspaces à qui vous confiez tout cela.",
+    "commandsReach": "Les commandes tournent en votre nom. Elles peuvent lire tout ce que vous pouvez lire sur ce {{device}}, y compris la base de données et les clés d'LazyAgents. Activez-les seulement pour les workspaces à qui vous confiez tout cela.",
     "commandsAsk": "Activer les commandes pour {{org}} ?",
     "commandsTurnOn": "Activer",
     "checkAgain": "Vérifier à nouveau",
@@ -836,7 +858,6 @@
       "saved": "Nom enregistré",
       "orgs": "Espaces de travail",
       "agents_one": "{{count}} agent peut l'utiliser",
-      "agents_many": "{{count}} agents peuvent l'utiliser",
       "agents_other": "{{count}} agents peuvent l'utiliser",
       "noAgents": "Aucun agent ne l'utilise encore",
       "leave": "Quitter",
@@ -863,7 +884,8 @@
       "compatTryCard": "Réessayer la carte graphique",
       "compatOwn": "C'est WEBKIT_DISABLE_DMABUF_RENDERER qui décide pour l'instant. Pour choisir ici, quittez l'app et rouvrez-la sans cette variable.",
       "reopenTitle": "Rouvrir LazyAgents ?",
-      "reopenBody": "Les agents ne peuvent pas utiliser cet ordinateur avant que l'app ne se rouvre. Ce qui tourne déjà se termine d'abord."
+      "reopenBody": "Les agents ne peuvent pas utiliser cet ordinateur avant que l'app ne se rouvre. Ce qui tourne déjà se termine d'abord.",
+      "agents_many": "{{count}} agents peuvent l'utiliser"
     },
     "thisMac": {
       "agents": "Agents",
@@ -1065,8 +1087,8 @@
       "clearSearch": "Effacer la recherche",
       "noResults": "Aucun réglage trouvé",
       "needs_one": "{{count}} chose a besoin de vous",
-      "needs_many": "{{count}} choses ont besoin de vous",
-      "needs_other": "{{count}} choses ont besoin de vous"
+      "needs_other": "{{count}} choses ont besoin de vous",
+      "needs_many": "{{count}} choses ont besoin de vous"
     },
     "away": {
       "title": "Pas de connexion avec {{name}}.",
@@ -1106,7 +1128,7 @@
       "wayAddress": "Avec votre adresse",
       "changeWay": "Changer",
       "useWay": "Utiliser",
-      "phoneSignedOut": "Connectez-vous au LazyAgents de ce {{device}} dans l'app pour afficher le code.",
+      "phoneSignedOut": "Connectez-vous à l'LazyAgents de ce {{device}} dans l'app pour afficher le code.",
       "qrLabel": "QR code pour vous connecter sur le téléphone",
       "inviteButton": "Inviter",
       "share": "Partager dans Tailscale",
@@ -1194,16 +1216,16 @@
     "progress": "Configuration de l'iPhone"
   },
   "cover": {
+    "retry": "Réessayer",
     "offline": "Pas de connexion Internet · nouvel essai…",
     "unreachable": "Impossible de joindre {{host}} · nouvel essai…",
-    "starting": "Démarrage de LazyAgents sur ce {{device}}…",
+    "starting": "Démarrage d'LazyAgents sur ce {{device}}…",
     "migrating": "Mise à jour d'LazyAgents sur ce {{device}}…",
     "stopped": "LazyAgents s'est arrêté sur ce {{device}}",
     "failing": "LazyAgents ne démarre pas sur ce {{device}}",
     "start": "Le démarrer",
     "copy": "Copier les détails",
     "copied": "Copié",
-    "retry": "Réessayer",
     "openTailscale": "Ouvrir Tailscale",
     "otherServer": "Utiliser un autre serveur",
     "stuck": "La page ne s'est pas ouverte.",
@@ -1224,7 +1246,7 @@
     "getTailscale": "Télécharger Tailscale"
   },
   "menu": {
-    "about": "À propos de LazyAgents",
+    "about": "À propos d'LazyAgents",
     "updates": "Rechercher des mises à jour",
     "prefs": "Préférences de l'app",
     "orgSettings": "Paramètres de l'espace de travail",
@@ -1270,19 +1292,5 @@
     "bringAllToFront": "Tout ramener au premier plan",
     "help": "Aide",
     "downloaded": "Téléchargement terminé"
-  },
-  "programs": {
-    "title": "Que souhaitez-vous installer pour vos agents ?",
-    "lead": "Vous pourrez aussi installer ces programmes plus tard dans Dossiers et outils.",
-    "tools": "Outils de développement",
-    "desktop": "Bureau virtuel des agents",
-    "install": "Installer et continuer",
-    "permission": "Le système peut vous demander une autorisation pour installer avec {{manager}}.",
-    "manual": "Installez ce programme depuis votre système.",
-    "checkFailed": "Impossible de vérifier les programmes sur ce {{device}}.",
-    "failed": "Ce programme reste indisponible. Réessayez ou installez-le plus tard.",
-    "wait": "Si vous continuez maintenant, seule l’installation en cours se terminera.",
-    "leave": "Continuer sans attendre",
-    "installed": "Installation de {{name}} terminée."
   }
 }

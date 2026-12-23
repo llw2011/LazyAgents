@@ -139,7 +139,7 @@ export function WorkspaceMark({
 }
 
 /**
- * The groups of workspaces, one per server ("Cloud", or "Seu servidor" and its host, as the small header), each workspace with its own mark (logo,
+ * The groups of workspaces, one per server ("Cloud", or its host, as the small header), each workspace with its own mark (logo,
  * or its initial), its role, the check on the current one and the unread count on the others; a server that didn't
  * answer this time keeps its workspaces in their place, faded ("Sem resposta agora" when none is known). Shared by the
  * page and the sheet. A personal workspace of yours (ADR 0159) is you: your face and your name, and whose it is
@@ -166,7 +166,7 @@ export function WorkspaceGroups({
           <View key={g.place}>
             {/* Where they live: the server by its host; and whose account, where the phone has several on that
                 server (ADR 0183). */}
-            <GroupedHeader>
+            <GroupedHeader oneLine>
               {[`${t("hosting.badge.own")} · ${g.host}`, g.several ? g.email : null].filter(Boolean).join(" · ")}
             </GroupedHeader>
             <GroupedList>

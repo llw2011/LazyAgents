@@ -3,9 +3,12 @@ import { z } from "@hono/zod-openapi";
 
 type ClientVitalStat = schema.ClientVitalStat;
 type ClientVitalsSummary = schema.ClientVitalsSummary;
+type ClientVitalsDay = schema.ClientVitalsDay;
 
 const ms = z.number().min(0).max(600_000);
 const count = z.number().int().min(0).max(100_000);
+/** Timings of something that happens many times between two reports (a conversation opened), as they came. */
+const samples = z.array(ms).max(50);
 
 /**
  * One start of an app, step by step, so two builds can be compared: when its code began to run, its first frame,
@@ -57,6 +60,19 @@ export const ClientVitalsReport = z
       .optional()
       .openapi({ description: "Reads (GETs) in the 10 s after it came back to the front." }),
     reconnects: count.optional().openapi({ description: "Its realtime socket's reconnects since the last report." }),
+    chatOpenMs: samples.optional().openapi({
+      description: "Each conversation opened since the last report: from the click or tap to its messages drawn.",
+    }),
+    chatOpenFetchMs: samples
+      .optional()
+      .openapi({ description: "The same, for the opens that waited for the server (nothing kept to draw first)." }),
+    historyPageMs: samples
+      .optional()
+      .openapi({ description: "Each older page of a conversation read since the last report: asked to landed." }),
+    mediaFirstPaintMs: samples.optional().openapi({
+      description:
+        "Each picture or video in a conversation shown since the last report: its request to its first frame.",
+    }),
     startup: ClientStartup.optional().openapi({
       description:
         "Its last start, step by step (once per start). Summed up per platform, build and cold or warm start, and written to the server's log once a minute.",
@@ -70,6 +86,8 @@ type Measure = schema.ClientVitalMeasure;
 const MEASURES = schema.CLIENT_VITAL_MEASURES;
 /** Values kept per measure and platform until the next minute's summary: enough for a percentile, bounded. */
 const KEPT = 2000;
+/** Values a day's sample keeps per measure and platform: enough for its median and 95th percentile, a small row. */
+export const DAY_KEPT = 200;
 
 const stat = (values: number[]): ClientVitalStat => {
   const sorted = [...values].sort((a, b) => a - b);
@@ -101,12 +119,15 @@ export interface ClientStartupSummary {
 
 /**
  * The apps' reports to this process, numbers only and nobody's id: summed up once a minute into its vitals
- * (`watchProcessHealth`).
+ * (`watchProcessHealth`), and sampled over the usage report's day for its summary (`instance_telemetry.client_vitals`,
+ * kept in the row by `startTelemetry`).
  */
-export function createClientVitals() {
+export function createClientVitals(random = Math.random) {
   let byPlatform = new Map<string, { reports: number; values: Partial<Record<Measure, number[]>> }>();
   type Starts = Omit<ClientStartupSummary, "measures"> & { values: Partial<Record<StartupMeasure, number[]>> };
   let starts = new Map<string, Starts>();
+  let day: ClientVitalsDay = {};
+  let dayChanged = false;
   const addStartup = (platform: string, startup: ClientStartup) => {
     const build = startup.build ?? null;
     const warm = startup.warm === true;
@@ -137,12 +158,27 @@ export function createClientVitals() {
         byPlatform.set(report.platform, bucket);
       }
       bucket.reports++;
+      const today = day[report.platform] ?? { reports: 0, values: {} };
+      day[report.platform] = today;
+      today.reports++;
+      dayChanged = true;
       for (const measure of MEASURES) {
-        const value = report[measure];
-        if (value === undefined) continue;
-        const values = bucket.values[measure] ?? [];
-        bucket.values[measure] = values;
-        if (values.length < KEPT) values.push(value);
+        const said = report[measure];
+        if (said === undefined) continue;
+        for (const value of typeof said === "number" ? [said] : said) {
+          const values = bucket.values[measure] ?? [];
+          bucket.values[measure] = values;
+          if (values.length < KEPT) values.push(value);
+          // Reservoir sampling: every value of the day has the same chance to be in the sample, however many came.
+          const kept = today.values[measure] ?? { n: 0, sample: [] };
+          today.values[measure] = kept;
+          kept.n++;
+          if (kept.sample.length < DAY_KEPT) kept.sample.push(value);
+          else {
+            const at = Math.floor(random() * kept.n);
+            if (at < DAY_KEPT) kept.sample[at] = value;
+          }
+        }
       }
     },
     /** The minute's summary, and a fresh minute; null when no app reported. */
@@ -171,6 +207,21 @@ export function createClientVitals() {
       });
       starts = new Map();
       return out;
+    },
+    /** The day so far, for its row, when it changed since the last call; null when it didn't. */
+    dayToSave(): ClientVitalsDay | null {
+      if (!dayChanged) return null;
+      dayChanged = false;
+      return day;
+    },
+    /** A restarted process goes on with the day its row kept (unless reports came in first). */
+    restoreDay(saved: ClientVitalsDay | null | undefined) {
+      if (saved && Object.keys(day).length === 0) day = saved;
+    },
+    /** The usage report went, or came due while off: the next day starts empty. */
+    newDay() {
+      day = {};
+      dayChanged = true;
     },
   };
 }

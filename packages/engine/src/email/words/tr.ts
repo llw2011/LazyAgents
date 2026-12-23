@@ -10,6 +10,15 @@ export const words: EmailWords = {
   sentBy: (host) =>
     host ? atHost("LazyAgents sunucusu tarafından gönderildi.", "Sunucu:", host) : "LazyAgents tarafından gönderildi.",
   fallback: "Düğme çalışmıyor mu? Bu adresi tarayıcınıza kopyalayın:",
+  help: {
+    replyOrApp: [
+      "Sorunuz mu var? Bu e-postayı yanıtlayın ya da uygulamadaki ",
+      { b: "Bize ulaşın" },
+      " seçeneğini kullanın.",
+    ],
+    app: ["Sorunuz mu var? Uygulamadaki ", { b: "Bize ulaşın" }, " seçeneğini kullanın."],
+    write: (email) => ["Sorunuz mu var? ", { mail: email }, " adresine yazın."],
+  },
   role: { owner: "sahip", member: "üye" },
   anAgent: "Bir ajan",
   someone: "Biri",

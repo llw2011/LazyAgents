@@ -17,6 +17,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { readlinkSync } from "node:fs";
 import { homedir, totalmem } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -874,6 +875,11 @@ async function chooseComputer(
     if ("plan" in next) {
       Object.assign(c.entries, next.entries);
       if (next.plan.state === "skipped") ui.note(`Agents' computer: skipped. ${next.plan.why}`);
+      if (next.plan.state === "off" && !opts.computer && !c.questions)
+        ui.note(
+          "This setup will skip the agents' programs. To use this machine later, run the setup here with --computer yes.",
+        );
+      if (next.plan.state !== "on" && !c.questions) ui.note(NO_COMPUTER_AI);
       return next.plan;
     }
     const mac = !("problem" in c.offer) && c.offer.mac;
@@ -898,10 +904,15 @@ async function chooseComputer(
               ? ["Agents need a computer to work on: a browser and a folder each. This Mac can be it."]
               : simple
                 ? [...SIMPLE_MODE_WHY, ...why]
-                : [
-                    "Agents need a computer to work on: their own screen, a browser and a folder each. This machine can be it. Each agent gets a user of its own here, with about 0.2 GB of memory for its screen (0.6 GB more while its browser is open).",
-                    ...why,
-                  ],
+                : !("problem" in c.offer) && c.offer.lite
+                  ? [
+                      "Agents need a computer to work on: a folder each, and the programs AI plans sign in with. This machine can be it, each agent a user of its own.",
+                      ...why,
+                    ]
+                  : [
+                      "Agents need a computer to work on: their own screen, a browser and a folder each. This machine can be it. Each agent gets a user of its own here, with about 0.2 GB of memory for its screen (0.6 GB more while its browser is open).",
+                      ...why,
+                    ],
           ),
       );
     } else {
@@ -914,10 +925,44 @@ async function chooseComputer(
   }
 }
 
-/**
- * What the agents need here (`checkRequirements`): what's there is said, and each missing one the computer's own
- * installer doesn't bring is asked about, yes by default (`--requirements` answers all; without a terminal, yes).
- */
+type OnComputer = Extract<ComputerPlan, { state: "on" }>;
+
+/** Said when this machine isn't the agents' computer: what that leaves out, and what works without one. */
+const NO_COMPUTER_AI =
+  "AI plans (Claude, ChatGPT, OpenCode Go) sign in on the agents' computer. Until one is connected in Settings › Devices, agents think with an API key.";
+const programName = (check: RequirementCheck) => check.label.split(" (")[0];
+
+/** Look again after installation. A file root alone can run doesn't count for the agents' users. */
+function requirementsHere(computer: OnComputer, needsBun = false) {
+  return checkRequirements({
+    mac: computer.mac,
+    simple: computer.simple,
+    lite: computer.lite,
+    commands: computer.commands,
+    needsBun,
+    arch: process.arch,
+    home: homedir(),
+    exists(file) {
+      try {
+        const stat = statSync(file, { throwIfNoEntry: false });
+        return Boolean(stat?.isFile() && stat.mode & (computer.mac ? 0o111 : 0o001));
+      } catch {
+        return false;
+      }
+    },
+    linkTarget(file) {
+      try {
+        return readlinkSync(file);
+      } catch {
+        return null;
+      }
+    },
+    installed: (pkg) =>
+      spawnSync("dpkg-query", ["-W", `-f=\${db:Status-Status}`, pkg], { encoding: "utf8" }).stdout === "installed",
+  });
+}
+
+/** One choice for a fresh server. Keep individual choices for a custom install and for piped answers. */
 async function chooseRequirements(
   opts: Options,
   ui: Ui,

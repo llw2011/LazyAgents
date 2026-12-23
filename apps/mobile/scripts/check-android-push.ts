@@ -1,7 +1,7 @@
 import { createPrivateKey } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { parseFirebaseServiceAccount } from "../../../packages/config/src/pem";
+import { parseServiceAccount } from "../../../packages/config/src/pem";
 
 /** Check the files before a build or server change (ADR 0152); never return a key or send a notification. */
 export function checkAndroidPush(googleServices: string, packageName: string, serviceAccount?: string) {
@@ -39,7 +39,7 @@ export function checkAndroidPush(googleServices: string, packageName: string, se
     throw new Error("The Android app has no Firebase API key");
   }
   if (serviceAccount !== undefined) {
-    const account = parseFirebaseServiceAccount(serviceAccount);
+    const account = parseServiceAccount(serviceAccount);
     if (account.projectId !== projectId)
       throw new Error("The app and service account must use the same Firebase project");
     if (account.tokenUri !== "https://oauth2.googleapis.com/token") {

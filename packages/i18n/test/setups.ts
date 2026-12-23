@@ -94,8 +94,12 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "mobile.outage.cloudSub",
     "mobile.outage.sheet.cloudTag",
     "mobile.outage.sheet.managedDesc",
+    // Outside meetings are offered on Agentes Cloud alone (ADR 0298).
+    "mobile.phoneCall.meeting.ended.page_changed",
     // Shown only on the Cloud, to owners, while email goes out.
     "connectAi.wait.email",
+    // Outside meetings are joined from the Cloud alone (`meetings` in apps/server/src/engine.ts).
+    "callMeeting.",
     // The computer step's plan offer: only where the workspace gets its own computer (`setupView`, as
     // `computerSetup.`) and waits for its first plan (ADR 0079).
     "onboarding.computer.payment.",
@@ -146,10 +150,11 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "rightHand.computerNoHomeServer",
     "connectAi.wait.connecting",
     "errors.mission.unavailable",
-    // The feedback form's line on who reads it, where the server isn't one of LazyAgents's own (`auth-config.cloud`).
+    // The feedback form's line on who reads it, where the server isn't one of agentes.chat's own (`auth-config.cloud`).
     "feedback.goesServer",
     "feedback.offer.goesServer",
     "feedback.offer.sentServer",
+    // Only a server that set PROBLEM_REPORT_URL=off, which the Cloud never does.
     "machines.download.title",
     "machines.host.",
     "members.requests.copyText",
@@ -221,8 +226,8 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     // The catalog's line for a server without Composio (`composioOffText`): the Cloud always has its key.
     "connectors.composio.off_one",
     "connectors.composio.off_other",
-    // The server's own GitHub App card goes only to its pinned owner off LazyAgents (`setup` is null elsewhere), and
-    // the admins' line about it only where `ownerCreates` (false on LazyAgents, ADR 0156).
+    // The server's own GitHub App card goes only to its pinned owner off agentes.chat (`setup` is null elsewhere), and
+    // the admins' line about it only where `ownerCreates` (false on agentes.chat, ADR 0156).
     "githubApp.server.",
     "githubApp.ownerHint",
     // Agents check GitHub every minute only where GitHub's webhook can't reach the server (`githubPolls`: no webhook
@@ -255,9 +260,9 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
     "errors.org.createUnconfirmed",
   ],
   apiKey: [],
-  // A message nobody mentions still gets an agent: routing.mine (the chip and its help line), routing.by (Settings),
-  // or the receipt of a message a rule sent to its one candidate.
-  routing: ["channelMembers.replyAloneHelp", "routing.by.jev", "routing.by.model", "receipts.by.only_agent"],
+  // A message nobody mentions still gets an agent: routing.mine (the chip and its help line), or the receipt of a
+  // message a rule sent to its one candidate.
+  routing: ["channelMembers.replyAloneHelp", "receipts.by.only_agent"],
   system: [
     "wiki.import.howTo",
     "machines.download.step1",
@@ -318,6 +323,7 @@ export const SHOWN_ONLY: Record<Condition, readonly string[]> = {
 
 /** Keys whose server words mean another server (an MCP or database server, one the person picks): every setup. */
 export const ANYWHERE: readonly string[] = [
+  "shell.yourServer",
   "connectFlow.needsKey",
   "errors.connector.headersWithSignIn",
   "database.error.blocked_host",
@@ -335,8 +341,6 @@ export const ANYWHERE: readonly string[] = [
   "desktop.connect.",
   "desktop.link.",
   "desktop.servers.",
-  // The desktop app's workspaces by server: the line under a server that isn't LazyAgents, whichever server this is.
-  "shell.yourServer",
   // "Onde fica o seu workspace?": the Cloud and one's own server compared side by side, each named, whichever this is.
   "hosting.",
   // The billing wall's ⓘ on what the plan brings, shown only on a hold: a computer connected here against one's own

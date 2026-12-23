@@ -9,6 +9,15 @@ import type { EmailWords } from "./index";
 export const words: EmailWords = {
   sentBy: (host) => (host ? atHost("Wysłano z serwera LazyAgents pod", "adresem", host) : "Wysłano przez LazyAgents."),
   fallback: "Przycisk nie działa? Skopiuj ten adres do przeglądarki:",
+  help: {
+    replyOrApp: [
+      "Masz pytania? Odpowiedz na tego maila lub użyj opcji ",
+      { b: "Skontaktuj się z nami" },
+      " w aplikacji.",
+    ],
+    app: ["Masz pytania? Użyj opcji ", { b: "Skontaktuj się z nami" }, " w aplikacji."],
+    write: (email) => ["Masz pytania? Napisz na ", { mail: email }, "."],
+  },
   role: { owner: "właściciel", member: "członek" },
   anAgent: "Agent",
   someone: "Ktoś",

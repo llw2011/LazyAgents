@@ -13,6 +13,7 @@ import {
   helpDocument,
   helpInline,
   INSTALL_PAGE,
+  ISSUES_URL,
   isHelpSlug,
 } from "../src/help";
 import { en, ptBR, STRINGS, serverText } from "../src/index";
@@ -280,6 +281,10 @@ describe("the install page", () => {
       const text = readFileSync(join(REPO, file), "utf8");
       expect({ file, blob: text.includes("llw2011/LazyAgents/blob/") }).toEqual({ file, blob: false });
       expect(text).not.toContain("https://agentes.chat/docs/install-on-a-server");
+    }
+    for (const file of ["packages/setup/src/lib.ts", "packages/db/src/migration-guard.ts"]) {
+      const text = readFileSync(join(REPO, file), "utf8");
+      expect({ file, issues: text.includes(ISSUES_URL) }).toEqual({ file, issues: true });
     }
   });
 });

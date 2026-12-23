@@ -13,6 +13,7 @@ import {
   connectOverHttp,
   connectorGrantValidator,
   connectorListing,
+  connectorsInReview,
   createApiKeyConnection,
   desktopBackPage,
   desktopOAuthRedirect,
@@ -140,7 +141,7 @@ const CatalogEntry = z
       .openapi({ description: "Signs in with OAuth here: our OAuth app, the vendor's MCP OAuth, or Composio's." }),
     available: z.boolean().openapi({ description: "Can be connected on this server." }),
     soon: z.boolean().openapi({
-      description: "A one-click server whose vendor hasn't approved agentes.chat yet: listed, not connectable.",
+      description: "A connector whose vendor hasn't approved agentes.chat yet: listed, not connectable.",
     }),
     needsApp: z.boolean().optional().openapi({
       description:
@@ -210,9 +211,11 @@ export function connectorRoutes(deps: AppDeps) {
     c.req.path.endsWith("/connectors/oauth/callback") ? next() : session(c, next),
   );
   const oauthApps = connectorOAuthApps(config);
+  const inReview = connectorsInReview(oauthApps, false, config.CONNECTOR_META_ADS_APPROVED);
   const composio = composioConnectorsOf(adapters.mail);
   const connectorDeps: ConnectorDeps = {
     db,
+    inReview,
     keyWrappers: [adapters.keyWrapper],
     oauthApps,
     publicUrl: config.PUBLIC_URL,
@@ -248,6 +251,7 @@ export function connectorRoutes(deps: AppDeps) {
             mail: adapters.mail,
             composio,
             cloud: false,
+            inReview,
           }),
           builtinScopes: Object.entries(BUILTIN_SCOPES).map(([id, s]) => ({
             id,

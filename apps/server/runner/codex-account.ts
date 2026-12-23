@@ -69,11 +69,27 @@ export async function readCodexAccount(opts: {
   }
 }
 
-/** The same bounded IDs and labels as the saved inventory. Codex can also return hidden entries. */
+/**
+ * Codex's `model/list` answer (`data[]`: `model`, `displayName`, `hidden`, `supportedReasoningEfforts` as
+ * `{ reasoningEffort }`): the models it offers with the levels each takes, hidden ones left out.
+ */
 export function parseCodexModels(result: unknown): CursorModelInfo[] {
   const data = (result as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) return [];
-  return parseCursorModels(
-    data.filter((m) => m && m.hidden !== true).map((m) => ({ id: m.model ?? m.id, label: m.displayName })),
-  );
+  const items = data
+    .filter((m): m is Record<string, unknown> => Boolean(m) && (m as { hidden?: unknown }).hidden !== true)
+    .map((m) => {
+      const efforts = Array.isArray(m.supportedReasoningEfforts)
+        ? m.supportedReasoningEfforts.flatMap((e: unknown) => {
+            const level = typeof e === "string" ? e : (e as { reasoningEffort?: unknown } | null)?.reasoningEffort;
+            return typeof level === "string" ? [level] : [];
+          })
+        : [];
+      return {
+        id: m.model ?? m.id,
+        label: m.displayName,
+        ...(efforts.length ? { efforts } : {}),
+      };
+    });
+  return parseCursorModels(items);
 }

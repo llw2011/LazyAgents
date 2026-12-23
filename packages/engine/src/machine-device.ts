@@ -6,7 +6,7 @@ import { caches } from "./cache";
 import type { DeviceAudience } from "./devices";
 import { ForbiddenError, isUniqueViolation, NotFoundError, ValidationError } from "./errors";
 import { publishOrgEvent } from "./events";
-import { defaultMachineName, distinctMachineName, hostnameLike, machineOwner } from "./machine-names";
+import { defaultMachineName, distinctMachineName, hostnameLike, knownModel, machineOwner } from "./machine-names";
 import {
   cleanMachineName,
   generateMachineToken,
@@ -471,6 +471,7 @@ export function deviceCodeView(row: DeviceCodeRow): DeviceCodeView {
     os: row.os,
     arch: row.arch,
     hostname: row.hostname,
+    model: knownModel(row) || null,
     version: row.runnerVersion,
     approxLocation: row.approxLocation ?? null,
     createdAt: row.createdAt.toISOString(),
@@ -484,6 +485,8 @@ export interface DeviceCodeView {
   os: string;
   arch: string;
   hostname: string;
+  /** Its model as its runner read it at pairing (`knownModel`), which the apps draw it by; null: unknown. */
+  model: string | null;
   version: string;
   approxLocation: string | null;
   createdAt: string;

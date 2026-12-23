@@ -17,6 +17,8 @@
     "allow-local-server-status",
     "allow-local-server-start",
     "allow-local-server-diagnostics",
+    "allow-local-server-new-folder",
+    "allow-quit-app",
     "allow-layer-show",
     "allow-tailscale-status",
     "allow-tailscale-open",

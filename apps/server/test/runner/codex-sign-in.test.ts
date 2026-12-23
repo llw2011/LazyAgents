@@ -127,9 +127,25 @@ test.if(posix)("Codex status and explicit models use separate requests in the sa
     authMethod: "chatgpt",
     plan: "plus",
   });
+  expect(parseCodexModels(null)).toEqual([]);
+  expect(parseCodexModels({ data: [{ displayName: "no id" }, { model: "gpt-9" }] })).toEqual([{ id: "gpt-9" }]);
   expect(parseCodexModels({ data: [null, { model: "bad id" }, { model: "gpt-9" }, { id: "gpt-9" }] })).toEqual([
     { id: "gpt-9" },
   ]);
+  // The levels each model takes, as Codex's app-server lists them.
+  expect(
+    parseCodexModels({
+      data: [
+        {
+          model: "gpt-9",
+          supportedReasoningEfforts: [
+            { reasoningEffort: "low", description: "Fast" },
+            { reasoningEffort: "high", description: "Deep" },
+          ],
+        },
+      ],
+    }),
+  ).toEqual([{ id: "gpt-9", efforts: ["low", "high"] }]);
 });
 
 test("Codex discovery asks for models only on request and keeps a compatible list across status reads", async () => {

@@ -51,6 +51,9 @@ export type HelpSlug = keyof typeof HELP_PAGES;
  */
 export const INSTALL_PAGE = "install-on-a-server" satisfies HelpSlug;
 
+/** Where this fork's issues are tracked. */
+export const ISSUES_URL = "https://github.com/llw2011/LazyAgents/issues";
+
 export const isHelpSlug = (slug: string): slug is HelpSlug => Object.hasOwn(HELP_PAGES, slug);
 
 /** Every language's pages: English has them all, another language what it translated. */

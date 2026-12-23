@@ -4,7 +4,6 @@ import {
   CLI_INSTALL_PROTOCOL,
   CLI_INSTALL_STATES,
   type CliInstall,
-  type CliName,
   type InstallableCli,
   parseExecutors,
 } from "@agenteschat/adapters";
@@ -12,7 +11,7 @@ import { and, type Database, eq, inArray, isNull, schema } from "@agenteschat/db
 import { recordAudit } from "./audit";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { type AccessDeps, cliRequestKey, storeMachineExecutors } from "./machine-access";
-import { type MachineCaller, MachineRequestError } from "./machine-hub";
+import { type MachineCaller, MachineRequestError, requireAwakeForPerson } from "./machine-hub";
 import { getMachine, MachineOfflineError, type MachineRow } from "./machines";
 import { type NotificationDeps, notify } from "./notifications";
 import { requirePermission } from "./organizations";
@@ -45,14 +44,10 @@ async function installable(db: Database, actorId: string, orgId: string, machine
  * looks for its coding CLIs now. Anyone who may read the workspace: it changes nothing but what we know. What it finds
  * is stored at once (the runner's `executors.changed` may come later or, with nothing new, never).
  */
-export async function checkMachineClis(deps: Deps, actorId: string, orgId: string, machineId: string, tool?: CliName) {
+export async function checkMachineClis(deps: Deps, actorId: string, orgId: string, machineId: string) {
   const machine = await installable(deps.db, actorId, orgId, machineId);
-  const status = await deps.hub.status(machine.id);
-  if (!status?.online) throw new MachineOfflineError(machine.name, machine.kind, status?.maintenance);
-  const reply: { executors?: unknown } = await deps.hub.call(machine.id, {
-    op: "clis.check",
-    ...(tool ? { tool } : {}),
-  });
+  await requireAwakeForPerson(deps.hub, machine);
+  const reply: { executors?: unknown } = await deps.hub.call(machine.id, { op: "clis.check" });
   // Checked like `hello.executors`: the row's other fields (`mode`, `ownUsage`…) are never the runner's to set here.
   const executors = parseExecutors(
     reply?.executors && typeof reply.executors === "object" ? (reply.executors as Record<string, unknown>) : {},
@@ -100,10 +95,7 @@ export async function machineCliInstall(
       },
     );
   }
-  if (action === "start") {
-    const status = await deps.hub.status(machine.id);
-    if (!status?.online) throw new MachineOfflineError(machine.name, machine.kind, status?.maintenance);
-  }
+  if (action === "start") await requireAwakeForPerson(deps.hub, machine);
   let reply: { install?: unknown };
   try {
     reply = await deps.hub.call(machine.id, { op: "cli.install", action, tool });
