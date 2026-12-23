@@ -350,7 +350,7 @@ function showHere(state: NonNullable<ReturnType<typeof coverHere>>, status: Loca
     // it up), or Quit to keep using the other app. That folder isn't touched either way.
     title(fill(words.failing));
     say(fillIn(strings.here.foreign, { folder: status.dir }));
-    buttons([[strings.tray.quit, quit]], [strings.here.newDatabase, newDatabase], report);
+    buttons([[strings.tray.quit, quit]], [strings.here.newDatabase, newDatabase]);
   } else {
     title(fill(words.failing));
     say("");

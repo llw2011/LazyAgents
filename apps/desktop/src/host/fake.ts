@@ -151,6 +151,7 @@ export interface FakeHost extends Host {
   readonly mac: {
     screen: boolean;
     disk: boolean;
+    accessibility: boolean;
     notifications: NotifyPermission;
     notifyAsks: number;
     networkAsks: number;
@@ -564,6 +565,7 @@ export function createFakeHost(
       if (new URL(server).host === "chat.example.com") throw "unreachable";
       if (code !== FAKE_LINKS.live && code !== FAKE_LINKS.denied) throw "link_expired";
       return {
+        orgId: "org_norte",
         org: "Estúdio Norte",
         by: "Sam Rivera",
         kind: "computer",
@@ -981,6 +983,12 @@ export function createFakeHost(
       console.info("[fake] open System Settings:", page);
     },
     localDiagnostics: async () => `LazyAgents app ${version} (macos aarch64)\nserver here: ${local.phase}`,
+    newLocalFolder: async () => {
+      here.fail = undefined;
+      const dir = "/Users/voce/Library/Application Support/chat.lazyagents.desktop/server";
+      setLocal({ ...NO_SERVER, bundled: true, dir, systemName: "Ana Souza" });
+      return dir;
+    },
     syncLocalHomes: async () => {},
     onLocalReach: (cb) => {
       reachListeners.add(cb);
@@ -1025,6 +1033,7 @@ export function createFakeHost(
     mac: {
       screen: macOn("screen"),
       disk: macOn("disk"),
+      accessibility: macOn("accessibility"),
       notifications: macOn("notifications") ? "granted" : "notDetermined",
       notifyAsks: 0,
       networkAsks: 0,
@@ -1040,6 +1049,7 @@ export function createFakeHost(
       return false;
     },
     diskAccess: async () => platform !== "mac" || host.mac.disk,
+    accessibilityAccess: async () => platform !== "mac" || host.mac.accessibility,
     askLocalNetwork: async () => {
       host.mac.networkAsks++;
     },

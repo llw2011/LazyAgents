@@ -332,6 +332,7 @@ export interface Host {
   openSystemSettings(page: "users" | "energy"): Promise<void>;
   /** What "Copy details" copies. */
   localDiagnostics(): Promise<string>;
+  newLocalFolder(): Promise<string>;
   /** The server here's homes again, with new tokens for the organizations in `rotate`. */
   syncLocalHomes(rotate: string[]): Promise<void>;
   /** The system's Tailscale on this computer (cheap: the first run reads it every 2 s while it waits for it). */
@@ -358,6 +359,7 @@ export interface Host {
   requestScreenAccess(): Promise<boolean>;
   /** macOS: whether the app has Full Disk Access (asks nothing, and no prompt can ask for it). True elsewhere. */
   diskAccess(): Promise<boolean>;
+  accessibilityAccess(): Promise<boolean>;
   /** macOS: a short Bonjour browse, which raises the Local Network prompt the first time. Nothing says the answer. */
   askLocalNetwork(): Promise<void>;
   /** System Settings › Privacy & Security on the permission's own list (the microphone: for voice messages). */

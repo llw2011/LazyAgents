@@ -6,13 +6,10 @@
  */
 import { ISSUES_URL } from "@agenteschat/i18n/help";
 import { Button, Icon, type IconName, MenuItem, PixelSpinner } from "@agenteschat/ui";
-import { useEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { useHost } from "../app";
 import { addressWords, REASON_TEXT, type ReachStage, type ServeProblem, tailscaleFrom } from "../control/local-server";
 import type { ServerKind } from "../control/server";
-import { mountReportPanel, reportWords } from "../report/panel";
-import { coverReport, knownServers } from "../report/report";
 import { CommandCopy, MenuRow } from "./bits";
 import { useToast } from "./Toast";
 import { TAILSCALE_MARK } from "./tailscale-mark";
@@ -214,18 +211,24 @@ export function CopyDetails({
 }
 
 /**
- * Where help is, under a failure of the server here: Send a report (what Copy details copies, as a problem report,
- * shown whole before it goes) or the public issues on GitHub.
+ * Where help is, under a failure of the server here: copy local diagnostics or open the public issues on GitHub.
  */
 export function HereHelp() {
+  const { t } = useTranslation();
   const host = useHost();
-  const [reporting, setReporting] = useState(false);
+  const toast = useToast();
+  const copy = () =>
+    void host
+      .localDiagnostics()
+      .then((text) => navigator.clipboard.writeText(text))
+      .then(() => toast(t("desktop.common.copied"), "check"))
+      .catch(() => toast(t("desktop.common.error"), "alert"));
   return (
     <span className="dk-fr__stepline">
       <Trans
         i18nKey="desktop.here.help"
         components={{
-          report: <Button variant="link" wrap className="dk-link" onClick={() => setReporting(true)} />,
+          report: <Button variant="link" wrap className="dk-link" onClick={copy} />,
           issues: (
             <Button
               variant="link"
@@ -236,45 +239,6 @@ export function HereHelp() {
           ),
         }}
       />
-      {reporting && <HereReport onClose={() => setReporting(false)} />}
     </span>
   );
-}
-
-/** The report about the server here over the whole window, as the cover shows it. */
-function HereReport({ onClose }: { onClose: () => void }) {
-  const host = useHost();
-  const { i18n } = useTranslation();
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    const el = document.createElement("div");
-    el.className = "dk-report-scrim";
-    document.body.append(el);
-    const words = reportWords(i18n);
-    let unmount = () => {};
-    let live = true;
-    const mount = (report: ReturnType<typeof coverReport> | null) => {
-      if (!live) return;
-      unmount = mountReportPanel(el, {
-        words,
-        kitButtons: true,
-        report,
-        notes: report ? [] : [words.oldApp],
-        onClose: () => close.current(),
-      });
-    };
-    // This computer's system and size come too; an app whose Rust is older than its page goes without them.
-    Promise.all([host.localReportParts(), host.reportFacts().catch(() => null), host.localServer().catch(() => null)])
-      .then(([parts, about, status]) =>
-        mount(coverReport(parts, about, knownServers([status?.url, status?.publicUrl]), i18n.language)),
-      )
-      .catch(() => mount(null));
-    return () => {
-      live = false;
-      unmount();
-      el.remove();
-    };
-  }, [host, i18n]);
-  return null;
 }
