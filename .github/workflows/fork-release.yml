@@ -142,6 +142,9 @@ jobs:
           name: desktop-server-${{ github.run_attempt }}
           path: apps/desktop/src-tauri/native
 
+      - name: Build Dock tile plug-in
+        run: sh apps/desktop/scripts/dock-tile.sh
+
       - name: Icons and the .dmg's background
         working-directory: apps/desktop
         run: |
