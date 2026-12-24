@@ -7,6 +7,8 @@ import {
   checkMigrations,
   knownMigrations,
   MigrationMismatchError,
+  RETIRED_FORK_MIGRATIONS,
+  retiredForkMigrations,
 } from "../src/migration-guard";
 import { createTestDatabase } from "./pglite";
 
@@ -81,5 +83,63 @@ test("journal dates only grow (the migrator skips a migration dated before the l
     const cur = files[i];
     if (!prev || !cur) continue;
     expect({ tag: cur.tag, after: cur.when > prev.when }).toEqual({ tag: cur.tag, after: true });
+  }
+});
+
+test("a database beta.20 migrated (its own 0470) is let go of that record and migrates on; a build without the redo keeps refusing", async () => {
+  const retired = RETIRED_FORK_MIGRATIONS[0];
+  const files = knownMigrations(migrationsFolder);
+  const at = files.findIndex((f) => f.tag === "0470_recording_started_by_agent");
+  expect(at).toBeGreaterThan(0);
+  expect(files.some((f) => f.tag === retired.redoneBy)).toBe(true);
+  // Without the redo in the build: nothing is let go.
+  const applied = [{ hash: retired.hash, createdAt: retired.createdAt }];
+  expect(retiredForkMigrations(applied, files)).toHaveLength(1);
+  expect(
+    retiredForkMigrations(
+      applied,
+      files.filter((f) => f.tag !== retired.redoneBy),
+    ),
+  ).toHaveLength(0);
+  // The same file only: another hash or date at that place is a mismatch as before.
+  expect(retiredForkMigrations([{ hash: retired.hash, createdAt: 1 }], files)).toHaveLength(0);
+
+  const { db, close } = await createTestDatabase();
+  try {
+    // What beta.20 left: upstream's migrations up to 0469, then its own 0470 (the column already there).
+    const keep = files.slice(0, at).map((f) => f.when);
+    await db.execute(sql`delete from drizzle.__drizzle_migrations where created_at > ${keep.at(-1) ?? 0}`);
+    await db.execute(
+      sql`insert into drizzle.__drizzle_migrations (hash, created_at) values (${retired.hash}, ${retired.createdAt})`,
+    );
+    expect(checkMigrations(await appliedMigrations(db), files)).toContain("0470_recording_started_by_agent");
+    await assertMigrationsMatch(db, migrationsFolder);
+    const left = await appliedMigrations(db);
+    expect(left).toHaveLength(at);
+    expect(left.some((a) => a.hash === retired.hash)).toBe(false);
+  } finally {
+    await close();
+  }
+});
+
+test("a database beta.22 migrated (its own 0517) is let go of that record and migrates on", async () => {
+  const retired = RETIRED_FORK_MIGRATIONS[1];
+  const files = knownMigrations(migrationsFolder);
+  const at = files.findIndex((f) => f.tag === "0517_run_foreign_key_indexes");
+  expect(at).toBeGreaterThan(0);
+  expect(files.some((f) => f.tag === retired.redoneBy)).toBe(true);
+  const { db, close } = await createTestDatabase();
+  try {
+    await db.execute(sql`delete from drizzle.__drizzle_migrations where created_at > ${files[at - 1]?.when ?? 0}`);
+    await db.execute(
+      sql`insert into drizzle.__drizzle_migrations (hash, created_at) values (${retired.hash}, ${retired.createdAt})`,
+    );
+    expect(checkMigrations(await appliedMigrations(db), files)).toContain("0517_run_foreign_key_indexes");
+    await assertMigrationsMatch(db, migrationsFolder);
+    const left = await appliedMigrations(db);
+    expect(left).toHaveLength(at);
+    expect(left.some((a) => a.hash === retired.hash)).toBe(false);
+  } finally {
+    await close();
   }
 });

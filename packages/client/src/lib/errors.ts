@@ -239,6 +239,13 @@ const KNOWN = {
   "account.method_unsupported": "errors.machine.accountMethodUnsupported",
   "account.claude_login_starting": "agentPage.work.brain.add.notReady",
   "account.claude_login_off": "agentPage.work.brain.add.loginOff",
+  "account.cli_missing": "errors.machine.signInCliMissing",
+  "account.cli_no_link": "errors.machine.signInNoLink",
+  "account.cli_offline": "connectAi.cliFetch.failed.offline",
+  "account.cli_hash_mismatch": "connectAi.cliFetch.failed.hash_mismatch",
+  "account.cli_no_build": "connectAi.cliFetch.failed.no_build",
+  "account.cli_disk_full": "connectAi.cliFetch.failed.disk_full",
+  "account.cli_not_fetched": "connectAi.cliFetch.failed.failed",
   "account.windows_one_gemini": "errors.machine.windowsOneGemini",
   "account.signed_in_as_gone": "errors.machine.signedInAsGone",
   "brain.unavailable": "errors.machine.brainUnavailable",
@@ -596,6 +603,7 @@ const KNOWN = {
   "widget.press_not_ready": "dashboards.errors.pressNotReady",
   // Worded with its wait by `knownErrorText` (`widgetWaitText`); this line only names its family.
   "widget.waiting": "widgets.wait.planUnknown",
+  "widget.allow_changed": "dashboards.errors.allowChanged",
   // The Vault (ADR 0144): what a person typed, who may see or use an item, an import, a card's "Save to the Vault".
   "vault.invalid": "errors.vault.invalid",
   "vault.not_found": "errors.vault.notFound",

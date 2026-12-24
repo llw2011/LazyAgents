@@ -12,11 +12,11 @@
 }
 .hosting-points__foot {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-sm);
 }
 .hosting-sheet__none {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--muted);
 }
 .hosting-sheet .ac-dialog__foot .ac-btn {
@@ -43,7 +43,7 @@
 }
 .hosting-get__text {
   color: var(--muted);
-  font-size: 13.5px;
+  font-size: var(--text-sm);
 }
 .hosting-get__acts {
   margin-top: var(--space-2);

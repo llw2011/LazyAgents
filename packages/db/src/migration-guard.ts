@@ -78,8 +78,50 @@ export async function appliedMigrations(db: Database): Promise<AppliedMigration[
   return list.map((r) => ({ hash: r.hash, createdAt: Number(r.created_at) }));
 }
 
+/**
+ * LazyAgents: migrations a fork build applied under a number upstream later gave to another migration, each with the
+ * migration of this build that does its work again without failing on a database that has it. 0.0.1-beta.20 added
+ * `machine_accounts.codex_models` as `0470_codex_account_models`; upstream's `0470` is `recording_started_by_agent`,
+ * and the column came as `0517_codex_account_models`, then as `0526_codex_account_models` after upstream's own 0517 (`ADD COLUMN IF NOT
+ * EXISTS`). Left recorded, it stood at index
+ * 454 in place of upstream's 0470, so every later build refused that database (0.0.1-beta.22 didn't start on it).
+ */
+export const RETIRED_FORK_MIGRATIONS = [
+  {
+    tag: "0470_codex_account_models",
+    hash: "ee9a9827eabb079a009d7a172aa8a78d868ec5b3ad533a8a25ce5bfaf64d6e99",
+    createdAt: 1797480000000,
+    redoneBy: "0526_codex_account_models",
+  },
+  // 0.0.1-beta.22: the same column as `0517`, a number upstream then gave to `run_foreign_key_indexes`.
+  {
+    tag: "0517_codex_account_models",
+    hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
+    createdAt: 1798014406786,
+    redoneBy: "0526_codex_account_models",
+  },
+] as const;
+
+/**
+ * The retired fork migrations `applied` holds and this build may let go: the same file (hash and date) and the
+ * migration redoing it among `known`. A build without that one keeps the record, so the guard still refuses it.
+ */
+export function retiredForkMigrations(applied: AppliedMigration[], known: KnownMigration[]) {
+  const tags = new Set(known.map((k) => k.tag));
+  return RETIRED_FORK_MIGRATIONS.filter(
+    (r) => tags.has(r.redoneBy) && applied.some((a) => a.hash === r.hash && a.createdAt === r.createdAt),
+  );
+}
+
 /** Boot guard: throws (before anything is migrated) when the database and this build disagree. */
 export async function assertMigrationsMatch(db: Database, migrationsFolder: string) {
-  const problem = checkMigrations(await appliedMigrations(db), knownMigrations(migrationsFolder));
+  const known = knownMigrations(migrationsFolder);
+  // The record of a retired fork migration goes first: its work is redone, after it, by the migration named for it.
+  for (const r of retiredForkMigrations(await appliedMigrations(db), known)) {
+    await db.execute(
+      sql`delete from drizzle.__drizzle_migrations where hash = ${r.hash} and created_at = ${r.createdAt}`,
+    );
+  }
+  const problem = checkMigrations(await appliedMigrations(db), known);
   if (problem) throw new MigrationMismatchError(problem);
 }

@@ -6,12 +6,13 @@ import { Card, CardHeader, Icon, SettingRow, SettingRows } from "@agenteschat/ui
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { LoadingLine } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { ServerUpdatesCard } from "@/components/ServerUpdates";
 import { useServerUpdate } from "@/hooks/useServerUpdate";
+import { Trans } from "@/i18n/Trans";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { useToast } from "@/lib/toast";
 

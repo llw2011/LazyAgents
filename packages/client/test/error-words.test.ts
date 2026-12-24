@@ -10,6 +10,7 @@ import {
   deviceFailure,
   errorText,
   hasWordsFor,
+  loginStartErrorText,
   noAnswer,
   oauthReturnText,
   saveErrorText,
@@ -140,6 +141,23 @@ describe("a computer that couldn't start an AI account's sign-in", () => {
     expect(errorText(t, new ApiError(503, "machine.internal", "spawn /usr/bin/claude ENOENT"))).toBe(
       "common.ourSide {}",
     );
+  });
+  test("a CLI that is missing, couldn't be fetched or gave no link says which, with its name and the computer's", () => {
+    const params = { program: "Codex", computer: "MacBook" };
+    for (const [code, key] of [
+      ["account.cli_missing", "errors.machine.signInCliMissing"],
+      ["account.cli_no_link", "errors.machine.signInNoLink"],
+      ["account.cli_offline", "connectAi.cliFetch.failed.offline"],
+      ["account.cli_hash_mismatch", "connectAi.cliFetch.failed.hash_mismatch"],
+      ["account.cli_no_build", "connectAi.cliFetch.failed.no_build"],
+      ["account.cli_disk_full", "connectAi.cliFetch.failed.disk_full"],
+      ["account.cli_not_fetched", "connectAi.cliFetch.failed.failed"],
+    ] as const) {
+      const said = loginStartErrorText(t, new ApiError(409, code, "x", params), "MacBook");
+      expect(said.split(" ")[0]).toBe(key);
+      expect(said).toContain('"program":"Codex"');
+      expect(said).toContain('"computer":"MacBook"');
+    }
   });
   test("every language has both lines", () => {
     for (const lng of Object.keys(resources)) {
@@ -565,6 +583,8 @@ const PLAIN_LINE = new Set([
   "machine.own_mcp_vault_off",
   // Calls (ADR 0298): the apps offer a call only in a channel or a DM; the rest only the voice service meets, on its
   // own bridge routes.
+  "call.ai",
+  "call.hung_up",
   "call.not_here",
   "call.agent_not_in",
   "call.no_model",
