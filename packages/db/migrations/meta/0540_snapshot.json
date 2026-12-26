@@ -1,5 +1,5 @@
 {
-  "id": "6d4c7b59-0476-4aab-8d08-7bf13397845b",
+  "id": "fb6a3544-48d5-4f90-98c9-3c348944b512",
   "prevId": "d7d95f61-9082-4ac4-ab7d-cd02805eba7d",
   "version": "7",
   "dialect": "postgresql",
@@ -18167,12 +18167,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "codex_models": {
-          "name": "codex_models",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -27029,6 +27023,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "restart": {
+          "name": "restart",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "until": {
           "name": "until",

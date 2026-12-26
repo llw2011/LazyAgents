@@ -122,14 +122,16 @@ describe("product_help: the help pages for agents", () => {
   test("a page keeps the search to it, and links between pages become public addresses", () => {
     const answer = productHelp("Devin sign-in per agent", "en", "cloud", "ai-plans");
     expect(links(answer).every((l) => l?.startsWith("https://agentes.chat/docs/ai-plans#"))).toBe(true);
-    expect(answer).toContain("(https://agentes.chat/docs/workspace-computer)");
+    // Fork: the workspace computer's page is this server's own guide (`docsUrl`), a path with no server given.
+    expect(answer).toContain("(/docs/self-hosting)");
     expect(answer).not.toContain("](/help/");
   });
 
   test("only the pages of the server's edition", () => {
     const cloud = links(productHelp("install the server with Docker", "en", "cloud"));
     expect(cloud.some((l) => l?.includes("/install-on-a-server"))).toBe(false);
-    expect(links(productHelp("install the server with Docker", "en", "selfhost"))[0]).toContain("/install-on-a-server");
+    // Fork: the install page is this server's own guide (`GUIDE_PATH`).
+    expect(links(productHelp("install the server with Docker", "en", "selfhost"))[0]).toContain("/docs/self-hosting");
     expect(links(productHelp("workspace computer", "en", "selfhost", "workspace-computer"))).not.toContain(
       "https://agentes.chat/docs/workspace-computer",
     );
@@ -244,7 +246,7 @@ describe("every agent knows the app it works in", () => {
     expect(answers).toHaveLength(2);
     for (const call of firsts) {
       expect(systemText(call.request.system)).toContain(
-        `on agentes.chat, a workspace where people and AI agents work together. ${PRODUCT_TOUR}`,
+        `on LazyAgents, a workspace where people and AI agents work together. ${PRODUCT_TOUR}`,
       );
       expect(systemText(call.request.system)).toContain("answer from `product_help`");
       expect(call.request.tools?.map((t) => t.name)).toContain("product_help");

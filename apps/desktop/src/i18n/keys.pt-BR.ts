@@ -418,6 +418,13 @@ export const desktopPtBR = {
     appTooOld: "Atualize o app para usar {{host}}.",
   },
   /** "Neste computador" (FirstRun.tsx): the form, getting it ready, and what already runs here. */
+  oldProcessor: {
+    title: "O processador deste {{device}} é antigo demais",
+    server:
+      "O servidor local não roda nele. Se for uma máquina virtual, mude o tipo de processador dela para host e reinicie.",
+    agents:
+      "Os agentes não conseguem trabalhar neste {{device}}. Se for uma máquina virtual, mude o tipo de processador dela para host e reinicie.",
+  },
   here: {
     title: "Vamos preparar este {{device}}",
     again: "Os dados da instalação anterior estão em {{path}}.",
@@ -476,8 +483,7 @@ export const desktopPtBR = {
     operatorRun: "Dê essa permissão uma vez, no terminal:",
     turnOn: "Ligar",
     copyDetails: "Copiar os detalhes",
-    otherApp:
-      "{{folder}} tem dados de outro app. Use esses dados no LazyAgents ou comece com um banco de dados novo.",
+    otherApp: "{{folder}} tem dados de outro app. Use esses dados no LazyAgents ou comece com um banco de dados novo.",
     keepData: "Usar esses dados",
     foreign: "{{folder}} tem um banco de dados criado por outro app. O LazyAgents não mexe nele.",
     newDatabase: "Começar com um banco de dados novo",

@@ -464,6 +464,15 @@ export const desktopEn = {
     serverTooOld: "{{host}} needs an update. Ask whoever runs it.",
     appTooOld: "Update the app to use {{host}}.",
   },
+  /** This computer's processor lacks what the server here and agents' work need. No new try can help. */
+  oldProcessor: {
+    title: "This {{device}}'s processor is too old",
+    /** "host" is the processor type's name in virtual machine programs (QEMU, Proxmox): keep it as it is. */
+    server:
+      "The local server can't run on it. If this is a virtual machine, set its processor type to host and restart it.",
+    agents:
+      "Agents can't work on this {{device}}. If this is a virtual machine, set its processor type to host and restart it.",
+  },
   here: {
     title: "Let's get this {{device}} ready",
     again: "It ran here before, and its data is still in {{path}}.",
@@ -925,8 +934,7 @@ export const desktopEn = {
     commandsDesc: "Tests, builds and other Terminal commands. Each one shows in Activity.",
     commandsWarn: "Commands can reach the rest of this {{device}}, not only the allowed folders.",
     commandsWarnOrgs: "Commands can reach the rest of this {{device}}, other workspaces' folders included.",
-    commandsWarnHere:
-      "Commands run as you and can reach the rest of this {{device}}, LazyAgents's own data included.",
+    commandsWarnHere: "Commands run as you and can reach the rest of this {{device}}, LazyAgents's own data included.",
     commandsSome: "On only for {{orgs}}. Turn it on for every workspace here.",
     commandsAbout:
       "Tests, builds and other Terminal commands. Each one shows in Activity. Commands run as you. They can read anything you can on this {{device}}, LazyAgents's database and keys included. Turn them on only for workspaces you trust with all of it.",

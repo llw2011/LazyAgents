@@ -149,7 +149,7 @@ which writes `apps/mobile/src/features/me/fork-changes.json`.
 2. At a sync: set `synced` to the upstream commit merged (sha, tag or label, date), add what the merge removes to
    `dropped`, and drop the merged commits from `reviewed`.
 3. Add each new fork-only behaviour to `differences`.
-4. Run `bun scripts/fork/whats-new.ts` again and commit the result. `bun test scripts/fork` fails when the app's copy,
+4. Run `bun scripts/fork/whats-new.ts` again and commit the result. At a release, once more after the release commit, before an APK or OTA is built. `bun test scripts/fork` fails when the app's copy,
    `synced` or a reason is missing.
 
 #### The words (rules since 2026-11-24)

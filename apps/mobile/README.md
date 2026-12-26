@@ -52,13 +52,21 @@ The preview app (never production's, whose build leaves the code out) rings the 
 Firebase's push. Open it in the phone's browser, or `adb shell am start -a android.intent.action.VIEW -d '<link>'`:
 
 - `agentesring://start?after=8`: a ring in 8 seconds, time to lock the phone or leave the app. Also `name`,
-  `workspace`, `kind=agent`, `seconds` (how long it rings), and `org` and `call` (the ids of a call going on, which
-  Answer then joins and Decline refuses; made-up ones otherwise).
+  `workspace`, `kind=agent`, `reason` (why it calls), `seconds` (how long it rings), and `org` and `call` (the ids of a
+  call going on, which Answer then joins and Decline refuses; made-up ones otherwise).
 - `agentesring://over?after=3`: that ring was answered elsewhere.
 - `agentesring://miss?after=3`: that ring was missed.
 
 **Android build** with `screens` (an emulator run's number) and `rings` in `tours` walks them on the emulator, the phone
 in use and locked, and keeps a picture of each moment (`.github/scripts/android-rings.sh`).
+
+### A call without a server
+
+With `pictures` on as well, that run opens the app on the made-up workspace (`apps/mobile/pictures`), whose calls connect
+inside the app: a call's id is its script (`pictures/calls.ts`), and `agenteschat://call/<id>?answer=1` joins one that
+rings. `calls` in `tours` walks one with the app away, swiped away, on another workspace and locked, and fails when a
+heartbeat or the way back is missing (`.github/scripts/android-calls.sh`). `call-sound` walks where one sounds: at the
+ear, with the network gone, through a phone call and once the server stops answering (`.github/scripts/android-call-sound.sh`).
 
 ## iOS on GitHub Actions
 
@@ -140,7 +148,7 @@ Set in the build's environment (the Android and iOS workflows):
 
 | Variable | What | Default |
 | --- | --- | --- |
-| `EXPO_PUBLIC_API_URL` | The default server. **Must be the server's `PUBLIC_URL` host** (see below). | `https://app.agentes.chat` |
+| `EXPO_PUBLIC_API_URL` | The default server. **Must be the server's `PUBLIC_URL` host** (see below). | `https://chat.example.com` |
 | `EAS_PROJECT_ID` | EAS project, for those who build with EAS. | ours (`8514d5b3-…`) |
 | `GOOGLE_SERVICES_JSON` | Path to Firebase's `google-services.json` (the Android workflow writes it from a secret): push on Android (FCM). | none |
 | `ANDROID_VERSION_CODE` | The build's version code (the Android workflow's run). | from the config |

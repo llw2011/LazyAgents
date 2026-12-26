@@ -110,14 +110,14 @@ mkdir -p "$dir/bun-linux-aarch64" && cp "$FAKE_BUN" "$dir/bun-linux-aarch64/bun"
     fake,
     sys,
     env: { PATH: `${fake}:${sys}`, HOME: home, LOG: log, FAKE_BUN: fetched },
-    pinned: path.join(home, ".agentes-runner/runtime/bun"),
+    pinned: path.join(home, ".lazyagents-runner/runtime/bun"),
     install(script: string, args: string[] = []) {
       const r = spawnSync("/bin/sh", ["-s", "--", ...args], {
         input: script,
         encoding: "utf8",
         env: { PATH: `${fake}:${sys}`, HOME: home, LOG: log, FAKE_BUN: fetched },
       });
-      const launcher = path.join(home, ".agentes-runner/bin/agentes-runner");
+      const launcher = path.join(home, ".lazyagents-runner/bin/agentes-runner");
       return {
         status: r.status,
         out: `${r.stdout}${r.stderr}`,
@@ -160,7 +160,7 @@ test("the install script quotes the server URL and is valid sh", () => {
   expect(script).toContain("grep -q '\"token\"'");
   expect(script).toContain("managedBy");
   expect(installScript("https://x.test/it's")).toContain("SERVER='https://x.test/it'\\''s'\n");
-  // The look of every agentes.chat command line, in sh (packages/setup/src/term-sh.ts).
+  // The look of every LazyAgents command line, in sh (packages/setup/src/term-sh.ts).
   expect(script).toContain(`\n${TERM_SH}`);
   if (process.platform !== "win32") {
     const check = spawnSync("sh", ["-n"], { input: script, encoding: "utf8" });
@@ -187,7 +187,7 @@ test.skipIf(process.platform === "win32")(
     expect(r.runtime).toBe(path.join(pc.fake, "bun"));
     expect(r.log).not.toContain("oven-sh");
     expect(r.log).toContain(
-      `${path.join(pc.fake, "bun")} ${pc.home}/.agentes-runner/agentes-runner.mjs pair --server https://x.test`,
+      `${path.join(pc.fake, "bun")} ${pc.home}/.lazyagents-runner/agentes-runner.mjs pair --server https://x.test`,
     );
     pc = fakeComputer({ bun: fakeBun("1.3.1", false), homeBun: fakeBun("1.3.5", true), node: fakeNode("22.12.0") });
     expect(pc.install(matching).runtime).toBe(path.join(pc.home, ".bun/bin/bun"));
@@ -257,10 +257,10 @@ test.skipIf(process.platform === "win32")(
     const pc = fakeComputer({ bun: fakeBun(RUNNER_BUN_VERSION, true) });
     const r = pc.install(installScript("https://x.test"));
     expect(r.status).toBe(0);
-    expect(r.out).toStartWith("agentes.chat connect this computer\n◇  Bun 1.4.4 (");
+    expect(r.out).toStartWith("LazyAgents connect this computer\n◇  Bun 1.4.4 (");
     expect(r.out).toContain("◒  Downloading the runner from https://x.test\n◇  The runner, from https://x.test\n");
     expect(r.out).toContain(
-      `●  To use the agentes-runner command, add it to your PATH:\n     export PATH="${pc.home}/.agentes-runner/bin:$PATH"\n`,
+      `●  To use the agentes-runner command, add it to your PATH:\n     export PATH="${pc.home}/.lazyagents-runner/bin:$PATH"\n`,
     );
     // How long it took, as term.ts's elapsed() writes it.
     expect(r.out).toMatch(/\nDone in \d+s\n$/);
@@ -464,11 +464,11 @@ test.skipIf(process.platform === "win32")(
 
     // Connected as one of the person's computers: its launchd agent stays theirs.
     const paired = fakeComputer({ bun: fakeBun(RUNNER_BUN_VERSION, true) }, "Darwin");
-    mkdirSync(path.join(paired.home, ".agentes-runner"), { recursive: true });
-    writeFileSync(path.join(paired.home, ".agentes-runner/config.json"), '{ "token": "agm_x" }\n');
+    mkdirSync(path.join(paired.home, ".lazyagents-runner"), { recursive: true });
+    writeFileSync(path.join(paired.home, ".lazyagents-runner/config.json"), '{ "token": "agm_x" }\n');
     const refused = paired.install(installScript("https://agentes.test"), ["--host-token-file", token]);
     expect(refused.status).toBe(1);
-    expect(refused.out).toContain("already connected to agentes.chat as a computer");
+    expect(refused.out).toContain("already connected to LazyAgents as a computer");
     expect(refused.log).toBe("");
 
     // Linux as a user other than root: the setup's simple mode, the agents sharing that user (ADR 0153 §5).
@@ -1244,7 +1244,7 @@ test.skipIf(process.platform === "win32")(
     writeFileSync(path.join(paired.at("var"), "config.json"), '{ "mode": "system", "token": "agm_x" }\n');
     const refused = paired.run();
     expect(refused.status).toBe(1);
-    expect(refused.out).toContain("already connected to agentes.chat as a computer");
+    expect(refused.out).toContain("already connected to LazyAgents as a computer");
     expect(refused.log).toBe("");
   },
 );
@@ -1252,22 +1252,22 @@ test.skipIf(process.platform === "win32")(
 test("service files: systemd unit, launchd plist and the Windows task command", () => {
   const launch = {
     runtime: "/usr/bin/node",
-    script: "/home/me/.agentes-runner/agentes-runner.mjs",
-    home: "/home/me/.agentes-runner",
+    script: "/home/me/.lazyagents-runner/agentes-runner.mjs",
+    home: "/home/me/.lazyagents-runner",
   };
   const unit = systemdUnit(launch);
-  expect(unit).toContain('ExecStart="/usr/bin/node" "/home/me/.agentes-runner/agentes-runner.mjs" start');
+  expect(unit).toContain('ExecStart="/usr/bin/node" "/home/me/.lazyagents-runner/agentes-runner.mjs" start');
   expect(unit).toContain("Restart=always");
   expect(unit).toContain("RestartSec=5");
   expect(unit).toContain("RestartPreventExitStatus=0 2 3");
   // Restarting the runner (an update) leaves background tasks running.
   expect(unit).toContain("KillMode=process");
-  expect(unit).toContain('Environment="AGENTES_RUNNER_HOME=/home/me/.agentes-runner"');
+  expect(unit).toContain('Environment="AGENTES_RUNNER_HOME=/home/me/.lazyagents-runner"');
   expect(unit).toContain('Environment="NODE_USE_SYSTEM_CA=1"');
-  expect(unit).toContain("Description=agentes.chat runner (connected computer)");
+  expect(unit).toContain("Description=LazyAgents runner (connected computer)");
   // The server's own computer as a user unit: the setup's simple mode (ADR 0153 §5).
   expect(systemdUnit(launch, ["host", "--server", "http://127.0.0.1:3000"])).toContain(
-    "Description=agentes.chat runner (this server's computer)",
+    "Description=LazyAgents runner (this server's computer)",
   );
   // The install-time PATH, like the plist: tasks find claude, git, node.
   expect(systemdUnit({ ...launch, path: "/home/me/.local/bin:/usr/bin" })).toContain(
@@ -1275,20 +1275,20 @@ test("service files: systemd unit, launchd plist and the Windows task command", 
   );
 
   const plist = launchdPlist({ ...launch, script: "/Users/me/a&b/agentes-runner.mjs" });
-  expect(plist).toContain("<string>chat.agentes.runner</string>");
+  expect(plist).toContain("<string>com.llw.lazyagents.runner</string>");
   expect(plist).toContain("<string>/Users/me/a&amp;b/agentes-runner.mjs</string>");
   expect(plist).toContain("<key>RunAtLoad</key>");
   expect(plist).toContain("<key>NODE_USE_SYSTEM_CA</key>\n    <string>1</string>");
   expect(plist).toContain("<key>AbandonProcessGroup</key>\n  <true/>");
-  expect(plist).toContain("<string>/home/me/.agentes-runner/runner.log</string>");
+  expect(plist).toContain("<string>/home/me/.lazyagents-runner/runner.log</string>");
 
   const win = windowsTaskCommand({
     runtime: "C:\\Program Files\\nodejs\\node.exe",
-    script: "C:\\Users\\me\\.agentes-runner\\agentes-runner.mjs",
-    home: "C:\\Users\\me\\.agentes-runner",
+    script: "C:\\Users\\me\\.lazyagents-runner\\agentes-runner.mjs",
+    home: "C:\\Users\\me\\.lazyagents-runner",
   });
   expect(win.install).toBe(
-    'schtasks /Create /TN agentes-runner /SC ONLOGON /RL LIMITED /F /TR "\\"C:\\Program Files\\nodejs\\node.exe\\" \\"C:\\Users\\me\\.agentes-runner\\agentes-runner.mjs\\" start"',
+    'schtasks /Create /TN agentes-runner /SC ONLOGON /RL LIMITED /F /TR "\\"C:\\Program Files\\nodejs\\node.exe\\" \\"C:\\Users\\me\\.lazyagents-runner\\agentes-runner.mjs\\" start"',
   );
 });
 

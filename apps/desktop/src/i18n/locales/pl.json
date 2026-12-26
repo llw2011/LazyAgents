@@ -420,6 +420,11 @@
     "appTooOld": "Zaktualizuj aplikację, żeby korzystać z {{host}}.",
     "addressHint": "Adres z https albo jego adres Tailscale, który kończy się na .ts.net."
   },
+  "oldProcessor": {
+    "title": "Procesor tego urządzenia ({{device}}) jest za stary",
+    "server": "Serwer lokalny na nim nie działa. Jeśli to maszyna wirtualna, ustaw jej typ procesora na host i uruchom ją ponownie.",
+    "agents": "Agenci nie mogą pracować na tym urządzeniu ({{device}}). Jeśli to maszyna wirtualna, ustaw jej typ procesora na host i uruchom ją ponownie."
+  },
   "here": {
     "title": "Przygotujmy to urządzenie ({{device}})",
     "again": "Działało tu już wcześniej, a jego dane wciąż są w {{path}}.",

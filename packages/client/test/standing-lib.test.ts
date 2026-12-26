@@ -24,6 +24,11 @@ describe("a restriction's line: the words it always had", () => {
     expect(restrictionLine(t, ACCOUNT_BLOCKED, null)).toBe("auth.accountBlocked");
     expect(restrictionLine(t, "org.create_refused", undefined)).toBe("standing.createRefused");
     expect(restrictionLine(t, "budget_exceeded", {})).toBeNull();
+    expect(restrictionLine(t, "drive.link_ended", { reason: "Copyright" })).toBe(
+      'publicLink.ended {"reason":"Copyright"}',
+    );
+    expect(restrictionLine(t, "drive.link_ended", {})).toBe("publicLink.unavailable");
+    expect(restrictionLine(t, "org.agents_paused", {})).toBe("standing.agentsPaused");
   });
 
   test("an ended plan's hold is a billing matter: its own words", () => {

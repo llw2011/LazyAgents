@@ -34,11 +34,9 @@ import {
   type ConnectOutcome,
   type ConnectorConnection,
   checkLabel,
-  connectionHeaders,
   freeLabel,
   freeToolPrefix,
   grantInitialAccess,
-  noteRefusedSignIn,
   OAUTH_STATE_TTL_MS,
   oauthRedirectUri,
   oauthRedirectUris,
@@ -47,8 +45,9 @@ import {
   secretHeaders,
   toolPrefixOf,
   toolPrefixOfConnection,
+  withConnectionHeaders,
 } from "./connections";
-import type { McpCallResult, McpConnect, McpSession, McpTool } from "./mcp";
+import type { McpCallResult, McpConnect, McpSession } from "./mcp";
 import {
   authServerMetadata,
   discoveryFailed,
@@ -82,7 +81,7 @@ import {
   serverUrlShown,
 } from "./presets";
 import { checkRequestHeaders, type RequestHeader } from "./request-headers";
-import { type McpServerInfo, refreshServerIcon } from "./server-icon";
+import { refreshServerIcon } from "./server-icon";
 
 const { connectorConnections, customTools, oauthStates, agentScopes, agents } = schema;
 
@@ -756,9 +755,10 @@ async function liveAccounts(db: Executor, orgId: string, key: string, owner: str
 /** Asks the provider which account a stored connection is (its own credentials) and keeps the answer. */
 async function fillAccount(deps: CustomDeps, c: ConnectorConnection) {
   const spec = presetForServer(c.serverUrl)?.account;
-  if (!spec || !deps.connect) return null;
-  try {
-    const session = await deps.connect(c, await connectionHeaders(deps, c));
+  const { connect } = deps;
+  if (!spec || !connect) return null;
+  return withConnectionHeaders(deps, c, async (headers) => {
+    const session = await connect(c, headers);
     try {
       const account = await askAccount(session, spec);
       if (account) await keepAccount(deps.db, c, account);
@@ -766,10 +766,7 @@ async function fillAccount(deps: CustomDeps, c: ConnectorConnection) {
     } finally {
       await session.close().catch(() => {});
     }
-  } catch (error) {
-    await noteRefusedSignIn(deps.db, c, error);
-    return null;
-  }
+  }).catch(() => null);
 }
 
 /** The provider's name for the account, refreshed; its id only when none was known (a sign-in never changes it). */
@@ -781,6 +778,27 @@ async function keepAccount(db: Database, c: ConnectorConnection, account: Provid
     .set({ accountLabel: account.name, ...(c.accountId ? {} : { accountId: account.id }) })
     .where(eq(connectorConnections.id, c.id));
   caches.connections.delete(`${c.orgId}:active`);
+}
+
+/** What a server says of itself: its tools, name and instructions, and the account its sign-in reaches. */
+async function readServer(deps: CustomDeps, c: ConnectorConnection) {
+  const { connect } = deps;
+  if (!connect) throw new Error("no MCP connect configured");
+  const spec = presetForServer(c.serverUrl)?.account;
+  return withConnectionHeaders(deps, c, async (headers) => {
+    const session = await connect(c, headers);
+    try {
+      const listed = await session.listTools();
+      return {
+        listed,
+        info: session.serverInfo?.() ?? null,
+        instructions: instructionsOf(session),
+        account: listed.some((t) => t.name === spec?.tool) ? await askAccount(session, spec).catch(() => null) : null,
+      };
+    } finally {
+      await session.close().catch(() => {});
+    }
+  });
 }
 
 /** The server couldn't be reached or its tools couldn't be listed; the reason is kept as the server's `toolsError`. */
@@ -799,34 +817,23 @@ export class ToolsUnreadable extends Error {}
  */
 export async function syncCustomTools(deps: CustomDeps, c: ConnectorConnection) {
   const preset = presetForServer(c.serverUrl);
-  let listed: McpTool[];
-  let info: McpServerInfo | null = null;
-  let instructions: string | null = null;
-  let account: ProviderAccount | null = null;
-  try {
-    if (!deps.connect) throw new Error("no MCP connect configured");
-    const session = await deps.connect(c, await connectionHeaders(deps, c));
-    try {
-      listed = await session.listTools();
-      info = session.serverInfo?.() ?? null;
-      instructions = instructionsOf(session);
-      if (listed.some((t) => t.name === preset?.account?.tool)) {
-        account = await askAccount(session, preset?.account).catch(() => null);
-      }
-    } finally {
-      await session.close().catch(() => {});
-    }
-  } catch (error) {
+  const { listed, info, instructions, account } = await readServer(deps, c).catch(async (error: unknown) => {
     const reason = oneLine(error instanceof Error ? error.message : String(error), 200) || "failed";
     deps.log?.warn("custom connector tools unreadable", { orgId: c.orgId, connectionId: c.id, reason });
-    await noteRefusedSignIn(deps.db, c, error);
-    // A connection marked to reconnect keeps its own reason.
+    // A connection marked to reconnect keeps its own reason, and one signed in again meanwhile has none: a Reconnect
+    // changes `updatedAt`, a token refresh doesn't. In milliseconds, as `c` has it: the column keeps microseconds.
     await deps.db
       .update(connectorConnections)
       .set({ lastError: reason })
-      .where(and(eq(connectorConnections.id, c.id), eq(connectorConnections.status, "active")));
+      .where(
+        and(
+          eq(connectorConnections.id, c.id),
+          eq(connectorConnections.status, "active"),
+          sql`date_trunc('milliseconds', ${connectorConnections.updatedAt}) = ${c.updatedAt.toISOString()}::timestamptz`,
+        ),
+      );
     throw new ToolsUnreadable(reason, { cause: error });
-  }
+  });
   if (account) await keepAccount(deps.db, c, account);
   const composio = composioServiceOf(c.serverUrl);
   if (!composio) await seedToolPins(deps.db, c, listed);
@@ -995,7 +1002,7 @@ export async function connectCustomServer(
     });
   // A service through Composio signs in on Composio's page: its address is never fetched.
   if (composioToolkitOf(input.serverUrl.trim())) {
-    if (input.headers?.length) throw signInOnly(input.serverUrl.trim());
+    if (input.headers?.length || input.apiKey?.trim()) throw signInOnly(input.serverUrl.trim());
     return beginComposioConnect(deps, actorId, orgId, { ...input, personal });
   }
   const url = await assertPublicHttpsUrl(input.serverUrl.trim(), deps.resolveHost, { localMcp: true });

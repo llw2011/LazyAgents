@@ -962,10 +962,8 @@ export function machineAppRoutes(deps: AppDeps) {
       const userId = c.get("user").id;
       const limited = await cliLimited(c, userId, "check");
       if (limited) return limited;
-      return c.json(
-        await checkMachineClis({ db, pubsub, hub: hub() }, userId, orgId, machineId),
-        200,
-      );
+      const { tool } = c.req.valid("query");
+      return c.json(await checkMachineClis({ db, pubsub, hub: hub() }, userId, orgId, machineId, tool), 200);
     },
   );
 

@@ -233,7 +233,8 @@ Usage: AGENTES_INSTALL_SETUP=/path/to/packages/setup/dist/index.js sh install.sh
   --dir <folder>      Where LazyAgents lives: /opt/agentes as root, ~/agentes otherwise.
   --yes               Start or install Docker without asking first: on Linux with Docker's own
                       script; on a Mac the Docker Desktop, OrbStack or Colima it finds, or
-                      Colima with Homebrew.
+                      Colima with Homebrew. On Linux with apt, also install unzip if Bun needs it and
+                      Python 3 is missing.
   --plan              Print what it would do, and do nothing (--dry-run too). Not the setup's
                       plan: stop the setup at its first question (Ctrl-C), then run the setup
                       command this printed again with --dry-run (with sudo if this ran itself
@@ -593,10 +594,17 @@ get_bun() {
   fetch "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-$BUN_TARGET.zip" "$WORK/bun.zip" \
     "Downloading Bun $BUN_VERSION"
   verify "$WORK/bun.zip" "$BUN_SHA256"
-  if [ "$PLAN" = 1 ] || command -v unzip >/dev/null 2>&1; then
+  if command -v unzip >/dev/null 2>&1; then
     run unzip -q -o "$WORK/bun.zip" -d "$WORK"
   elif command -v python3 >/dev/null 2>&1; then
     run python3 -m zipfile -e "$WORK/bun.zip" "$WORK"
+  elif [ "$OS" = Linux ] && [ "$IS_ROOT" = 1 ] && command -v apt-get >/dev/null 2>&1; then
+    agree "Unpacking Bun needs unzip. Install it now with apt?" \
+      "Unpacking Bun needs unzip or python3, and this computer has neither." \
+      "Pass --yes to install unzip, or install it yourself and run this again."
+    run apt-get -qq -o DPkg::Lock::Timeout=600 update
+    run apt-get -qq -o DPkg::Lock::Timeout=600 install -y --no-remove --no-install-recommends unzip
+    run unzip -q -o "$WORK/bun.zip" -d "$WORK"
   else
     die "Unpacking Bun needs unzip or python3, and this computer has neither." \
       "Install unzip (apt-get install unzip, say) and run this again."

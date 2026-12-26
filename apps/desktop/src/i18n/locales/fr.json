@@ -417,6 +417,11 @@
     "appTooOld": "Mettez l'app à jour pour utiliser {{host}}.",
     "addressHint": "Une adresse en https, ou son adresse Tailscale, qui se termine par .ts.net."
   },
+  "oldProcessor": {
+    "title": "Le processeur de ce {{device}} est trop ancien",
+    "server": "Le serveur local ne peut pas y fonctionner. Si c'est une machine virtuelle, réglez son type de processeur sur host et redémarrez-la.",
+    "agents": "Les agents ne peuvent pas travailler sur ce {{device}}. Si c'est une machine virtuelle, réglez son type de processeur sur host et redémarrez-la."
+  },
   "here": {
     "title": "Préparons ce {{device}}",
     "again": "Il a déjà tourné ici, et ses données sont toujours dans {{path}}.",

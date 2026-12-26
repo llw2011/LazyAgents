@@ -81,6 +81,7 @@ import type {
   AgentSkill,
   AgentStatus,
   AgentStyle,
+  AgentsPause,
   AgentUsage,
   AiAccounts,
   AiStatus,
@@ -222,6 +223,7 @@ import type {
   MessageCard,
   MessageCards,
   MessagePin,
+  MessageVersion,
   Mission,
   MissionBrain,
   MissionCommand,
@@ -509,6 +511,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       taskSteps: (orgId, runId) => request<TaskSteps>(`${org(orgId)}/task-manager/${enc(runId)}/steps`),
       continueTasks: (orgId, runIds) =>
         request<{ continued: number }>(`${org(orgId)}/task-manager/continue`, { json: { runIds } }),
+      pauseAgents: (orgId) => request<{ paused: AgentsPause | null }>(`${org(orgId)}/agents-pause`, { json: {} }),
+      resumeAgents: (orgId) => request<{ resumed: number }>(`${org(orgId)}/agents-pause`, { method: "DELETE" }),
     },
     mail: {
       providers: (orgId) => request<MailProviders>(`${org(orgId)}/mail/providers`),
@@ -660,6 +664,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       heldText: (orgId, agentId, threadId, itemId) =>
         request<{ text: string }>(
           `${org(orgId)}/agents/${enc(agentId)}/email/threads/${enc(threadId)}/items/${enc(itemId)}/text`,
+        ),
+      file: (orgId, agentId, threadId, itemId, n) =>
+        files.bytes(
+          `${org(orgId)}/agents/${enc(agentId)}/email/threads/${enc(threadId)}/items/${enc(itemId)}/files/${n}`,
         ),
       release: (orgId, agentId, threadId, itemId) =>
         request<AgentEmailConversation>(
@@ -1305,6 +1313,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         request<{ canceled: number; skipped: number }>(`${org(orgId)}/agents/${enc(agentId)}/usage-queue/cancel`, {
           method: "POST",
         }),
+      retryUsageQueue: (orgId, agentId) =>
+        request<{ resumed: number }>(`${org(orgId)}/agents/${enc(agentId)}/usage-queue/retry`, { method: "POST" }),
       importFromGithub: (orgId, url) =>
         request<{ files: { path: string; text: string }[]; skipped?: string[] }>(`${org(orgId)}/agent-imports/github`, {
           json: { url },
@@ -1394,6 +1404,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
         if (input.note) form.append("note", input.note);
         return files.upload<ImportedFile>(`${org(orgId)}/imports/files`, form);
       },
+      exportZip: async (orgId) => {
+        const path = `${org(orgId)}/export/zip`;
+        return { ...(await request<{ name: string }>(`${path}?check=1`)), url: `${base}${path}` };
+      },
       exportUrl: (orgId) => `${base}${org(orgId)}/export`,
     },
     firstAgents: {
@@ -1451,6 +1465,14 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       idRef: (orgId, id) => request<IdRef>(`${org(orgId)}/refs/${enc(id)}`),
       update: (orgId, channelId, input) =>
         request<Channel>(`${org(orgId)}/channels/${enc(channelId)}`, { method: "PATCH", json: input }),
+      editMessage: (orgId, messageId, body) =>
+        request<Message>(`${org(orgId)}/messages/${enc(messageId)}`, { method: "PATCH", json: { body } }),
+      deleteMessage: (orgId, messageId) =>
+        request<void>(`${org(orgId)}/messages/${enc(messageId)}`, { method: "DELETE" }),
+      restoreMessage: (orgId, messageId) =>
+        request<Message>(`${org(orgId)}/messages/${enc(messageId)}/restore`, { json: {} }),
+      messageVersions: async (orgId, messageId) =>
+        (await request<{ versions: MessageVersion[] }>(`${org(orgId)}/messages/${enc(messageId)}/versions`)).versions,
       reactions: async (orgId, messageId) =>
         (await request<{ reactions: ReactionCount[] }>(`${org(orgId)}/messages/${enc(messageId)}/reactions`)).reactions,
       react: async (orgId, messageId, reaction) =>
@@ -1469,6 +1491,10 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       correct: async (orgId, messageId, body) => {
         await request<unknown>(`${org(orgId)}/messages/${enc(messageId)}/correction`, { json: { body } });
       },
+      summary: (orgId, channelId, threadId) =>
+        request<{ text: string; agentId: string | null }>(`${org(orgId)}/channels/${enc(channelId)}/summary`, {
+          json: { threadId },
+        }),
       answerNow: (orgId, messageId) =>
         request<{ runs: { agentId: string; runId: string }[] }>(`${org(orgId)}/messages/${enc(messageId)}/answer-now`, {
           json: {},
@@ -1546,6 +1572,8 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
             ...(always === "everyone" ? { everyone: true } : always ? { always: true } : {}),
             ...(via ? { via } : {}),
             ...(read ? { read: true } : {}),
+            // A request's title names the files its email carries (`approvalTitle`).
+            files: true,
           },
         }),
       refuse: (orgId, id, reason, via) =>
@@ -1555,9 +1583,13 @@ export function createHttpApi(options: TransportOptions = {}): HttpApi {
       cancel: (orgId, id) => request<Approval>(`${org(orgId)}/approvals/${enc(id)}/cancel`, { json: {} }),
       runNow: (orgId, id) => request<Approval>(`${org(orgId)}/approvals/${enc(id)}/run-now`, { json: {} }),
       decideMany: (orgId, input) =>
-        request<{ approvals: Approval[]; skipped: string[] }>(`${org(orgId)}/approvals/decide`, { json: input }),
+        request<{ approvals: Approval[]; skipped: string[] }>(`${org(orgId)}/approvals/decide`, {
+          json: { ...input, files: true },
+        }),
       rules: async (orgId, agentId) =>
         (await request<{ rules: ApprovalRule[] }>(`${org(orgId)}/agents/${enc(agentId)}/approval-rules`)).rules,
+      addRule: (orgId, agentId, input) =>
+        request<void>(`${org(orgId)}/agents/${enc(agentId)}/approval-rules`, { json: input }),
       removeRule: (orgId, agentId, ruleId) =>
         request<void>(`${org(orgId)}/agents/${enc(agentId)}/approval-rules/${enc(ruleId)}`, { method: "DELETE" }),
       covers: (orgId) => request<ApprovalCovers>(`${org(orgId)}/me/approval-cover`),

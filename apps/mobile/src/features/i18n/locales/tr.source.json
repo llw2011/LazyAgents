@@ -2426,6 +2426,9 @@
       "other": "{{model}} left {{plan}}. {{names}} is using {{runs}} for now"
     }
   },
+  "activity.kind.plan_near_limit": {
+    "value": "{{plan}} used {{percent}}% of its limit"
+  },
   "activity.kind.audience_narrowed": {
     "value": {
       "one": "Only you can talk to {{names}} now: someone else's plan left it",
@@ -7820,7 +7823,7 @@
     "value": "{{plan}} · {{computer}}"
   },
   "aiHub.noOrder": {
-    "value": "With two accounts of the same AI on one computer, their order shows here."
+    "value": "With two accounts on one computer, their order shows here."
   },
   "aiHub.keyFallback": {
     "value": "Go on with the API key when every plan is at its limit"
@@ -8122,8 +8125,20 @@
   "phoneCall.cameraOff": {
     "value": "Stop camera"
   },
+  "phoneCall.microphone": {
+    "value": "Microphone"
+  },
+  "phoneCall.camera": {
+    "value": "Camera"
+  },
   "phoneCall.speaker": {
     "value": "Speaker"
+  },
+  "phoneCall.earpiece": {
+    "value": "Phone"
+  },
+  "phoneCall.headphones": {
+    "value": "Headphones"
   },
   "phoneCall.more": {
     "value": "More"
@@ -8148,6 +8163,12 @@
   },
   "phoneCall.speaking": {
     "value": "{{name}} is speaking"
+  },
+  "phoneCall.thinking": {
+    "value": "{{name}} is thinking"
+  },
+  "phoneCall.otherCall": {
+    "value": "You're on another call"
   },
   "phoneCall.chip.thinking": {
     "value": "Thinking"

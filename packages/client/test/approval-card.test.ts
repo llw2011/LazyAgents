@@ -3,10 +3,12 @@ import { resources } from "@agenteschat/i18n";
 import i18next, { type TFunction } from "i18next";
 import type { Approval } from "../src/index";
 import {
+  approvalPhase,
   approveAllByAgent,
   approveAllScope,
   approveAlwaysAlso,
   approveAlwaysKinds,
+  approvedAlone,
   decidedRuns,
   digestCounts,
   digestGroups,
@@ -154,6 +156,28 @@ test("'Aprovar todos' per agent: each agent with two or more requests this perso
   expect(approveAllByAgent([ask("a1"), ask("a2", { expiresAt: new Date(NOW - 1).toISOString() })], NOW)).toEqual([]);
 });
 
+test("the line of all an agent's requests leaves out an email with files, which it doesn't name", () => {
+  const letter = {
+    ...{ verb: "send" as const, mailbox: "Ana", provider: null, original: null },
+    ...{ from: "ana@example.com", to: ["bia@example.com"], cc: [], bcc: [], subject: "Hello", body: "" },
+  };
+  const files = [{ id: null, version: null, name: "salaries.txt", size: 3 }];
+  const list = [ask("a", { email: letter }), ask("b"), ask("c", { email: { ...letter, files } })];
+  expect(approveAllByAgent(list, NOW).map((g) => [g.items.map((a) => a.id), g.ids])).toEqual([
+    [
+      ["a", "b"],
+      ["a", "b"],
+    ],
+  ]);
+});
+
+test("a command that takes a certificate is approved by itself, never with others", () => {
+  const signs = ask("b", { tool: "run_code", title: "Use the certificate ACME_SIGNING" });
+  const runs = ask("c", { tool: "run_code", title: "Run bash code with ACME_API_KEY" });
+  expect(approveAllScope([ask("a"), signs, runs], NOW)).toEqual({ ids: ["a", "c"], waiting: 3, blocked: 0 });
+  expect([signs, runs].map(approvedAlone)).toEqual([true, false]);
+});
+
 test("one to read first is left out of approving several, and nobody else is named for it", () => {
   const items = [ask("a"), ask("b", { readFirst: true }), ask("c", { canDecide: false })];
   expect(approveAllScope(items, NOW)).toEqual({ ids: ["a"], waiting: 3, blocked: 1 });
@@ -228,4 +252,11 @@ test("one to read first is approved with no other: not by Always approve on its 
   if (!first) throw new Error("no request");
   expect(approveAlwaysAlso(items, first)).toEqual(["b"]);
   expect(ids(digestGroups(items, NOW).routine)).toEqual(["a", "b"]);
+});
+
+test("approved while every agent is paused, a request waits its turn: neither running nor, later, done", () => {
+  const approved = ask("a", { status: "approved", decidedAt: new Date(NOW).toISOString() });
+  expect(approvalPhase(approved, NOW)).toBe("running");
+  const held = { ...approved, agentsPaused: true as const };
+  expect([NOW, NOW + 60 * 60_000].map((at) => approvalPhase(held, at))).toEqual(["queued", "queued"]);
 });

@@ -63,6 +63,8 @@ agent that takes this project over keeps the record of how it parts from upstrea
    (what and why), and drops the merged commits from `reviewed`.
 3. **A new fork-only behaviour** (one upstream doesn't have) goes under `differences`.
 4. Run `bun scripts/fork/whats-new.ts` again and commit the `apps/mobile/src/features/me/fork-changes.json` it writes.
+   At a release, run it once more after the release commit, before any APK or OTA is built, so the phone's What's new
+   lists that release and every merge in it.
 5. `bun test scripts/fork` holds this: the app's copy must match `upstream.json`, `synced` must be the commit the
    newest upstream sync merged, and no upstream commit not merged may be left without a reason.
 

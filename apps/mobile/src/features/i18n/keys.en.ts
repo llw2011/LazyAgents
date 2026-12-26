@@ -1117,6 +1117,8 @@ export const featureKeysEn = {
       /** An agent's model left its plan's list (`plan_model_dropped`): `runs` the model it uses now. */
       plan_model_dropped_one: "{{model}} left {{plan}}. {{names}} is using {{runs}} for now",
       plan_model_dropped_other: "{{model}} left {{plan}}. {{names}} is using {{runs}} for now",
+      /** A plan almost at its weekly or monthly limit (`plan_near_limit`). */
+      plan_near_limit: "{{plan}} used {{percent}}% of its limit",
       /** Someone else's plan left the agent (`audience_narrowed`): its owner's own plan answers only them. */
       audience_narrowed_one: "Only you can talk to {{names}} now: someone else's plan left it",
       audience_narrowed_other: "Only you can talk to {{names}} now: someone else's plan left them",
@@ -3623,7 +3625,7 @@ export const featureKeysEn = {
     skipped: "skipped",
     /** The order's group of a computer: its maker and the computer ("Claude · Walter's MacBook"). */
     orderGroup: "{{plan}} · {{computer}}",
-    noOrder: "With two accounts of the same AI on one computer, their order shows here.",
+    noOrder: "With two accounts on one computer, their order shows here.",
     keyFallback: "Go on with the API key when every plan is at its limit",
     keyFallbackHint:
       "After the last account, agents go on with the workspace's API key, which is paid per use. Missions never move to the key.",
@@ -3785,7 +3787,14 @@ export const featureKeysEn = {
     unmute: "Unmute",
     cameraOn: "Camera",
     cameraOff: "Stop camera",
+    /** A call's switches: the thing's name whether it is on or off. The microphone here, never the other person's sound. */
+    microphone: "Microphone",
+    camera: "Camera",
+    /** The loudspeaker, as the phone's own calls name it. */
     speaker: "Speaker",
+    /** In the list of what the call can sound through: the phone held to the ear, and headphones by a wire. */
+    earpiece: "Phone",
+    headphones: "Headphones",
     more: "More",
     leave: "Leave",
     captionsOn: "Show captions",
@@ -3795,6 +3804,9 @@ export const featureKeysEn = {
     inviteTitle: "Invite to the call",
     you: "You",
     speaking: "{{name}} is speaking",
+    thinking: "{{name}} is thinking",
+    /** The phone's own call came in: this one waits, its microphone off. */
+    otherCall: "You're on another call",
     chip: {
       thinking: "Thinking",
       working: "Working",

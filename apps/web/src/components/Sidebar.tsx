@@ -542,6 +542,7 @@ export const Sidebar = memo(function Sidebar() {
           waitingFor={waitingFor.get(a.id)}
           noInternet={noInternet.get(a.id)}
           live={busy.has(a.id) || waits.has(a.id) || waitingFor.has(a.id) || noInternet.has(a.id) || unread > 0}
+          waitsOnMe={waitsOnMe.has(a.id)}
           dm={dm}
           onPrefetch={() => prefetchAgentDm(a.id)}
           onOpen={() => markOpen(dm?.channelId ?? a.id)}
@@ -738,7 +739,6 @@ export const Sidebar = memo(function Sidebar() {
           )}
           {dir.loading && team.length === 0 && <SidebarSkeleton count={2} avatar label={t("common.loadingList")} />}
           {ownAgents.top.map((a) => agentRow(a))}
-          {ownAgents.top.length > 0 && ownAgents.rest.length > 0 && <hr className="sidebar__pins-end" />}
           {ownAgents.rest.map((a) => agentRow(a))}
           {createAgentItem.length > 0 &&
             (rail ? <CreateAgentTile onOpen={newAgent} /> : <NewAgentRow onOpen={newAgent} />)}
@@ -1745,14 +1745,10 @@ function useChannelSections({
       </div>,
     );
   };
-  /** Canais' own rows: a personal workspace's favorite conversations on top, a thin line, the rest. */
+  /** Canais' own rows: a personal workspace's favorite conversations on top, then the rest, evenly spaced. */
   const looseRows = () => {
     const { top, rest } = splitPinned(loose, pinned, (c) => c.id);
-    return [
-      ...top.map((c) => row(c, { top: true })),
-      ...(top.length && rest.length ? [<hr key="pins-end" className="sidebar__pins-end" />] : []),
-      ...rest.map((c) => row(c)),
-    ];
+    return [...top.map((c) => row(c, { top: true })), ...rest.map((c) => row(c))];
   };
   const stepSection = (id: string, delta: -1 | 1) =>
     save((now) => moveSectionBy(now, id, delta, (other) => shown.some((s) => s.id === other)));
@@ -2101,6 +2097,7 @@ function AgentRow({
   waitingFor,
   noInternet,
   live,
+  waitsOnMe,
   dm,
   onPrefetch,
   onOpen,
@@ -2117,6 +2114,8 @@ function AgentRow({
   /** Its computer has no internet now (`noInternetAgents`). */
   noInternet?: "offline" | "reconnecting";
   live?: boolean;
+  /** It waits on me: a closed section keeps its row in sight. */
+  waitsOnMe?: boolean;
   /** Its own DM, for its last message and any return scheduled here. */
   dm?: DirectMessage;
   onPrefetch: () => void;
@@ -2226,6 +2225,7 @@ function AgentRow({
       className="sidebar__row"
       data-agent-row={a.id}
       data-live={live || work?.state === "later" || undefined}
+      data-waits-on-me={waitsOnMe || undefined}
       data-acts={edits ? 1 : undefined}
       {...arrival}
     >

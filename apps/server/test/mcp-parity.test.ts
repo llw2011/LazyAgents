@@ -36,6 +36,7 @@ const COVERED: Record<string, string> = {
   "DELETE /agents/:agentId": "agent_lifecycle.archive",
   "POST /agents/:agentId/archive": "agent_lifecycle.archive",
   "POST /agents/:agentId/usage-queue/cancel": "agent_lifecycle.cancel_usage_queue",
+  "POST /agents/:agentId/usage-queue/retry": "agent_lifecycle.retry_usage_queue",
   "PATCH /agents/:agentId/setup": "agent_lifecycle.close_setup",
   "POST /runs/:runId/continue": "agent_lifecycle.continue_run",
   "POST /agent-setup": "agent_lifecycle.copy_setup",
@@ -401,9 +402,13 @@ const COVERED: Record<string, string> = {
 const AGENT_PACKAGES = "only the sender can decide on the package in Lodi's preview (ADR 0301)";
 const ANALYTICS = "the person's consent to the app's own analytics, given in the app";
 const APPS_AND_TOKENS = "an app could mint itself more access or outlive its revocation";
+const APPROVED_AHEAD =
+  "an app approves for good what an agent asked for; before anything was asked, that is the person's own press in the app";
 const AT_THE_DEVICE = "needs the person at the screen or the device";
 const WORK_DESTINATION = "the requester chooses where work continues on the progress card in chat (ADR 0121)";
 const WORKSPACE_SWITCH = "the workspace's own CAPTCHA switch and cancellation controls, not a general agent action";
+const AGENTS_PAUSE =
+  "an admin's own switch over every agent, pressed in the task manager: no program or agent stops or starts them all (ADR 0340)";
 const BILLING = "payment and plan changes stay on the billing pages; workspace_admin billing_link opens them";
 const CODING =
   "a connected coding app can read a task, but choosing a destination and directly steering its sessions stay in chat (ADR 0320)";
@@ -426,6 +431,7 @@ const PROVIDER_CONSENT = "the provider's own consent page; the MCP returns the s
 const PUBLIC_LINK = "a person must confirm and manage public Drive access in the app (ADR 0300)";
 const SCREENS = "state of the app's own screens";
 const SEALED = "the secret is sealed in the person's browser";
+const OWN_SUMMARY = "an AI app reads the conversation (read_conversation) and sums it up itself";
 const WIKI_GIT_SYNC =
   "a manager controls publication to the repository and reviews competing versions in the app (ADR 0319)";
 const GAP_AGENT_STEPS = "not in the MCP yet: these agent proposal, memory and run steps";
@@ -435,7 +441,8 @@ const GAP_DASHBOARDS = "not in the MCP yet: dashboards and their widgets";
 const GAP_ENDPOINTS = "not in the MCP yet: a custom endpoint's model list and its copies";
 const GAP_FEEDBACK = "not in the MCP yet: feedback to agentes.chat";
 const GAP_IMPORTS = "not in the MCP yet: imports from other tools";
-const GAP_MESSAGE_STEPS = "not in the MCP yet: answer-now, follow-up cancel and GitHub answers on a message";
+const GAP_MESSAGE_STEPS =
+  "not in the MCP yet: edit, delete and restore, answer-now, follow-up cancel and GitHub answers on a message";
 const GAP_MISSIONS = "not in the MCP yet: missions";
 const GAP_PROPOSALS = "not in the MCP yet: memory and autonomy proposals";
 const GAP_STEP = "not in the MCP yet: this step";
@@ -444,6 +451,11 @@ const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
+  // LazyAgents fork (FORK.md): the server's own update and voice settings, set from the app's Settings page by a person.
+  "POST /api/app/server-updates": "Settings > Server updates, a person's choice",
+  "PUT /api/app/tts-config": "voice settings, a person's choice",
+  "DELETE /api/app/tts-config": "voice settings, a person's choice",
+  "PUT /voice-reply-model": "voice settings, a person's choice",
   // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with file_upload.
   "POST /uploads": "bytes from a device, in parts",
   "POST /uploads/:uploadId/links": "bytes from a device, in parts",
@@ -451,6 +463,9 @@ const APP_ONLY: Record<string, string> = {
   "POST /uploads/:uploadId/finish": "bytes from a device, in parts",
   "DELETE /uploads/:uploadId": "bytes from a device, in parts",
   "POST /runs/:runId/work-thread": WORK_DESTINATION,
+  "POST /agents-pause": AGENTS_PAUSE,
+  "DELETE /agents-pause": AGENTS_PAUSE,
+  "POST /channels/:channelId/summary": OWN_SUMMARY,
   "PUT /captcha": WORKSPACE_SWITCH,
   "POST /captcha/:attemptId/cancel": WORKSPACE_SWITCH,
   // AGENT_PACKAGES
@@ -464,18 +479,13 @@ const APP_ONLY: Record<string, string> = {
   "POST /agents/:agentId/email/threads/:threadId/items/:itemId/release": AGENT_MAILBOX,
   // ANALYTICS
   "POST /api/app/client-vitals": ANALYTICS,
-  "PUT /api/app/me/product-analytics": ANALYTICS,
-  "POST /api/app/t/b": ANALYTICS,
-  "POST /api/app/t/ce": ANALYTICS,
-  "POST /api/app/t/e": ANALYTICS,
-  "POST /api/app/t/h": ANALYTICS,
-  "POST /api/app/t/i": ANALYTICS,
   // APPS_AND_TOKENS
   "POST /api/app/authorize/:req": APPS_AND_TOKENS,
   "DELETE /apps/:grantId": APPS_AND_TOKENS,
   "POST /tokens": APPS_AND_TOKENS,
   "DELETE /tokens/:grantId": APPS_AND_TOKENS,
   // CODING
+  "POST /agents/:agentId/approval-rules": APPROVED_AHEAD,
   "PUT /agents/:agentId/coding": CODING,
   "POST /agents/:agentId/coding/projects": CODING,
   "POST /coding-tasks/:id": CODING,
@@ -576,7 +586,6 @@ const APP_ONLY: Record<string, string> = {
   "PUT /api/app/speech-key": INSTALL_LEVEL,
   "DELETE /api/app/speech-local": INSTALL_LEVEL,
   "PUT /api/app/speech-local": INSTALL_LEVEL,
-  "PUT /api/app/telemetry": INSTALL_LEVEL,
   // MEASUREMENT
   "PUT /artifacts/:artifactId/wave": MEASUREMENT,
   // NOT_MEMBER
@@ -698,13 +707,14 @@ const APP_ONLY: Record<string, string> = {
   "POST /api/app/feedback/files": GAP_FEEDBACK,
   "DELETE /api/app/feedback/files/:fileId": GAP_FEEDBACK,
   "POST /api/app/feedback/offers/:messageId": GAP_FEEDBACK,
-  "POST /api/app/problem-reports/preview": GAP_FEEDBACK,
-  "POST /api/app/problem-reports/send": GAP_FEEDBACK,
   // GAP_IMPORTS
   "POST /agent-imports/github": GAP_IMPORTS,
   "POST /imports": GAP_IMPORTS,
   "POST /imports/files": GAP_IMPORTS,
   // GAP_MESSAGE_STEPS
+  "PATCH /messages/:messageId": GAP_MESSAGE_STEPS,
+  "DELETE /messages/:messageId": GAP_MESSAGE_STEPS,
+  "POST /messages/:messageId/restore": GAP_MESSAGE_STEPS,
   "POST /messages/:messageId/answer-now": GAP_MESSAGE_STEPS,
   "POST /messages/:messageId/cancel-follow-up": GAP_MESSAGE_STEPS,
   "POST /messages/:messageId/github-answer": GAP_MESSAGE_STEPS,

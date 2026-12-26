@@ -6,7 +6,7 @@
  * Try again (stopped by the person, the line says until when and Start sits at the row's end). An update that went
  * back is a note after it, until dismissed. Whether the phone and the team reach it is an essential (the note above).
  */
-import { Button, Icon } from "@agenteschat/ui";
+import { Button, Icon, InfoHint } from "@agenteschat/ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../../app";
@@ -64,6 +64,7 @@ export function HereCard({
   const running = local.phase === "running" || state.busy;
   // Stopped by the person, the line already says until when: Start at the row's end, nothing under it.
   const detail = banner === "failing" ? "failing" : banner === "stopped" && !local.held ? "stopped" : null;
+  const tooOld = detail === "failing" && local.oldProcessor;
   const line = local.held
     ? local.heldUntil
       ? t("desktop.server.stoppedUntil", { time: clock(new Date(local.heldUntil).toISOString(), i18n.language) })
@@ -92,9 +93,12 @@ export function HereCard({
             {/* The light running across the words is their colour: a tone on top would hide it. */}
             <small
               data-tone={local.held ? "warn" : state.busy ? undefined : state.tone}
-              className={state.busy && !local.held ? "dk-shimmer" : undefined}
+              className={state.busy && !local.held ? "dk-shimmer" : tooOld ? "ac-hintline" : undefined}
             >
               {line}
+              {tooOld && (
+                <InfoHint name={t("common.about", { label: line })}>{t("desktop.oldProcessor.server")}</InfoHint>
+              )}
             </small>
           </span>
           <span className="ac-acts dk-trayhere__end">
@@ -183,15 +187,17 @@ export function HereCard({
               <Button size="sm" onClick={() => void host.revealFolder(logsFolder(local.dir)).catch(failed)}>
                 {t("desktop.server.showLogs")}
               </Button>
-              <Button
-                size="sm"
-                variant={strong ? "primary" : "default"}
-                icon="refresh"
-                loading={busy}
-                onClick={act(() => host.startLocalServer())}
-              >
-                {t("desktop.common.retry")}
-              </Button>
+              {!tooOld && (
+                <Button
+                  size="sm"
+                  variant={strong ? "primary" : "default"}
+                  icon="refresh"
+                  loading={busy}
+                  onClick={act(() => host.startLocalServer())}
+                >
+                  {t("desktop.common.retry")}
+                </Button>
+              )}
             </div>
           </div>
         )}

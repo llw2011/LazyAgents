@@ -1,5 +1,6 @@
 import { and, asc, type Database, type Executor, eq, inArray, isNotNull, isNull, or, schema } from "@agenteschat/db";
 import { getAgent } from "./agents";
+import { decidesAgentApprovals, keepAgentRule } from "./approval-rules";
 import { managesAgent, ownsAgent, REACH_COLUMNS } from "./audience";
 import { recordAudit } from "./audit";
 import {
@@ -11,15 +12,15 @@ import {
   PERSONAL_BROWSER,
 } from "./browser/types";
 import { caches } from "./cache";
-import { CONNECTOR_CATALOG } from "./connectors/catalog";
+import { CONNECTOR_CATALOG, catalogToolName, fullToolScope, rememberedVerb } from "./connectors/catalog";
 import { connectorGrantValidator, toolPrefixOfConnection } from "./connectors/connections";
-import { classifiedTools, customScope, isCustom, type ToolAccess } from "./connectors/custom";
+import { COMPOSIO_EXECUTOR, classifiedTools, customScope, isCustom, type ToolAccess } from "./connectors/custom";
 import { exposedToolName } from "./connectors/mcp";
 import { auditLabel, othersLabel, othersPersonal, seesOthersOnAgent } from "./connectors/personal";
 import { activeService } from "./connectors/transport";
 import { sha256 } from "./crypto";
 import { APPS_TOOLS } from "./desktop/person-apps";
-import { ForbiddenError, NotFoundError, ValidationError } from "./errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { requirePermission } from "./organizations";
 import { place } from "./places";
 import { isRightHand, isRightHandId, RIGHT_HAND_COMPUTER_GRANTS, RIGHT_HAND_GRANTS } from "./right-hand";
@@ -32,6 +33,7 @@ import {
   freshGrantedKeys,
   grantedScopeKeys,
   grantKey,
+  grantRows,
   holdsConnection,
   impliedByWrite,
   isAllowed,
@@ -210,6 +212,11 @@ export interface AccessTool {
   sensitive: boolean;
   /** Only reads (built-in `:read` scopes, MCP `readOnlyHint` or classified as read, catalog read scopes). */
   readOnly: boolean;
+  /**
+   * The name an "Aprovar sempre" rule keeps this tool by, as the gateway reads it (`rememberKinds`). Absent: it never
+   * asks, or it runs other actions and is kept by each of them, so there is nothing to approve ahead of its card.
+   */
+  rule?: string;
   state: AccessState;
 }
 
@@ -362,7 +369,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
   link_to_wiki: { label: "Link wiki pages", description: "Links a page to others when someone asks." },
   vault_list: {
     label: "Look in the Vault",
-    description: "Lists the logins, keys and contacts shared with the agent, never a password or a key.",
+    description: "Lists the logins, keys, certificates and contacts shared with the agent, never a password or a key.",
   },
   vault_save: {
     label: "Save to the Vault",
@@ -467,7 +474,7 @@ const humanize = (name: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-type CatalogTool = { name: string; label: string; description: string; sensitive: boolean; readOnly: boolean };
+type CatalogTool = Pick<AccessTool, "name" | "label" | "description" | "sensitive" | "readOnly" | "rule">;
 
 export interface AccessScope {
   scope: string;
@@ -536,6 +543,7 @@ export async function orgToolCatalog(db: Database, orgId: string, options: { vie
           description: t.description,
           sensitive: t.access === "approval",
           readOnly: t.access === "read" || t.readOnlyHint === true,
+          ...(t.access === "approval" && t.name !== COMPOSIO_EXECUTOR ? { rule: t.name } : {}),
         });
         byScope.set(scope, list);
       }
@@ -567,13 +575,15 @@ export async function orgToolCatalog(db: Database, orgId: string, options: { vie
         tools: Object.entries(def.tools)
           .filter(([, t]) => t.scope === id)
           .map(([name, t]) => {
-            const exposed = t.ours ? name : exposedToolName(toolPrefixOfConnection(c), name);
+            const exposed = catalogToolName(c, name);
+            const sensitive = isSensitive({ name: exposed, scope: "", sensitive: t.sensitive });
             return {
               name: exposed,
               label: humanize(name),
               description: s.description,
-              sensitive: isSensitive({ name: exposed, scope: "", sensitive: t.sensitive }),
+              sensitive,
               readOnly: id.endsWith(".read"),
+              ...(sensitive ? { rule: rememberedVerb(def, name) ?? exposed } : {}),
             };
           }),
       })),
@@ -687,6 +697,47 @@ async function treeAs(
     (c) => !othersPersonal(c, actorId) || (others && holdsConnection(granted, c.connectionId)),
   );
   return treeFor(granted, catalog, isRightHand(agent));
+}
+
+/**
+ * "Aprovar sempre" for one tool of a connected app before it ever asks (`POST …/agents/{id}/approval-rules`): the rule
+ * its approval card would keep, for who decides the agent's approvals; on a personal connection, for its person alone,
+ * as on its card. Only at "Só o arriscado", the level that reads rules. Requests already waiting stay.
+ */
+export async function addAgentRule(
+  db: Database,
+  actorId: string,
+  orgId: string,
+  agentId: string,
+  input: { connectionId: string; tool: string },
+) {
+  await requirePermission(db, actorId, orgId, "read");
+  const connection = (await orgToolCatalog(db, orgId, { viewer: actorId })).find(
+    (c) => c.connectionId === input.connectionId,
+  );
+  if (!connection) throw new NotFoundError("Connection not found");
+  const known = connection.scopes.some((s) => s.tools.some((tool) => tool.rule === input.tool));
+  await db.transaction(async (tx) => {
+    // Its owner and level stay as checked until the rule is in: a handover running now waits for it and drops it
+    // (`dropAgentRules`).
+    const [agent] = await tx
+      .select({
+        ownerUserId: agents.ownerUserId,
+        ownerRoleId: agents.ownerRoleId,
+        approvalsLevel: agents.approvalsLevel,
+      })
+      .from(agents)
+      .where(and(eq(agents.id, agentId), eq(agents.orgId, orgId), isNull(agents.deletedAt)))
+      .for("share");
+    if (!agent) throw new NotFoundError("Agent not found");
+    const may = connection.ownerUserId
+      ? connection.ownerUserId === actorId
+      : await decidesAgentApprovals(tx, orgId, actorId, agent);
+    if (!may) throw new ForbiddenError("Only the agent's owner or an admin can change this");
+    if (agent.approvalsLevel !== "risky" || !known)
+      throw new ConflictError("This action can't be approved for good", "approval.always_unavailable");
+    await keepAgentRule(tx, actorId, { orgId, agentId, connectionId: input.connectionId }, input.tool);
+  });
 }
 
 /** `GET …/agents/{id}/access`: the effective access as a tree. */
@@ -843,10 +894,15 @@ export async function setAgentAccess(
     throw new ForbiddenError("Only an admin or the agent's owner can change its access");
   }
   const live = await db
-    .select({ id: connectorConnections.id, ownerUserId: connectorConnections.ownerUserId })
+    .select({
+      id: connectorConnections.id,
+      ownerUserId: connectorConnections.ownerUserId,
+      connector: connectorConnections.connector,
+      toolPrefix: connectorConnections.toolPrefix,
+    })
     .from(connectorConnections)
     .where(activeService(orgId));
-  const active = new Set(live.map((r) => r.id));
+  const active = new Map(live.map((r) => [r.id, r]));
   const current = await freshGrantedKeys(db, orgId, agentId);
   const rows: ScopeGrant[] = [];
   if (input.all) rows.push({ connectionId: null, scope: ALL_TOOLS });
@@ -872,7 +928,12 @@ export async function setAgentAccess(
     if (ref.connectionId && !active.has(ref.connectionId)) {
       throw new ValidationError(`${ref.connectionId} is not an active connection`);
     }
-    return { connectionId: ref.connectionId ?? null, scope: deny ? toolDenyScope(name) : toolAllowScope(name) };
+    // Stored under the name the agent calls, whichever an app opened before or a kept proposal says.
+    const scope = fullToolScope(
+      ref.connectionId ? active.get(ref.connectionId) : null,
+      deny ? toolDenyScope(name) : toolAllowScope(name),
+    );
+    return { connectionId: ref.connectionId ?? null, scope };
   };
   for (const ref of input.tools?.allow ?? []) rows.push(toolRow(ref, false));
   for (const ref of input.tools?.deny ?? []) rows.push(toolRow(ref, true));
@@ -963,11 +1024,9 @@ export async function setAgentAccess(
  * for the right hand the scopes it holds in code too, so a save made from this list turns none of them off.
  */
 export async function replaceableGrants(db: Executor, orgId: string, agentId: string): Promise<ScopeGrant[]> {
-  const rows = await db
-    .select({ connectionId: agentScopes.connectionId, scope: agentScopes.scope })
-    .from(agentScopes)
-    .where(and(eq(agentScopes.orgId, orgId), eq(agentScopes.agentId, agentId), notMailGrant(orgId)))
-    .orderBy(asc(agentScopes.createdAt), asc(agentScopes.scope));
+  const rows = (
+    await grantRows(db, and(eq(agentScopes.orgId, orgId), eq(agentScopes.agentId, agentId), notMailGrant(orgId)))
+  ).map(({ connectionId, scope }) => ({ connectionId, scope }));
   if (!(await isRightHandId(db, orgId, agentId))) return rows;
   const held = new Set(rows.map((r) => grantKey(r.connectionId, r.scope)));
   return [
@@ -1050,7 +1109,10 @@ const areaOf = (scope: string) => {
 };
 
 /** The built-in areas an agent's Access tab shows a level for ("drive", "issues", "sandbox"…). */
-export const ACCESS_AREAS = [...new Set(Object.keys(BUILTIN_SCOPES).map(areaOf))];
+// Read on first use: `tools/scopes` and this module import each other through `organizations`, so a module that loads
+// `organizations` first (the fork has no `account-contacts` to load it later) reaches here before `BUILTIN_SCOPES`.
+let accessAreas: string[] | undefined;
+const accessAreasOf = () => (accessAreas ??= [...new Set(Object.keys(BUILTIN_SCOPES).map(areaOf))]);
 
 const areaScopes = (area: string) => Object.keys(BUILTIN_SCOPES).filter((s) => areaOf(s) === area);
 
@@ -1204,7 +1266,7 @@ export async function agentAppLevels(db: Database, orgId: string, agentId: strin
       out.push({ label: c.label, level: own.every((s) => read.has(s)) ? "read" : "some", off });
     }
   }
-  for (const area of ACCESS_AREAS) {
+  for (const area of accessAreasOf()) {
     const has = (s: string) => keys.has(grantKey(null, s)) || (all && !NOT_IN_ALL.has(s));
     const scopes = areaScopes(area);
     const level = scopes.some((s) => !isMiddleScope(s) && has(s))
@@ -1271,8 +1333,11 @@ export async function accessLinesAt(db: Database, orgId: string, wanted: WantedA
       return { id: app.id, label: app.label, on, level, scopes: readScopes() };
     }
     const listed = (c?.scopes ?? []).flatMap((s) => s.tools);
+    const labeled = (words: string) => listed.find((x) => x.label.toLowerCase() === words.toLowerCase());
     const named = tools.map((t) => ({
-      tool: listed.find((x) => x.name === t.name) ?? listed.find((x) => x.label.toLowerCase() === t.name.toLowerCase()),
+      // A catalog tool's label is its bare name in words: "send_message" finds it too.
+      tool:
+        listed.find((x) => x.name === t.name) ?? labeled(t.name) ?? (c?.custom ? undefined : labeled(humanize(t.name))),
       ...t,
     }));
     const unknown = named.filter((t) => !t.tool).map((t) => t.name);
@@ -1363,7 +1428,7 @@ export async function resolveApps(db: Executor, orgId: string, names: string[], 
     const [only] = matches;
     // A connection by that name first: "calendar" is the team's calendar app when it connected one by that name.
     const area = lineArea(lower) ?? lower;
-    if (matches.length === 0 && ACCESS_AREAS.includes(area))
+    if (matches.length === 0 && accessAreasOf().includes(area))
       found.set(name, { id: `${AREA_LINE}${area}`, label: areaLabel(area) });
     else if (only && matches.length === 1) found.set(name, { id: `${CONNECTOR_LINE}${only.id}`, label: only.label });
     else {
@@ -1374,7 +1439,7 @@ export async function resolveApps(db: Executor, orgId: string, names: string[], 
   const choices = [
     ...connections.map((c) => `${CONNECTOR_LINE}${c.id} (${c.label})`),
     ...Object.entries(BUILTIN_SCOPES).map(([scope, info]) => `${scope} (${info.label})`),
-    `a built-in area at a level: ${ACCESS_AREAS.join(", ")}`,
+    `a built-in area at a level: ${accessAreasOf().join(", ")}`,
   ];
   return { found, unknown, personal, choices };
 }
@@ -1413,15 +1478,13 @@ export async function accessMatrix(db: Database, actorId: string, orgId: string)
     .filter((a) => managesAgent(a, actorId, membership))
     .map((a) => ({ id: a.id, name: a.name, handle: a.handle }));
   const grants = agentRows.length
-    ? await db
-        .select({ agentId: agentScopes.agentId, connectionId: agentScopes.connectionId, scope: agentScopes.scope })
-        .from(agentScopes)
-        .where(
-          inArray(
-            agentScopes.agentId,
-            agentRows.map((a) => a.id),
-          ),
-        )
+    ? await grantRows(
+        db,
+        inArray(
+          agentScopes.agentId,
+          agentRows.map((a) => a.id),
+        ),
+      )
     : [];
   const cells: Record<string, Record<string, AccessState>> = {};
   for (const a of agentRows) {

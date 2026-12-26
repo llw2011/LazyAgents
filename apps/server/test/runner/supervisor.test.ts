@@ -25,7 +25,7 @@ import {
 } from "@agenteschat/adapters/machine-protocol";
 import { sealSecret, secretAad, vaultAad } from "@agenteschat/adapters/secret-box";
 import { AccountBrains, type AccountBrainsOptions } from "../../runner/account-brains";
-import { SELF_CHECK_DEFERRED, SELF_CHECK_EVERY_MS } from "../../runner/account-check";
+import { SELF_CHECK_DEFERRED } from "../../runner/account-check";
 import { AccountManager } from "../../runner/accounts";
 import { AGENT_USERS_FILE, type AgentUser, rootlessDocker, systemLauncher } from "../../runner/agent-users";
 import { AGY_SIGN_IN_FILE } from "../../runner/agy-home";
@@ -3659,6 +3659,7 @@ test.if(posix)(
           room: () => {},
           bridge: () => "",
           carry: () => {},
+          setAside: () => {},
         },
         selfCheck: async () => {
           checks++;
@@ -3689,12 +3690,18 @@ test.if(posix)(
       8000,
     );
     expect(passed.daemon.accounts.claudeLoginMethods()).toEqual(["setup_token", "cli_login"]);
-    expect(rechecked).toHaveBeenCalledTimes(2);
+    // Fork: each daemon's own calls, by what they ask (all, or Claude's after a pass). A pass that lands while the
+    // start's recheck runs is asked again after it (`AccountManager.recheckSignedOut`), so Claude's may come twice.
+    const of = (d: RunnerDaemon, only?: string) =>
+      rechecked.mock.calls.filter((args, i) => rechecked.mock.contexts[i] === d.accounts && args[0] === only).length;
+    expect(of(passed.daemon)).toBe(1);
+    expect(of(passed.daemon, "claude_code")).toBeGreaterThanOrEqual(1);
     await passed.daemon.stop();
 
     const failed = await run(on, "The Claude CLI kept a tool of its own (Bash)");
     await waitFor(() => failed.checks() === 1 && hellos(failed.sockets).length >= 1);
-    expect(rechecked).toHaveBeenCalledTimes(3);
+    expect(of(failed.daemon)).toBe(1);
+    expect(of(failed.daemon, "claude_code")).toBe(0);
     rechecked.mockRestore();
     expect(failed.daemon.accounts.claudeLoginMethods()).toEqual(["setup_token"]);
     failed.daemon.reconnect();
@@ -3733,7 +3740,8 @@ test.if(posix)(
   20_000,
 );
 
-test("signed-out ChatGPT and Grok Build logins are asked again every 6 hours, with no Claude self-check at all", async () => {
+// Fork (e494e45845): no 6-hourly poll; a refused login's own marker sets its retry (`AccountManager` recovery timers).
+test("signed-out ChatGPT and Grok Build logins are asked again at start, with no Claude self-check and no 6-hourly poll", async () => {
   const intervals: { fn: () => void; ms: number | undefined }[] = [];
   const setInterval = spyOn(globalThis, "setInterval");
   setInterval.mockImplementation(((fn: () => void, ms?: number) => {
@@ -3756,12 +3764,9 @@ test("signed-out ChatGPT and Grok Build logins are asked again every 6 hours, wi
   try {
     daemon.start();
     setInterval.mockRestore();
-    expect(rechecked).toHaveBeenCalledTimes(1);
-    // Toolchains' look shares the period: the recheck is the timer that asks it.
-    const every = intervals.filter((t) => t.ms === SELF_CHECK_EVERY_MS && t.fn.toString().includes("recheckSignedOut"));
-    expect(every).toHaveLength(1);
-    every[0]?.fn();
-    expect(rechecked).toHaveBeenCalledTimes(2);
+    expect(rechecked.mock.contexts.filter((c) => c === daemon.accounts)).toHaveLength(1);
+    const every = intervals.filter((t) => t.fn.toString().includes("recheckSignedOut"));
+    expect(every).toHaveLength(0);
   } finally {
     setInterval.mockRestore();
     rechecked.mockRestore();
@@ -3819,6 +3824,7 @@ function sharedLoginDaemon(over: Partial<ConstructorParameters<typeof RunnerDaem
       room: () => {},
       bridge: () => "",
       carry: () => {},
+      setAside: () => {},
     },
     selfCheck: () => new Promise((resolve) => checks.push(resolve)),
     ...over,
@@ -4042,6 +4048,7 @@ test.if(posix)("the login switch going away stops that login's running CLIs, and
       room: () => {},
       bridge: () => "",
       carry: () => {},
+      setAside: () => {},
     },
     selfCheck: async () => null,
   });
@@ -4117,6 +4124,7 @@ test.if(posix)(
         room: () => {},
         bridge: () => "/run/agentes-bridge/21000/mcp.sock",
         carry: () => {},
+        setAside: () => {},
       },
       selfCheck: async () => null,
     });
@@ -5146,6 +5154,7 @@ function hosted(t: ReturnType<typeof setup>, over: Partial<AccountBrainsOptions>
       room: (_user, room) => void mkdirSync(path.join(store, "run", String(room)), { recursive: true }),
       bridge: () => "/run/agentes-bridge/21000/mcp.sock",
       carry: () => {},
+      setAside: () => {},
     },
     workers: t.sup,
     grants: async () => [],

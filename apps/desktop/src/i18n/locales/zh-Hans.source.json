@@ -5,6 +5,15 @@
   "tray.serverTooOldTitle": {
     "value": "{{host}} needs an update"
   },
+  "oldProcessor.title": {
+    "value": "This {{device}}'s processor is too old"
+  },
+  "oldProcessor.server": {
+    "value": "The local server can't run on it. If this is a virtual machine, set its processor type to host and restart it."
+  },
+  "oldProcessor.agents": {
+    "value": "Agents can't work on this {{device}}. If this is a virtual machine, set its processor type to host and restart it."
+  },
   "here.otherApp": {
     "value": "{{folder}} has data from another app. Use it in LazyAgents, or start with a new database."
   },

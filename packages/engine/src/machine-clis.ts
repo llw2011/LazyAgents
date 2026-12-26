@@ -4,6 +4,7 @@ import {
   CLI_INSTALL_PROTOCOL,
   CLI_INSTALL_STATES,
   type CliInstall,
+  type CliName,
   type InstallableCli,
   parseExecutors,
 } from "@agenteschat/adapters";
@@ -44,10 +45,14 @@ async function installable(db: Database, actorId: string, orgId: string, machine
  * looks for its coding CLIs now. Anyone who may read the workspace: it changes nothing but what we know. What it finds
  * is stored at once (the runner's `executors.changed` may come later or, with nothing new, never).
  */
-export async function checkMachineClis(deps: Deps, actorId: string, orgId: string, machineId: string) {
+export async function checkMachineClis(deps: Deps, actorId: string, orgId: string, machineId: string, tool?: CliName) {
   const machine = await installable(deps.db, actorId, orgId, machineId);
   await requireAwakeForPerson(deps.hub, machine);
-  const reply: { executors?: unknown } = await deps.hub.call(machine.id, { op: "clis.check" });
+  // One CLI only when one is named (the runner looks at it alone and keeps the others it knew).
+  const reply: { executors?: unknown } = await deps.hub.call(machine.id, {
+    op: "clis.check",
+    ...(tool ? { tool } : {}),
+  });
   // Checked like `hello.executors`: the row's other fields (`mode`, `ownUsage`…) are never the runner's to set here.
   const executors = parseExecutors(
     reply?.executors && typeof reply.executors === "object" ? (reply.executors as Record<string, unknown>) : {},

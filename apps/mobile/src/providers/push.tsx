@@ -6,9 +6,10 @@ import * as Notifications from "expo-notifications";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppState } from "react-native";
-import { answerHref } from "@/features/calls/logic";
+import { answerHref, STILL_HERE_KIND } from "@/features/calls/logic";
 import { registerCallActions, runCallAction } from "@/features/calls/push";
 import { takeRingAlong } from "@/features/calls/rings";
+import { hereInCall, isCallInFront } from "@/features/calls/session";
 import { registerDeviceActions, runDeviceAction } from "@/features/devices/push";
 import { useAfterLaunch } from "@/features/launch/after-launch";
 import { isRevealed, markCame, markComing, useShown } from "@/features/launch/launched";
@@ -189,6 +190,11 @@ export function PushProvider({ children }: { children: ReactNode }) {
       } catch {
         // Nothing kept to clear.
       }
+      if (data.kind === STILL_HERE_KIND && data.callId) {
+        // The press itself is the answer: its page may wait behind something not saved, or be up already.
+        hereInCall(data.callId);
+        if (isCallInFront(data.callId)) return false;
+      }
       // From another server this phone is signed in to: the app moves there first, then opens it (ADR 0154). One
       // from a server it left opens nothing.
       // And as the account it is for, where this phone has several on that server (ADR 0183).
@@ -227,7 +233,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
               .catch(() => undefined)
           : Promise.resolve(undefined);
       void ai.then((status) => {
-        const href = hrefForPush(data, status);
+        const href = answerHref(hrefForPush(data, status), data.kind, response.actionIdentifier);
         // No screen of its own in the app (the workspace's billing hold): its page on the web, in the in-app browser.
         const web = href || !orgId ? null : notificationWebPath(pushAsNotification(data), orgId);
         const to = href ?? "/activity";

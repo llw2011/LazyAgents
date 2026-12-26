@@ -84,6 +84,7 @@ import {
   hasFontFiles,
   isBlockedAddress,
   laneLimits,
+  listHosts,
   loadManagedCaptchaPolicy,
   memoryBudget,
   meterComposio,
@@ -93,6 +94,7 @@ import {
   publicHostAddress,
   publicHttpsFetch,
   queueEmbeddingBackfill,
+  recordOldForwards,
   resolveHostDns,
   retireHostTokens,
   retireMillionSendMailboxes,
@@ -135,6 +137,7 @@ import { buildEngine } from "./engine";
 import { watchEventLoopLag } from "./event-loop-lag";
 import { startFreezeWatch } from "./freeze-watch";
 import { trustPeer } from "./http/client-ip";
+import { isContentHost } from "./http/content-host";
 import { checkHumanCheckAtBoot, createHumanCheck } from "./http/human-check";
 import { loopbackCookies, withLoopbackCookies } from "./http/loopback-cookies";
 import { nativeHostGuard } from "./http/native-hosts";
@@ -471,11 +474,12 @@ async function boot(
   // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), read at most hourly per key.
   enableModelListing({ keyWrappers: () => [adapters.keyWrapper], fetch, endpointFetch });
   applyBootSwitches(config, log);
-  setAgentMailServer(adapters.agentMail ?? null, agentMail?.onlyOrgs, {
+  const ownDomains = {
     orgs: agentMail?.ownDomainOrgs ?? [],
     appHost: new URL(config.PUBLIC_URL).hostname,
     dns: createDomainDns(isBlockedAddress),
-  });
+  };
+  setAgentMailServer(adapters.agentMail ?? null, agentMail?.onlyOrgs, ownDomains, agentMail?.newAddresses);
   if (config.OPERATOR_API_TOKEN) {
     // Before the API serves a page: a caller restarting after a restore must find these rows first.
     const adopted = await adoptRestoredOperatorEvents(database.db);
@@ -500,6 +504,10 @@ async function boot(
   if (missing.length > 0) {
     log.warn("emails' pictures not found: they won't show", { dir: join(webDir, "email"), missing });
   }
+  if (config.DRIVE_PUBLIC_URL)
+    for (const { host } of await listHosts(database.db))
+      if (isContentHost(config, new Request(`https://${host}/`)))
+        log.warn("this registered host no longer opens: it is under DRIVE_PUBLIC_URL's address", { host });
   // Websites' icons (ADR 0278 §9): one memory for the routes, the messages and the daily look.
   const siteIcons = createSiteIcons({ db: database.db, log });
   await loadManagedCaptchaPolicy(database.db, config.CAPTCHA_BLOCKED_DOMAINS);
@@ -636,6 +644,20 @@ async function boot(
       run: async () => {
         const renamed = await friendlyMachineNames(database.db, adapters.pubsub);
         if (renamed > 0) log.info("computers named after their model and owner", { renamed });
+      },
+    },
+    // Messages forwarded before `message_forwards` follow the delete of their original too (ADR 0336). By then no
+    // process from before it forwards any.
+    {
+      name: "message-forwards",
+      once: true,
+      run: async () => {
+        const recorded = await recordOldForwards({
+          db: database.db,
+          pubsub: adapters.pubsub,
+          artifacts: engine.artifacts,
+        });
+        if (recorded > 0) log.info("forwarded messages tied to their originals", { recorded });
       },
     },
     // Search's stored folded words for rows from before migration 0443, then the index they replace dropped. Last: on a
@@ -839,7 +861,9 @@ async function boot(
   // Native mode (ADR 0265 §5): its own names only, the loopback origin served as itself, and that origin's sign-in
   // cookies named per port, for WebSocket upgrades and data sockets too.
   const addresses = { port: config.PORT, publicUrl: config.PUBLIC_URL };
-  const ownHostAnswer = ownHostsOnly ? nativeHostGuard(addresses) : () => null;
+  const ownHostAnswer = ownHostsOnly
+    ? nativeHostGuard({ ...addresses, contentHost: (req) => isContentHost(config, req) })
+    : () => null;
   const serveApp = (req: Request, srv: Bun.Server<SocketData>) => realtime.fetch(req, srv, (r) => app.fetch(r));
   const serveHere = ownHostsOnly ? withLoopbackCookies(loopbackCookies(addresses), serveApp) : serveApp;
   // A worker answers its health check alone: the image's check reads it, and a deploy waits for it.

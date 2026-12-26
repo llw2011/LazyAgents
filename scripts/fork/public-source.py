@@ -17,8 +17,8 @@ HIDDEN = {".claude", ".github", ".impeccable", ".storybook", ".dockerignore", ".
 BLOCKED = {"node_modules", "dist", "target", "coverage", "diagnostics", "backups", "ota-token",
            "credentials.json", "auth.json", "google-services.json", "googleservice-info.plist",
            "id_rsa", "id_ed25519", "local.properties", "key.properties", "server.json"}
-EXTENSIONS = set("""b64 css csv gradle html ico java jpg js json jsonl kt lock m material-symbols md mjs mp4 mts nsi
-ods patch plist png podspec py rs sh sig snap sql strings svg swift tflite toml ts tsx ttf txt webmanifest
+EXTENSIONS = set("""b64 css csv gradle heic html ico java jpg js json jsonl kt lock m material-symbols md mjs mp4 mts nsi
+ods patch plist png podspec py rs sh sig snap sql strings svg swift tflite tiff toml ts tsx ttf txt webmanifest
 woff2 xcstrings xls xml yaml yml""".split())
 LOCAL_PATH = re.compile(rb"(?i)(?:[a-z]:[\\/]+(?:users[\\/]+administrator|lazyagents)|/home/administrator|/mnt/[a-z]/lazyagents)[\\/]")
 PRIVATE_KEY = re.compile(rb"-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\s+[A-Za-z0-9+/=\s]{60,}")

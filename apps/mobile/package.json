@@ -104,6 +104,12 @@
           "ExpoVideo",
           "react-native-screens"
         ]
+      },
+      "android": {
+        "buildFromSource": [
+          "expo-notifications",
+          "expo-video"
+        ]
       }
     }
   },

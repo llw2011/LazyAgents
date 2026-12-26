@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { and, eq, schema } from "@agenteschat/db";
 import {
   APP_TOOL_NAMES,
-  readAreaToolNames,
   areaToolNames,
   insertMessage,
   openWaits,
+  readAreaToolNames,
   sha256,
 } from "@agenteschat/engine";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -97,7 +97,7 @@ describe("protocol", () => {
     });
     const client = new Client({ name: "test", version: "1.0.0" });
     await client.connect(transport);
-    expect(client.getServerVersion()).toMatchObject({ name: "agentes-chat", title: "agentes.chat" });
+    expect(client.getServerVersion()).toMatchObject({ name: "agentes-chat", title: "LazyAgents" });
     expect(client.getInstructions()).toContain('This connection acts as owner in the workspace "Acme"');
     const { tools } = await client.listTools();
     expect(tools.map((x) => x.name)).toEqual([
@@ -148,8 +148,9 @@ describe("protocol", () => {
     // 60,000, raised only by what chat_actions' mark_unread (27 characters), agent_lifecycle's department_merge (59), the
     // calendar in read_workspace and work (365), agents' own email (380, ADR 0333) and the brakes' call_people (66, on both
     // create_agent and update_agent) add. The email's three settings on those two, 312 of them, are names and types alone;
-    // then its reading, email_settings and the workspace's own email_domain.
-    expect(raw.length).toBeLessThan(60_897);
+    // then its reading, email_settings and the workspace's own email_domain. Files add 594: `files` on both send tools,
+    // read_workspace's `inside` and its line. agent_lifecycle's retry_usage_queue adds 20.
+    expect(raw.length).toBeLessThan(61_511);
     expect(raw).not.toContain("$schema");
     const tools = (JSON.parse(raw) as { result: { tools: Awaited<ReturnType<typeof listTools>> } }).result.tools;
     for (const x of tools) {
@@ -267,7 +268,7 @@ describe("protocol", () => {
     expect(wide.content[0]?.text).toContain("maximum of 10000 elements");
   });
 
-  test("GET is 405, an unknown method 200 with -32601, a body over 128 KiB 413", async () => {
+  test("GET is 405, an unknown method 200 with -32601, a body over 128 KiB of no declared length 413", async () => {
     const { b, orgId } = await setup();
     const app = await connectApp(t, b, orgId);
     const get = await t.app.request("/mcp", { headers: { authorization: `Bearer ${app.access}` } });
@@ -399,7 +400,7 @@ describe("tools", () => {
     expect(openWaits()).toBe(0);
     // The agent read where it came from.
     const prompt = JSON.stringify(t.provider.calls.at(-1)?.request.messages);
-    expect(prompt).toContain("through Claude Code, an app connected to agentes.chat");
+    expect(prompt).toContain("through Claude Code, an app connected to LazyAgents");
   });
 
   test("a fence marker inside a reply is broken up; the same idempotency key sends once", async () => {
@@ -504,6 +505,20 @@ describe("tools", () => {
       tasks: unknown[];
     };
     expect(working.tasks.length).toBe(1);
+    // Paused with every other agent, it asks nothing.
+    await b(`/api/app/organizations/${orgId}/agents-pause`, { json: {} });
+    await t.db.update(schema.agentRuns).set({
+      status: "waiting_input",
+      transcript: { waitingForBrain: { code: "agents_paused", waitId: "w", fresh: true } },
+    });
+    for (const [scope, statuses] of [
+      ["sent", ["still_running"]],
+      ["working", []],
+    ] as const) {
+      const paused = (await callTool(t, app.access, "list_recent_tasks", { scope })).structuredContent as typeof recent;
+      expect(paused.tasks.map((x) => x.status)).toEqual([...statuses]);
+    }
+    await b(`/api/app/organizations/${orgId}/agents-pause`, { method: "DELETE" });
     await t.drain();
     recent = (await callTool(t, app.access, "list_recent_tasks", {})).structuredContent as typeof recent;
     expect(recent.tasks.map((x) => x.status)).toEqual(["done"]);

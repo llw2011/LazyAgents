@@ -342,12 +342,7 @@ function showHere(state: NonNullable<ReturnType<typeof coverHere>>, status: Loca
           : fill(strings.server.stoppedBody),
     );
     const others: Act[] = other
-      ? [
-          [
-            fillIn(words.openOther, { server: serverName(other) }),
-            () => openServer(other),
-          ],
-        ]
+      ? [[fillIn(words.openOther, { server: serverName(other) }), () => openServer(other)]]
       : [];
     buttons(others, [status.held ? words.startNow : words.start, start]);
   } else if (state === "foreign") {
@@ -357,11 +352,22 @@ function showHere(state: NonNullable<ReturnType<typeof coverHere>>, status: Loca
     say(fillIn(status.keepable ? strings.here.otherApp : strings.here.foreign, { folder: status.dir }));
     const other: Act = status.keepable ? [strings.here.keepData, keepData] : [strings.tray.quit, quit];
     buttons([other], [strings.here.newDatabase, newDatabase]);
+  } else if (status.oldProcessor) {
+    // Starting it again can't help.
+    title(fill(strings.oldProcessor.title));
+    say(fill(strings.oldProcessor.server));
+    buttons([], another);
   } else {
     title(fill(words.failing));
     say(strings.settings.server.failingLine);
     // Its page in Settings has its logs, Restart and its backups; Copy details has them for whoever helps.
-    buttons([[fill(strings.tray.settings), serverSettings], [words.copy, copyDiagnostics]], [words.start, start]);
+    buttons(
+      [
+        [fill(strings.tray.settings), serverSettings],
+        [words.copy, copyDiagnostics],
+      ],
+      [words.start, start],
+    );
   }
 }
 

@@ -507,7 +507,7 @@ export const turnstileCheck = (fetch: typeof globalThis.fetch, landing: { LANDIN
 export const GOOGLE_BACK = {
   web: "/",
   desktop: `/desktop/sign-in?provider=google&request=${"r".repeat(43)}&done=1`,
-  phone: "agenteschat:///",
+  phone: "lazyagents:///",
 } as const;
 
 /**
@@ -528,7 +528,7 @@ export async function googleSignIn(
     ...(options.earlyAccess ? { additionalData: { earlyAccess: options.earlyAccess } } : {}),
   };
   const starter = browser(t);
-  const phone = { origin: null, headers: { "expo-origin": "agenteschat://", "x-agentes-client": "mobile" } };
+  const phone = { origin: null, headers: { "expo-origin": "lazyagents://", "x-agentes-client": "mobile" } };
   const start = await starter("/api/auth/sign-in/social", { json: body, ...(app === "phone" ? phone : {}) });
   if (start.status !== 200) throw new Error(`sign-in start: ${start.status} ${await start.text()}`);
   const authorizationURL = ((await start.json()) as { url: string }).url;

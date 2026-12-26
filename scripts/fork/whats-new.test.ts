@@ -60,6 +60,14 @@ describe("the phone's What's new", () => {
     expect(changeOf(c("2026-12-01", "fix: serve a.083848.xyz"))).toBeNull();
   });
 
+  test("the app's What's new has the release being built: rerun whats-new.ts after the release commit", () => {
+    const version = JSON.parse(readFileSync(join(ROOT, "apps/server/package.json"), "utf8")).version as string;
+    const file = join(ROOT, "apps/mobile/src/features/me/fork-changes.json");
+    const { releases } = JSON.parse(readFileSync(file, "utf8")) as { releases: { version: string | null }[] };
+    // A release commit moves the version; the What's new the phone ships must be written after it (AGENTS.md › This fork).
+    expect(releases.map((r) => r.version)).toContain(version);
+  });
+
   test("the file the app ships has releases, each with its date", () => {
     const file = join(ROOT, "apps/mobile/src/features/me/fork-changes.json");
     const { releases } = JSON.parse(readFileSync(file, "utf8")) as {

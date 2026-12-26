@@ -206,6 +206,16 @@ export const paidUsageOpen = (kind: BrainKind, usage: PlanUsage | null | undefin
 export const creditsUnknown = (kind: BrainKind, usage: PlanUsage | null | undefined) =>
   kind === "codex" && usage?.creditsOn === true && usage.credits === undefined;
 
+/**
+ * Whether a turn a person asks for now may be sent past a reading that says the plan is full: its maker may charge the
+ * plan's owner for it, so only for an agent that may spend that (`mayPay`), or where the reading says there is nothing
+ * to spend. Only a ChatGPT plan's says it: Claude's leaves extra usage out both when it is off and when it wasn't read,
+ * and a window near its cap is still charged. OpenAI spends credits by itself, so with their switch off here (`creditsOn`)
+ * no agent may spend them, its owner's included.
+ */
+export const mayAskPlanAgain = (kind: BrainKind, usage: PlanUsage | null | undefined, mayPay: boolean) =>
+  kind === "codex" ? usage?.credits?.left === false || (mayPay && usage?.creditsOn === true) : mayPay;
+
 /** A turn on this sign-in was refused for its limit, seen by this process, and that still holds. */
 export function planRefusedHere(machineId: string, kind: BrainKind, accountId?: string, now = Date.now()) {
   return limitSeen(limitKey(machineId, kind, accountId), now) !== null;
@@ -482,6 +492,8 @@ export function computerBrainUnavailable(
   model?: string,
   /** The turn may spend what the plan's owner pays past its windows (`paysExtraUsage`). */
   mayPay = false,
+  /** A person asked it to try again now (`resumePlanWaits`): the plan itself says whether it still has no room. */
+  askedNow = false,
 ): BrainUnavailability | null {
   if (kind === "model") return null;
   const name = BRAIN_NAMES[kind];
@@ -504,7 +516,10 @@ export function computerBrainUnavailable(
     };
   }
   const goesOn = mayPay && paidUsageOpen(kind, usage, now);
-  const limited = planLimitNow(limitKey(machineId, kind, account?.id), usage, now, goesOn);
+  const limited =
+    askedNow && mayAskPlanAgain(kind, usage, mayPay)
+      ? null
+      : planLimitNow(limitKey(machineId, kind, account?.id), usage, now, goesOn);
   if (limited) {
     return {
       code: "plan_limit",
@@ -648,7 +663,7 @@ export const NO_INTERNET_CODES: ReadonlySet<string> = new Set(["lent_offline", "
 
 /**
  * Unavailable codes that mean the computer brain has nothing to think with (no computer, its command-line
- * tool missing or signed out), not "later": nothing signals a sign-in, so a wait for them would never end.
+ * tool missing or signed out), not "later": it may never be fixed, so a wait for it might never end.
  */
 export const NO_AI_CODES: ReadonlySet<string> = new Set([
   "no_computer",
@@ -661,6 +676,18 @@ export const NO_AI_CODES: ReadonlySet<string> = new Set([
   "grok_missing",
   "antigravity_missing",
   "devin_missing",
+]);
+
+/**
+ * What a run waits on while its computer is there and only its AI can't run: no reconnect ends it, so a turn through on
+ * the same sign-in there, or that sign-in made again, does (`resumeRunsWaitingForMachine`'s `ai`).
+ */
+export const AI_WAIT_CODES: ReadonlySet<string> = new Set([
+  ...NO_AI_CODES,
+  "codex_too_old",
+  "cli_outdated",
+  "plan_not_owner",
+  "tools_not_locked",
 ]);
 
 /** What an agent reads (the run's step, the line's English body) when its computer has no internet. */
@@ -1102,6 +1129,8 @@ export async function resolveBrain(
     noKey?: boolean;
     /** A routine's own model (ADR 0331): `given` has it, and the right hand's is read again from its person's AI. */
     routineModel?: RoutineModel | null;
+    /** `computerBrainUnavailable`'s. */
+    askedNow?: boolean;
   } = {},
 ): Promise<BrainPlan> {
   const mission: MissionTurn | null = await missionTurnFor(deps.db, run).catch(() => null);
@@ -1158,6 +1187,7 @@ export async function resolveBrain(
           // "Automático" runs another model where the one it maps to is held (`autoPlanModel`).
           isAutoModel(runs) ? autoPlanModel(account?.provider, runs, usage) : runs,
           (await import("../usage-pause")).paysExtraUsage(agent, person),
+          options.askedNow,
         )) ??
     // Its computer's agents have no internet now (a lent one carries nothing, or ours reconnects): its CLI can't reach
     // its AI. A cut only its own CLI failing tells (`own`) isn't known before a turn.

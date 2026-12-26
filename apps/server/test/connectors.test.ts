@@ -148,7 +148,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   const back = await systemBrowser(`/api/app/connectors/oauth/callback?state=${state}&code=abc`, { origin: null });
   expect(back.status).toBe(302);
   const deepLink = new URL(back.headers.get("location") ?? "");
-  expect(`${deepLink.protocol}//${deepLink.host}${deepLink.pathname}`).toBe("agenteschat://connectors/oauth");
+  expect(`${deepLink.protocol}//${deepLink.host}${deepLink.pathname}`).toBe("lazyagents://connectors/oauth");
   expect(deepLink.searchParams.get("state")).toBe(state);
   expect(deepLink.searchParams.get("code")).toBe("abc");
   const none = (await (await app(`/api/app/organizations/${orgId}/connectors`, mobile)).json()) as {
@@ -196,7 +196,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   const no = await systemBrowser(`/api/app/connectors/oauth/callback?state=${refused}&error=access_denied`, {
     origin: null,
   });
-  expect(no.headers.get("location")).toBe(`agenteschat://connectors/oauth?error=access_denied&state=${refused}`);
+  expect(no.headers.get("location")).toBe(`lazyagents://connectors/oauth?error=access_denied&state=${refused}`);
 
   // Started in the desktop app's window: the browser hands it back to the app, with the organization, and the
   // window finishes with its own session, landing where it started.
@@ -210,7 +210,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
   expect(toPage.search).toBe("");
   const desktopLink = new URL(desktopBackLink(toPage.href));
   expect(`${desktopLink.protocol}//${desktopLink.host}${desktopLink.pathname}`).toBe(
-    "agenteschat://desktop/connectors/oauth",
+    "lazyagents://desktop/connectors/oauth",
   );
   expect(desktopLink.searchParams.get("org")).toBe(orgId);
   expect(desktopLink.searchParams.get("state")).toBe(desktop);
@@ -231,7 +231,7 @@ test("connectors API: the phone app's OAuth hands the code back to the app, whic
     { origin: null },
   );
   expect(desktopBackLink(noDesktop.headers.get("location") ?? "")).toBe(
-    `agenteschat://desktop/connectors/oauth?org=${orgId}&error=access_denied`,
+    `lazyagents://desktop/connectors/oauth?org=${orgId}&error=access_denied`,
   );
 
   // A web callback without our session: the sign-in page first, which comes back to it to finish.
@@ -372,7 +372,7 @@ test("catalog: one list of our connectors and the one-click MCP servers, one ent
   }
 });
 
-test("catalog on the Cloud: no API key for Intercom's servers (US and EU), whose terms forbid asking for one; the others keep it", async () => {
+test("catalog on a self-hosted server (the fork has no Cloud): Intercom's servers (US and EU) keep the API key like the others", async () => {
   t = await createTestServer({ env: { PUBLIC_URL: "https://app.agentes.chat" } });
   const owner = browser(t);
   const signedUp = await owner("/api/auth/sign-up/email", {
@@ -384,7 +384,11 @@ test("catalog on the Cloud: no API key for Intercom's servers (US and EU), whose
     connectors: { id: string; auth: string[] }[];
   };
   const auth = (id: string) => connectors.find((c) => c.id === id)?.auth;
-  expect(["intercom", "intercom-eu", "linear"].map(auth)).toEqual([["oauth"], ["oauth"], ["oauth", "api_key"]]);
+  expect(["intercom", "intercom-eu", "linear"].map(auth)).toEqual([
+    ["oauth", "api_key"],
+    ["oauth", "api_key"],
+    ["oauth", "api_key"],
+  ]);
 });
 
 test("one-click servers that haven't approved agentes.chat: `soon`, refused by id; by address, they say why", async () => {
@@ -871,7 +875,7 @@ test("through Composio (ADR 0107): Drive from the catalog, Composio's page with 
   composio.answer("GOOGLEDRIVE_GET_ABOUT", { user: { emailAddress: "ana@acme.com" } });
   t = await createTestServer({
     mail: { composio: { client: composio.client, connector: createFakeMailConnector().connector }, imap: null },
-    env: { COMPOSIO_CALLS_PER_MONTH: "5000" },
+    env: { ALLOW_SIGNUP: "true", COMPOSIO_CALLS_PER_MONTH: "5000" },
   });
   const owner = browser(t);
   await signUp(owner, "owner@example.com");
@@ -940,6 +944,24 @@ test("through Composio (ADR 0107): Drive from the catalog, Composio's page with 
     { origin: null },
   );
   expect(new URL(handed.headers.get("location") ?? "").searchParams.get("code")).toBe(other);
+
+  // Another person's app brings it back, open on a workspace of theirs: not found, and over for who started it too.
+  const bia = browser(t);
+  await signUp(bia, "bia@example.com");
+  const theirs = (await seedOrg(bia)).orgId;
+  const complete = (as: typeof owner, org: string) =>
+    as(`/api/app/organizations/${org}/connectors/oauth/complete`, { json: { state: phone, code: other } });
+  expect((await complete(bia, theirs)).status).toBe(404);
+  expect(composio.state.grantsKept).toContain(other);
+  expect((await complete(owner, orgId)).status).toBe(404);
+  // In their browser: refused by name, the account gone too.
+  const web = await start();
+  const opened = composio.state.links.at(-1)?.connectedAccountId ?? "";
+  const refused = await bia(
+    `/api/app/connectors/oauth/callback?state=${web}&status=success&connected_account_id=${opened}`,
+  );
+  expect(new URL(refused.headers.get("location") ?? "").searchParams.get("connector_error")).toBe("other_account");
+  expect(composio.state.grantsKept).toContain(opened);
 
   const usage = await owner(`/api/app/organizations/${orgId}/usage/composio`);
   expect(await usage.json()).toMatchObject({ calls: 0, limit: 5000 });

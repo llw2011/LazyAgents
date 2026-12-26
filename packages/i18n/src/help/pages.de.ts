@@ -389,7 +389,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "export",
         heading: "Einen Workspace exportieren",
         blocks: [
-          "**Einstellungen\u00a0›\u00a0Import und Export\u00a0›\u00a0Export** lädt eine .json-Datei herunter, um deine Agenten in einen anderen Workspace mitzunehmen oder eine Kopie zu behalten. In der Datei:",
+          "**Einstellungen\u00a0›\u00a0Import und Export\u00a0›\u00a0Export** lädt eine .zip-Datei herunter, um deine Agenten in einen anderen Workspace mitzunehmen oder eine Kopie zu behalten. In der Datei:",
           {
             list: [
               "Agenten, mit Abteilung, Anweisungen, Modell und Aussehen",
@@ -397,6 +397,8 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "Öffentliche Kanäle, mit ihren Agenten",
               "Geplante Routinen (sie kommen auf der anderen Seite aktiv an)",
               "Das bestätigte, nicht umstrittene Gedächtnis aus dem Team und den öffentlichen Kanälen, bis zu 5.000 Einträge",
+              "Wiki-Seiten als Markdown, in ihren Ordnern",
+              "Die Dateien des Drive, in ihren Ordnern",
             ],
           },
           "Nie darin:",
@@ -406,10 +408,11 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "Konnektoren und Logins",
               "Computer",
               "Unterhaltungen, Nachrichten und private Kanäle",
+              "Wiki-Seiten und Dateien, die nur manche sehen, etwa aus privaten Kanälen und Direktnachrichten",
               "Nutzung, Kosten und Aktivitätsverlauf",
             ],
           },
-          "Um die Datei zu nutzen, öffne im anderen Workspace **Einstellungen\u00a0›\u00a0Import und Export** und zieh die .json hinein.",
+          "Um die Datei zu nutzen, öffne im anderen Workspace **Einstellungen\u00a0›\u00a0Import und Export** und zieh die .zip hinein. So kommt alles mit außer dem Wiki und den Dateien, die in der .zip bleiben. Die Datei der Handy-App ist eine .json, ohne Wiki und ohne Dateien.",
         ],
       },
     ],
@@ -976,7 +979,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Einstellungen\u00a0›\u00a0Mitglieder**: Wer im Workspace ist.",
               "**Einstellungen\u00a0›\u00a0Einladungen**: Wer hereinkommen kann und was die Person bekommt.",
               "**Einstellungen\u00a0›\u00a0Rollen**: Jede Rolle fügt Berechtigungen, Kanäle und Agenten hinzu.",
-              "**Einstellungen\u00a0›\u00a0Vault**: Passwörter, Schlüssel und Kontakte deiner Agenten. Passwörter sehen sie nie.",
+              "**Einstellungen\u00a0›\u00a0Vault**: Passwörter, Schlüssel, Zertifikate und Kontakte deiner Agenten. Passwörter sehen sie nie.",
               "**Einstellungen\u00a0›\u00a0Agenten und Zugriff**: Was jeder Agent nutzen kann: eine Stufe pro Konnektor.",
               "**Einstellungen\u00a0›\u00a0Apps**: Dienste und MCP-Server, verbunden für das Team oder nur für dich.",
               "**Einstellungen\u00a0›\u00a0Skills**: Markdown-Anweisungen, die Agenten öffnen, wenn sie sie brauchen.",
@@ -1017,9 +1020,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Die Apps holen",
         blocks: [
           {
-            list: [
-              "Computer: [Lade die LazyAgents-App herunter](/download), für Mac, Windows oder Linux.",
-            ],
+            list: ["Computer: [Lade die LazyAgents-App herunter](/download), für Mac, Windows oder Linux."],
           },
           "Dieselben Links stehen unter **Einstellungen\u00a0›\u00a0Apps von LazyAgents**.",
         ],
@@ -1030,7 +1031,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         blocks: [
           "Nur ein Inhaber kann einen Workspace löschen: **Einstellungen\u00a0›\u00a0Allgemein**, unter **Zurücksetzen oder löschen**. Abgefragt werden der Name des Workspace und ein Nachweis, dass du es bist, etwa ein Code an deine E-Mail-Adresse.",
           "Ab dann können ihn alle nur noch lesen, und seine Agenten und Routinen werden gestoppt. 7 Tage später wird er endgültig gelöscht: seine Unterhaltungen, Dateien, Agenten und ihr Gedächtnis, und seine Apps und Postfächer werden getrennt. Dateien in deinem eigenen Speicher bleiben dort. Hat er einen agentes.chat-Tarif, verlängert sich dieser nicht mehr, und es wird nichts erstattet.",
-          "Bis zu diesem Tag kann jeder Inhaber ihn mit **Workspace wiederherstellen** oben in der App zurückholen. Danach lässt es sich nicht mehr rückgängig machen. Um seine Agenten zu behalten, [exportier den Workspace](/help/import#export) vorher. Der Export enthält keine Unterhaltungen oder Dateien.",
+          "Bis zu diesem Tag kann jeder Inhaber ihn mit **Workspace wiederherstellen** oben in der App zurückholen. Danach lässt es sich nicht mehr rückgängig machen. Um seine Agenten zu behalten, [exportier den Workspace](/help/import#export) vorher. Der Export enthält keine Unterhaltungen und keine Seiten oder Dateien, die nur manche sehen.",
         ],
       },
       {
