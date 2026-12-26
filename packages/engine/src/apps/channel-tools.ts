@@ -45,11 +45,12 @@ import {
   unarchiveThread,
   updateThread,
 } from "../threads";
+import { AGENT_REF, CURSOR, ID, int, KEY, LIMIT, list, named, text } from "./fields";
 import { appFileLink } from "./file-links";
 import { MESSAGE_FILES, postFromApp, requireSendsFiles } from "./files";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, cleanUntrusted, linkTo, matches, page, type RegisterTool } from "./tools";
-import { AGENT_REF, appWrites, CURSOR, ID, int, KEY, LIMIT, list, named, needFields, text } from "./writes";
+import { appWrites, needFields } from "./writes";
 
 /**
  * Channels, their members, direct conversations and threads on `/mcp` (ADR 0119 addendum of 2026-12-08), through the

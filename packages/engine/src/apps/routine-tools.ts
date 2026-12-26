@@ -35,10 +35,11 @@ import {
   updateRoutine,
 } from "../routines";
 import { normalizeRule, ruleOccurrences } from "../rrule";
+import { AGENT_REF, CURSOR, ID, KEY, LIMIT, list, sameName, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, cleanUntrusted, matches, page, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import { AGENT_REF, appWrites, CURSOR, ID, KEY, LIMIT, list, needFields, sameName, text } from "./writes";
+import { appWrites, needFields } from "./writes";
 
 /**
  * Routines on `/mcp` (ADR 0119 addendum of 2026-12-08): every trigger, schedule and setting the Routines page has,

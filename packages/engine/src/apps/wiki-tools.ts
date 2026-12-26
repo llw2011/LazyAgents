@@ -26,10 +26,11 @@ import {
   type WikiPageView,
   WikiVersionConflictError,
 } from "../wiki";
+import { int, list, named, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, AppToolError, cleanUntrusted, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import { asData, int, list, named, takeOrRefuse, text } from "./writes";
+import { asData, takeOrRefuse } from "./writes";
 
 const { users, agents } = schema;
 

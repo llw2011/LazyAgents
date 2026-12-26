@@ -17,10 +17,11 @@ import {
   updateSkill,
   validateSkill,
 } from "../skills";
+import { AGENT_REF, int, KEY, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, cleanUntrusted, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import { AGENT_REF, appWrites, asData, int, KEY, text } from "./writes";
+import { appWrites, asData } from "./writes";
 
 /**
  * The tools an import needs (ADR 0119 addendum): an AI app moves the person's agents, instructions, skills, routines

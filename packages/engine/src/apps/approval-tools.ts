@@ -21,10 +21,11 @@ import { getRightHandApprovals, setRightHandApprovals, undoRightHandDecision } f
 import { askToTalk, decideTalkAsk } from "../talk-asks";
 import { askWorkspaceAction, decideWorkspaceAction } from "../workspace-actions";
 import { setWorkspaceApprovalsLevel } from "../workspace-approvals";
+import { AGENT_REF, ID, IDS, int, KEY, num, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, AppToolError, cleanUntrusted, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import { AGENT_REF, appWrites, ID, IDS, int, KEY, need, num, text } from "./writes";
+import { appWrites, need } from "./writes";
 
 /**
  * Approvals on `/mcp` (ADR 0119 addendum of 2026-12-08, which reverses §3): the person decides through their app with

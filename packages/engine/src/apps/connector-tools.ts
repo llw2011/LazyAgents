@@ -51,10 +51,11 @@ import { requirePermission } from "../organizations";
 import { listPlugins } from "../plugins/installs";
 import { listAgentSecrets } from "../secrets";
 import { getVaultItem, listVault } from "../vault/items";
+import { AGENT_REF, ID, int, KEY, list, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, cleanUntrusted, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import { AGENT_REF, appWrites, type Done, ID, int, KEY, list, need, services, text } from "./writes";
+import { appWrites, type Done, need, services } from "./writes";
 
 /**
  * Connectors, MCP servers, mailboxes, browser profiles, integration apps and the Vault's names on `/mcp` (ADR 0119

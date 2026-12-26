@@ -55,21 +55,11 @@ import { cancelReminder, createReminderFromApp, listMyReminders } from "../routi
 import { getSandboxSettings } from "../sandbox";
 import { describeHits, searchForUser } from "../search";
 import { canViewCost, usageSummary } from "../usage";
+import { text } from "./fields";
 import { openedFile, refuseConfidentialFile, SHOWN, withoutConfidential } from "./files";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, cleanUntrusted, page, type RegisterTool } from "./tools";
-import {
-  appWrites,
-  areaInput,
-  asData,
-  confirmed,
-  fieldsOf,
-  givenFields,
-  needArgs,
-  needKey,
-  services,
-  text,
-} from "./writes";
+import { appWrites, areaInput, asData, confirmed, fieldsOf, givenFields, needArgs, needKey, services } from "./writes";
 
 /**
  * The workspace's reads, its search and its tasks on `/mcp` (ADR 0119 addendum on parity): each read with the same

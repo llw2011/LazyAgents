@@ -91,25 +91,11 @@ import { TEAM_TEMPLATES, useTeamTemplate } from "../team-templates";
 import { canViewCost } from "../usage";
 import { resumePlanWaits } from "../usage-pause";
 import { cancelUsageQueue } from "../usage-queue";
+import { AGENT_REF, ID, IDS, int, KEY, list, named, num, sameName, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import { type AppsToolDeps, AppToolError, CONVERSATION_BUDGET, cleanUntrusted, page, type RegisterTool } from "./tools";
 import { appsUrls } from "./urls";
-import {
-  AGENT_REF,
-  appWrites,
-  type Done,
-  ID,
-  IDS,
-  int,
-  KEY,
-  list,
-  named,
-  need,
-  num,
-  sameName,
-  services,
-  text,
-} from "./writes";
+import { appWrites, type Done, need, services } from "./writes";
 
 /**
  * Agents on `/mcp` (ADR 0119 addendum of 2026-12-08): what the agent's page shows and changes, each through the engine

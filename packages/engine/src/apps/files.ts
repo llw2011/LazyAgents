@@ -14,10 +14,11 @@ import { noteForApp } from "../file-reader";
 import { base64Bytes } from "../format";
 import { appWordsMeta } from "../message-origin";
 import { fileIdsOf, MAX_MESSAGE_ATTACHMENTS, type MessageView, postPersonMessage, sentWithClientId } from "../messages";
+import { ID, list, text } from "./fields";
 import type { AppPrincipal } from "./grants";
 import type { AppsToolDeps } from "./tools";
 import { APP_FILES_SCOPE } from "./urls";
-import { ID, list, services, takeOrRefuse, text } from "./writes";
+import { services, takeOrRefuse } from "./writes";
 
 /**
  * Files on `/mcp` (ADR 0119 addendum of 2026-12-25): what a connected app reads of one, and the ones it puts on a
