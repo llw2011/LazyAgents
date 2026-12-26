@@ -147,7 +147,7 @@ describe("Jev's key in Configurações › IA e uso", () => {
     // What Jev does is its ⓘ's and its page's: no list of reasons on the card.
     expect(card().querySelector(".jev-why")).toBeNull();
     expect(within(card()).getByRole("link", { name: "Como o Jev funciona" }).getAttribute("href")).toBe(
-      "https://agentes.chat/pt/docs/jev",
+      "http://localhost:3000/help/jev",
     );
     expect(within(card()).queryByLabelText("Cole aqui")).toBeNull();
 

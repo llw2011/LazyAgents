@@ -274,7 +274,7 @@ test("a broken archive offers the guide without offering installation or sign-in
   const { calls } = await show({ ...studioApps, state: "invalid", agents: [], problem: "manifest" });
   const card = within(screen().getByRole("group", { name: "Pacote de agentes" }));
   const link = card.getByRole("link", { name: "Como criar um arquivo .agentes" });
-  expect(link.getAttribute("href")).toBe("https://agentes.chat/pt/docs/agent-packages");
+  expect(link.getAttribute("href")).toBe("http://localhost:3000/help/agent-packages");
   expect(link.getAttribute("rel")).toContain("noreferrer");
   expect(card.queryByRole("button", { name: /Instalar|Conectar/ })).toBeNull();
   expect(calls()).toHaveLength(0);

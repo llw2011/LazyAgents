@@ -28023,9 +28023,9 @@ export const en = {
    */
   help: {
     title: "Help",
-    /** The public docs site's index, in a new tab. */
+    /** The Help center page, read in the app (`/help`). */
     center: "Help center",
-    /** The public site's changelog, in a new tab. */
+    /** What's new, read in the app (`/whats-new`): this fork's releases and how it parts from upstream. */
     whatsNew: "What's new",
     /** Words that find the Help group in Go to, space-separated. */
     keywords: "help support contact question docs guide",

@@ -1,6 +1,5 @@
 import { useApi } from "@agenteschat/client";
 import { can, makesAgents } from "@agenteschat/client/lib/permissions";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { useState } from "react";
@@ -12,6 +11,7 @@ import { GroupedHeader, GroupedList, GroupedRow, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
 import { IMPORT_AGENTS_HREF } from "../agents/import";
 import { openPage } from "../ai/parts";
+import { openHelp } from "../me/open-help";
 import { successHaptic } from "../shared/parts";
 import { exportFileName } from "./logic";
 import { ReadOnlyNote, SettingsPage } from "./parts";
@@ -86,7 +86,7 @@ export function ImportScreen() {
                   icon="help"
                   label={t("settings.import.whatsIn")}
                   chevron
-                  onPress={() => openPage(helpUrl("import", i18n.language, "export"))}
+                  onPress={() => openHelp("import", "export")}
                 />
               </GroupedList>
             </>

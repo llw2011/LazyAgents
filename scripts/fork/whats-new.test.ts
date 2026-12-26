@@ -62,14 +62,14 @@ describe("the phone's What's new", () => {
 
   test("the app's What's new has the release being built: rerun whats-new.ts after the release commit", () => {
     const version = JSON.parse(readFileSync(join(ROOT, "apps/server/package.json"), "utf8")).version as string;
-    const file = join(ROOT, "apps/mobile/src/features/me/fork-changes.json");
+    const file = join(ROOT, "packages/client/src/lib/fork-changes.json");
     const { releases } = JSON.parse(readFileSync(file, "utf8")) as { releases: { version: string | null }[] };
     // A release commit moves the version; the What's new the phone ships must be written after it (AGENTS.md › This fork).
     expect(releases.map((r) => r.version)).toContain(version);
   });
 
   test("the file the app ships has releases, each with its date", () => {
-    const file = join(ROOT, "apps/mobile/src/features/me/fork-changes.json");
+    const file = join(ROOT, "packages/client/src/lib/fork-changes.json");
     const { releases } = JSON.parse(readFileSync(file, "utf8")) as {
       releases: { version: string | null; date: string }[];
     };
@@ -123,7 +123,7 @@ describe("the fork from upstream, in What's new (scripts/fork/upstream.json)", (
   });
 
   test("the app's copy is this file's, and every upstream commit not merged has a plan and a reason", () => {
-    const shipped = JSON.parse(readFileSync(join(ROOT, "apps/mobile/src/features/me/fork-changes.json"), "utf8"));
+    const shipped = JSON.parse(readFileSync(join(ROOT, "packages/client/src/lib/fork-changes.json"), "utf8"));
     expect(shipped.fork.synced).toEqual(file.synced);
     expect(shipped.fork.labels).toEqual(file.labels);
     expect(shipped.fork.plans).toEqual(file.plans);

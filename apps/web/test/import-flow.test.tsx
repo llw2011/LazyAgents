@@ -197,7 +197,7 @@ describe("Configurações → Importar e exportar", () => {
       "Leva a wiki e os arquivos. Nunca chaves, senhas, logins nem conversas.",
     );
     const whatsIn = within(card).getByRole("link", { name: "O que vai no arquivo" });
-    expect(whatsIn.getAttribute("href")).toBe("https://agentes.chat/pt/docs/import#export");
+    expect(whatsIn.getAttribute("href")).toBe("http://localhost:3000/help/import#export");
     expect(whatsIn.className).toBe("ac-link ac-link--muted");
     expect([whatsIn.getAttribute("target"), whatsIn.getAttribute("rel")]).toEqual(["_blank", "noopener noreferrer"]);
     await click(within(card).getByRole("button", { name: "Baixar o arquivo" }));
@@ -820,7 +820,7 @@ describe("Configurações → Importar e exportar", () => {
     expect((within(other).getByLabelText("Pedido de exportação") as HTMLTextAreaElement).value).toBe(EXPORT_PROMPT);
     // Where each app puts its file is on the help page, one link under the request.
     const where = within(other).getByRole("link", { name: "Onde cada app entrega" });
-    expect(where.getAttribute("href")).toBe("https://agentes.chat/pt/docs/import#other-apps");
+    expect(where.getAttribute("href")).toBe("http://localhost:3000/help/import#other-apps");
     expect(where.className).toBe("ac-link ac-link--muted");
     // What it gives back: a file to drop, or its answer to paste.
     expect(other.querySelector(".imp-drop")).toBeTruthy();

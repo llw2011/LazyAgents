@@ -30,9 +30,9 @@ const memoryAction = async (article: HTMLElement, name: string) => {
   await click(within(screen().getByRole("menu")).getByRole("menuitem", { name }));
   await settle(4);
 };
-/** A help line's link: to the page on LazyAgents in Portuguese, in a new tab with no referrer. */
+/** A help line's link: to this server's own page, in a new tab with no referrer. */
 const expectHelpLink = (link: HTMLElement, page: string) => {
-  expect(link.getAttribute("href")).toBe(`https://agentes.chat/pt/docs/${page}`);
+  expect(link.getAttribute("href")).toBe(`http://localhost:3000/help/${page}`);
   expect(link.getAttribute("target")).toBe("_blank");
   expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   expect(link.className).toBe("ac-link ac-link--muted");

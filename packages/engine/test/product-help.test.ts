@@ -43,49 +43,45 @@ describe("product_help: the help pages for agents", () => {
   test("the .agentes extension finds the package skill, including in Portuguese", () => {
     for (const edition of ["cloud", "selfhost"] as const) {
       const result = productHelp(".agentes", "pt-BR", edition);
-      expect(links(result)[0]).toBe("https://agentes.chat/pt/docs/agent-packages#skill");
+      expect(links(result)[0]).toBe("/help/agent-packages#skill");
       expect(result).toContain("name: create-agent-package");
       expect(productHelp("manifest.json mcps", "en", edition, "agent-packages")).toContain("agents");
     }
   });
   test("finds the sections a question is about, with their public links, at most three", () => {
     const vps = productHelp("connect a VPS server", "en", "cloud");
-    expect(links(vps)[0]).toBe("https://agentes.chat/docs/computers#web");
+    expect(links(vps)[0]).toBe("/help/computers#web");
     expect(vps).toContain("**A server or VPS**");
     expect(links(vps).length).toBeLessThanOrEqual(3);
     // The person's language first, English beside it for a query in English.
     expect(links(productHelp("como trocar a conta de IA de um agente", "pt-BR", "cloud"))[0]).toBe(
-      "https://agentes.chat/pt/docs/ai-plans#switch",
+      "/help/ai-plans#switch",
     );
-    expect(links(productHelp("Devin one sign-in per agent", "pt-BR", "cloud"))).toContain(
-      "https://agentes.chat/docs/ai-plans#per-agent",
-    );
+    expect(links(productHelp("Devin one sign-in per agent", "pt-BR", "cloud"))).toContain("/help/ai-plans#per-agent");
   });
 
   test("how to share a personal skill and how to ask for a team skill in chat", () => {
     const pt = productHelp("como compartilhar minha skill pessoal com o time pelo chat?", "pt-BR", "cloud");
-    expect(links(pt)[0]).toBe("https://agentes.chat/pt/docs/overview#skills");
+    expect(links(pt)[0]).toBe("/help/overview#skills");
     expect(pt).toContain("Todo o time");
     const en = productHelp("create a team skill in chat", "en", "selfhost");
-    expect(links(en)[0]).toBe("https://agentes.chat/docs/overview#skills");
+    expect(links(en)[0]).toBe("/help/overview#skills");
     expect(en).toContain("Just me");
   });
 
   test("where departments are managed and how duplicates are merged, in Portuguese and English", () => {
     expect(links(productHelp("onde ficam os setores? tem setor duplicado", "pt-BR", "cloud"))[0]).toBe(
-      "https://agentes.chat/pt/docs/overview#sectors",
+      "/help/overview#sectors",
     );
-    expect(links(productHelp("merge two duplicate departments", "en", "selfhost"))[0]).toBe(
-      "https://agentes.chat/docs/overview#sectors",
-    );
+    expect(links(productHelp("merge two duplicate departments", "en", "selfhost"))[0]).toBe("/help/overview#sectors");
   });
 
   test("agents under a heading per department, deleting a workspace, a hold and shared limits each have their section", () => {
     const first = (query: string) => links(productHelp(query, "en", "cloud"))[0];
     expect(productHelp("agents under a heading per department in the sidebar", "en", "cloud")).toContain("**Apart**");
-    expect(first("delete a workspace")).toBe("https://agentes.chat/docs/overview#delete-workspace");
-    expect(first("the workspace is on hold")).toBe("https://agentes.chat/docs/overview#hold");
-    expect(first("limits the whole workspace shares")).toBe("https://agentes.chat/docs/overview#shared-limits");
+    expect(first("delete a workspace")).toBe("/help/overview#delete-workspace");
+    expect(first("the workspace is on hold")).toBe("/help/overview#hold");
+    expect(first("limits the whole workspace shares")).toBe("/help/overview#shared-limits");
   });
 
   test("listing agents by department is said for a personal workspace too, by its setting's name, in every language", () => {
@@ -121,7 +117,7 @@ describe("product_help: the help pages for agents", () => {
 
   test("a page keeps the search to it, and links between pages become public addresses", () => {
     const answer = productHelp("Devin sign-in per agent", "en", "cloud", "ai-plans");
-    expect(links(answer).every((l) => l?.startsWith("https://agentes.chat/docs/ai-plans#"))).toBe(true);
+    expect(links(answer).every((l) => l?.startsWith("/help/ai-plans#"))).toBe(true);
     // Fork: the workspace computer's page is this server's own guide (`docsUrl`), a path with no server given.
     expect(answer).toContain("(/docs/self-hosting)");
     expect(answer).not.toContain("](/help/");
@@ -133,7 +129,7 @@ describe("product_help: the help pages for agents", () => {
     // Fork: the install page is this server's own guide (`GUIDE_PATH`).
     expect(links(productHelp("install the server with Docker", "en", "selfhost"))[0]).toContain("/docs/self-hosting");
     expect(links(productHelp("workspace computer", "en", "selfhost", "workspace-computer"))).not.toContain(
-      "https://agentes.chat/docs/workspace-computer",
+      "/help/workspace-computer",
     );
   });
 
@@ -196,7 +192,7 @@ describe("product_help: the help pages for agents", () => {
       input: { query: "conectar servidor VPS" },
     });
     if (r?.type !== "result") throw new Error(`expected a result, got ${r?.type}`);
-    expect(links(r.output.content)[0]).toBe("https://agentes.chat/pt/docs/computers#web");
+    expect(links(r.output.content)[0]).toBe("/help/computers#web");
   });
 
   test("the prompt's line points at the tool, offers the screen only with its tool, and names where a VPS goes", () => {
@@ -206,12 +202,8 @@ describe("product_help: the help pages for agents", () => {
   });
 
   test("the overview page answers where a screen or a setting is, in the person's language", () => {
-    expect(links(productHelp("where are the Vault passwords", "en", "cloud"))).toContain(
-      "https://agentes.chat/docs/overview#settings",
-    );
-    expect(links(productHelp("onde vejo as rotinas", "pt-BR", "selfhost"))).toContain(
-      "https://agentes.chat/pt/docs/overview#where",
-    );
+    expect(links(productHelp("where are the Vault passwords", "en", "cloud"))).toContain("/help/overview#settings");
+    expect(links(productHelp("onde vejo as rotinas", "pt-BR", "selfhost"))).toContain("/help/overview#where");
   });
 });
 
@@ -252,9 +244,7 @@ describe("every agent knows the app it works in", () => {
       expect(call.request.tools?.map((t) => t.name)).toContain("product_help");
     }
     for (const call of answers)
-      expect(JSON.stringify(call.request.messages.at(-1)?.content)).toContain(
-        "https://agentes.chat/docs/overview#settings",
-      );
+      expect(JSON.stringify(call.request.messages.at(-1)?.content)).toContain("/help/overview#settings");
   });
 
   test("a computer brain: the same product in its system text, and the help pages among its tools", async () => {

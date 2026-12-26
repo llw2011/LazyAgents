@@ -1,5 +1,3 @@
-import { docsUrl } from "@agenteschat/i18n/docs";
-import { appLocale } from "@agenteschat/i18n/locale";
 import type { FetchLike } from "../api/http";
 import type { Instance } from "../api/types";
 
@@ -9,18 +7,8 @@ import type { Instance } from "../api/types";
  * LazyAgents server these apps can talk to.
  */
 
-/**
- * A help page on the public docs site, in the reader's language, at a section. Every edition and app links there,
- * with only the page, the language and the section: no server, organization or person. Every language has every
- * page (`@agenteschat/i18n` help test), so no English fallback here. The install pages are this fork's guide, which the
- * server the person uses serves (`server`: its address; without one, the path, for a page of the server itself).
- */
-export const helpUrl = (slug: string, locale: string, section?: string, server?: string | null) =>
-  docsUrl(appLocale([locale], true) ?? "en", slug, section, server);
-
 /** The app API contract these apps speak; a server serves its `minApi` up to its `api` (`GET /api/instance`). */
 export const APP_API = 1;
-
 
 /**
  * `address` without the slashes it ends with, read from the end. Not by `/\/+$/`: a person types the address, and

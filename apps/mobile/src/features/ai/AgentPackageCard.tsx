@@ -7,7 +7,6 @@ import { chosenPackage, packageChoices } from "@agenteschat/client/lib/package-c
 import { type PackageMcpRow, usePackageMcps } from "@agenteschat/client/lib/package-mcps";
 import { type PackagePluginRow, usePackagePlugins } from "@agenteschat/client/lib/package-plugins";
 import { can } from "@agenteschat/client/lib/permissions";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, View } from "react-native";
@@ -21,13 +20,13 @@ import { ConnectorIcon } from "../connectors/ConnectorIcon";
 import { openConnectForm, openConnection, openWho } from "../connectors/connect";
 import { PluginSheet } from "../connectors/PluginFlow";
 import { pluginMarkOf } from "../connectors/plugins";
+import { openHelp } from "../me/open-help";
 import { LoadFailed } from "../shared/FirstUse";
 import { useMeId, useOrgId } from "../shared/hooks";
 import { useSheet } from "../shared/SheetHost";
 import { fitStep } from "./logic";
 import { PackageReviewSheet, packageLook, useTakenHandles } from "./PackageReview";
 import { usePackageChoice } from "./package-choice";
-import { openPage } from "./parts";
 
 /** The variants a card's name steps down through to keep one line, the largest first: in the last its words wrap. */
 const NAME_STEPS = ["cardTitle", "cardKind"] as const;
@@ -204,12 +203,7 @@ function PackagePortraits({ agents, out }: Pick<PackageCard, "agents"> & { out?:
 function PackageGuide() {
   const { t, i18n } = useTranslation();
   return (
-    <Button
-      variant="text"
-      wide
-      label={t("agentPackage.how")}
-      onPress={() => openPage(helpUrl("agent-packages", i18n.language, "skill"))}
-    />
+    <Button variant="text" wide label={t("agentPackage.how")} onPress={() => openHelp("agent-packages", "skill")} />
   );
 }
 

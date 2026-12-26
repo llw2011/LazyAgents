@@ -1,3 +1,15 @@
+import {
+  FORK_CHANGES,
+  FORK_PARTS,
+  type ForkChanges,
+  type ForkPart,
+  forkWords,
+  helpLinkTarget,
+  isForkPart,
+  LOCAL_HELP_PAGES,
+  notMergedByReason,
+  releaseHeading,
+} from "@agenteschat/client/lib/local-help";
 import { type HelpBlock, type HelpSlug, helpDocument, helpInline, isHelpSlug } from "@agenteschat/i18n/help";
 import { Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,20 +19,7 @@ import { router } from "@/ui/navigation";
 import { fonts } from "@/ui/theme";
 import { openPage } from "../ai/parts";
 import { useColors } from "../shared/hooks";
-import forkChanges from "./fork-changes.json";
-import {
-  FORK_PARTS,
-  type ForkChanges,
-  type ForkPart,
-  forkPartHref,
-  forkWords,
-  helpLinkTarget,
-  helpPageHref,
-  isForkPart,
-  LOCAL_HELP_PAGES,
-  notMergedByReason,
-  releaseHeading,
-} from "./help-logic";
+import { forkPartHref, helpPageHref } from "./help-logic";
 import { Page } from "./parts";
 
 const pushScreen = (href: string) => router.push(href as never);
@@ -152,7 +151,7 @@ export function HelpDocPage({ slug }: { slug: string }) {
   );
 }
 
-const CHANGES = forkChanges as ForkChanges;
+const CHANGES = FORK_CHANGES;
 const FORK = CHANGES.fork;
 
 const PART_LABEL: Record<ForkPart, keyof ForkChanges["fork"]["labels"]> = {

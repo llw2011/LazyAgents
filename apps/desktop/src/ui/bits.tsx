@@ -1,6 +1,6 @@
 import type { ControlAgent } from "@agenteschat/adapters/runner-control";
 import { type ComputerShape, computerShape } from "@agenteschat/client/lib/machines";
-import { helpUrl } from "@agenteschat/client/lib/server";
+import { docsUrl, isGuidePage } from "@agenteschat/i18n/docs";
 import type { HelpSlug } from "@agenteschat/i18n/help";
 import {
   type AgentState,
@@ -74,9 +74,9 @@ export function CommandCopy({ command, inline = false }: { command: string; inli
 }
 
 /**
- * A help page on LazyAgents, in the app's language, as a help line's link: the browser opens it with only the
- * page, the language and the section, so the site never learns which server this app opens. The install pages are
- * this fork's guide, which a server serves: `server` is the one whose guide opens (a path alone opens nothing here).
+ * A help page of the server this app opens (`<server>/help/<slug>`, read in its web app, never a site): `server` is
+ * the one whose page opens, else the one open now. The install pages are this fork's guide, which a server serves too;
+ * with no server known they stay the guide's path, which opens nothing here.
  */
 export function HelpLink({
   slug,
@@ -89,15 +89,14 @@ export function HelpLink({
   server?: string | null;
   children: ReactNode;
 }) {
-  const { i18n } = useTranslation();
   const host = useHost();
   const failed = useFailed();
+  const open = async () => {
+    const at = server ?? (await host.servers()).current;
+    if (at || isGuidePage(slug)) await host.openExternal(docsUrl(slug, section, at));
+  };
   return (
-    <button
-      type="button"
-      className="ac-link ac-link--muted dk-link"
-      onClick={() => void host.openExternal(helpUrl(slug, i18n.language, section, server)).catch(failed)}
-    >
+    <button type="button" className="ac-link ac-link--muted dk-link" onClick={() => void open().catch(failed)}>
       {children}
     </button>
   );

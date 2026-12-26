@@ -2,8 +2,8 @@ import type { WikiPageSummary } from "@agenteschat/client";
 import { keys, useWikiPage, useWikiReads, useWikiTrash, useWikiTree } from "@agenteschat/client";
 import { relativeTime } from "@agenteschat/client/lib/format";
 import { can } from "@agenteschat/client/lib/permissions";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { isImportedPage, outlineOf, type WikiFolder, wikiSlug, wikiTree } from "@agenteschat/client/lib/wiki";
+import { docsUrl } from "@agenteschat/i18n/docs";
 import {
   AvatarStack,
   BulkBar,
@@ -642,7 +642,7 @@ function HomeHead({
   /** The empty state below takes over its buttons: one way in, in the middle of the page. */
   empty?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { org } = useOrg();
   return (
     <PageHeader
@@ -670,7 +670,7 @@ function HomeHead({
                 {t("wiki.gitSync.open")}
               </MenuItem>
             )}
-            <MenuItem icon="book" onSelect={() => window.open(helpUrl("wiki", i18n.language), "_blank", "noopener")}>
+            <MenuItem icon="book" onSelect={() => window.open(docsUrl("wiki"), "_blank", "noopener")}>
               {t("wiki.how")}
             </MenuItem>
           </MoreMenu>

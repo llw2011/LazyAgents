@@ -1,12 +1,5 @@
-import {
-  checkServer,
-  HOSTING_FOOT,
-  HOSTING_POINTS,
-  helpUrl,
-  normalizeServer,
-  serverHost,
-} from "@agenteschat/client/lib/server";
-import { DOWNLOAD_URL } from "@agenteschat/i18n/docs";
+import { checkServer, HOSTING_FOOT, HOSTING_POINTS, normalizeServer, serverHost } from "@agenteschat/client/lib/server";
+import { DOWNLOAD_URL, docsUrl } from "@agenteschat/i18n/docs";
 import { Button, Dialog, DialogBody, DialogFooter, Field, Icon, Input } from "@agenteschat/ui";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -45,7 +38,7 @@ export function HostingSheet({
   onOpenChange: (open: boolean) => void;
   here: string;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [address, setAddress] = useState(serverHost(here));
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -106,7 +99,7 @@ export function HostingSheet({
           </DialogFooter>
         </form>
       </Dialog>
-      <GetServerDialog open={getting} onOpenChange={setGetting} locale={i18n.language} />
+      <GetServerDialog open={getting} onOpenChange={setGetting} />
     </>
   );
 }
@@ -115,15 +108,7 @@ export function HostingSheet({
  * "Ainda não tem um?": the two ways to have a server of one's own, each with where it goes on the docs site (a
  * server for a team, always on; or the desktop app on one's own computer, no Docker).
  */
-export function GetServerDialog({
-  open,
-  onOpenChange,
-  locale,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  locale: string;
-}) {
+export function GetServerDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   return (
     <Dialog
@@ -143,7 +128,7 @@ export function GetServerDialog({
           <span className="hosting-get__acts ac-acts">
             <Button asChild size="sm">
               <a
-                href={helpUrl("install-on-a-server", locale, undefined, window.location.origin)}
+                href={docsUrl("install-on-a-server", undefined, window.location.origin)}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -166,7 +151,7 @@ export function GetServerDialog({
             </Button>
             <Button asChild size="sm">
               <a
-                href={helpUrl("run-on-your-computer", locale, undefined, window.location.origin)}
+                href={docsUrl("run-on-your-computer", undefined, window.location.origin)}
                 target="_blank"
                 rel="noopener noreferrer"
               >

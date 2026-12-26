@@ -1,10 +1,8 @@
 import { StorageError } from "@agenteschat/adapters";
 import { BROWSER_EXTENSION_FILE, BROWSER_EXTENSION_PATH } from "@agenteschat/client/lib/browser-extension";
 import { supportChatOf } from "@agenteschat/config";
-import { hostLook, MisconfiguredError, normalizeHost, requestLocale, ValidationError } from "@agenteschat/engine";
+import { hostLook, MisconfiguredError, normalizeHost, ValidationError } from "@agenteschat/engine";
 import { GUIDE_PATH } from "@agenteschat/i18n/guide";
-import { helpDocsUrl } from "@agenteschat/i18n/help";
-import { appLocale } from "@agenteschat/i18n/locale";
 import type { AgentesModule, Edition, ModuleContext } from "@agenteschat/modules";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { serveStatic } from "hono/bun";
@@ -498,16 +496,8 @@ export function createApp(options: AppOptions) {
       c.body(installScript, 200, { "content-type": "text/x-shellscript; charset=utf-8", "cache-control": "no-store" }),
     );
   }
-  // The help pages moved to the public docs site: old links (`?lang=` or the browser's language) land on the same
-  // page there; the browser keeps the #section across the redirect. Vary: a 301 is cached, by browsers and by a CDN
-  // in front, and without `?lang=` the target is the browser's language.
-  for (const path of ["/help", "/help/", "/help/:slug"]) {
-    app.get(path, (c) => {
-      c.header("vary", "accept-language");
-      const locale = appLocale([c.req.query("lang")], true) ?? requestLocale(c.req.header("accept-language")) ?? "en";
-      return c.redirect(helpDocsUrl(c.req.param("slug"), locale), 301);
-    });
-  }
+  // The help pages (`/help`, `/help/<page>`) and What's new (`/whats-new`) are pages of the web app, read in the app:
+  // they fall through to it (the old links to the docs site redirected away).
   // The self-hosting guide (SELF_HOSTING.md, bundled with the server), read before an account exists: public.
   app.get(GUIDE_PATH, (c) => c.body(guideHtml(), 200, GUIDE_HEADERS));
   // The setup downloads it into a folder that has none: this build's, from any instance.

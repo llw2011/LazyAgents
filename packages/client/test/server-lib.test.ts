@@ -5,7 +5,6 @@ import {
   appPairsWith,
   checkServer,
   connectLink,
-  helpUrl,
   isLoopback,
   isPortMove,
   isTailnet,
@@ -101,33 +100,6 @@ describe("server addresses", () => {
     expect(serverHost("https://chat.example.com:8443")).toBe("chat.example.com:8443");
     expect(isTailnet("https://box.tail1234.ts.net")).toBe(true);
     expect(isTailnet("https://agents.example.org")).toBe(false);
-  });
-});
-
-describe("help links", () => {
-  test("a page on LazyAgents in the reader's language, with only the section after it", () => {
-    expect(helpUrl("memory", "en")).toBe("https://agentes.chat/docs/memory");
-    expect(helpUrl("computers", "pt-BR", "folders")).toBe("https://agentes.chat/pt/docs/computers#folders");
-    expect(helpUrl("wiki", "en-GB")).toBe("https://agentes.chat/docs/wiki");
-    // Any language of the app, in the docs site's folders.
-    expect(helpUrl("wiki", "fr-CA")).toBe("https://agentes.chat/fr/docs/wiki");
-    expect(helpUrl("wiki", "zh-TW")).toBe("https://agentes.chat/zh/docs/wiki");
-    expect(helpUrl("wiki", "ko")).toBe("https://agentes.chat/ko/docs/wiki");
-    expect(helpUrl("wiki", "xx")).toBe("https://agentes.chat/docs/wiki");
-  });
-
-  test("the install pages are the guide of the server the person uses, not a repository's", () => {
-    expect(helpUrl("install-on-a-server", "en", "computers", "https://box.example.com/")).toBe(
-      "https://box.example.com/docs/self-hosting#computers",
-    );
-    expect(helpUrl("workspace-computer", "pt-BR", undefined, "http://10.0.0.5:3000")).toBe(
-      "http://10.0.0.5:3000/docs/self-hosting",
-    );
-    expect(helpUrl("install-on-a-server", "en")).toBe("/docs/self-hosting");
-    // The desktop app's menu bar card: the server it runs on this computer serves the guide, at its own address.
-    expect(helpUrl("run-on-your-computer", "en", undefined, "http://127.0.0.1:4310")).toBe(
-      "http://127.0.0.1:4310/docs/self-hosting",
-    );
   });
 });
 

@@ -117,7 +117,7 @@ describe("Configurações → Computadores on self-host", () => {
     expect(body()).not.toMatch(/na nuvem|computador na nuvem|in the cloud/i);
     // What it all means is one help page, linked once at the end.
     const how = screen().getByRole("link", { name: "Como os dispositivos funcionam" });
-    expect(new URL(how.getAttribute("href") ?? "").href).toBe("https://agentes.chat/pt/docs/computers");
+    expect(new URL(how.getAttribute("href") ?? "").href).toBe("http://localhost:3000/help/computers");
     expect(how.className).toBe("ac-link ac-link--muted");
     expect([...document.querySelectorAll(".settings__body a")].at(-1)).toBe(how);
   });

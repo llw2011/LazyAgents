@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { AuthConfig, OrgSummary } from "@agenteschat/client";
-import { changelogUrl, docsUrl } from "@agenteschat/i18n/docs";
+import { helpDestination } from "../../src/features/me/help-logic";
 import { FEEDBACK_MAX, feedbackReady, helpRows, phoneFeedbackFacts } from "../../src/features/me/logic";
 import { findSettings, prepareSettings, settingsIndex } from "../../src/features/settings/settings-search";
 
@@ -16,12 +16,19 @@ describe("Help on Você", () => {
     expect(helpRows(server({ supportChat: null, feedback: true }))).toEqual(["docs", "feedback", "news"]);
   });
 
-  test("Help center and What's new open the site in the app's language", () => {
-    expect(docsUrl("en")).toBe("https://agentes.chat/docs");
-    expect(changelogUrl("en")).toBe("https://agentes.chat/changelog");
-    expect(changelogUrl("pt-BR")).toBe("https://agentes.chat/pt/atualizacoes");
-    expect(changelogUrl("zh-Hans")).toBe("https://agentes.chat/zh/changelog");
-    expect(changelogUrl("es")).toBe("https://agentes.chat/es/changelog");
+  test("a help link opens the page in the app, the install pages the guide the server serves", () => {
+    expect(helpDestination("computers", "folders", "https://box.example.com")).toEqual({
+      kind: "page",
+      href: "/me/help/computers",
+    });
+    expect(helpDestination("install-on-a-server", "computers", "https://box.example.com/")).toEqual({
+      kind: "web",
+      href: "https://box.example.com/docs/self-hosting#computers",
+    });
+    expect(helpDestination("workspace-computer", undefined, "https://box.example.com")).toEqual({
+      kind: "web",
+      href: "https://box.example.com/docs/self-hosting",
+    });
   });
 
   test("the form sends words within the limit, and never while one is on its way", () => {

@@ -15,8 +15,8 @@ import { upperFirst } from "@agenteschat/client/lib/format";
 import { computerStateText, machineTitle } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
 import { isRightHand } from "@agenteschat/client/lib/right-hand";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { modeKey } from "@agenteschat/client/lib/workspace-mode";
+import { docsUrl } from "@agenteschat/i18n/docs";
 import type { TFunction } from "i18next";
 import { Trans, useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
@@ -120,7 +120,7 @@ export function HostComputerOff() {
                   variant="footnote"
                   accessibilityRole="link"
                   style={styles.link}
-                  onPress={() => openPage(helpUrl("install-on-a-server", i18n.language, "computers", serverUrl()))}
+                  onPress={() => openPage(docsUrl("install-on-a-server", "computers", serverUrl()))}
                 />
               ),
             }}

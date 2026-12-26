@@ -1,24 +1,31 @@
 import { guideUrl } from "./guide";
-import type { AppLocale } from "./locale";
-
-/** The public docs site (the landing): the same for every edition, self-hosted servers included. */
-export const DOCS_SITE = "https://agentes.chat";
-
-/** The landing's language folders: English at the root, Chinese under `zh/`, Portuguese under `pt/`. */
-const FOLDER: Partial<Record<AppLocale, string>> = { en: "", "pt-BR": "pt/", "zh-Hans": "zh/" };
 
 /**
- * A docs page (the index without `slug`) in `locale`, at a section. The install pages are this fork's guide, which
- * each server serves (`guideUrl`): on `server` when given, else as a path, right on the server's own pages.
+ * The upstream project's site: the attribution line links to it (NOTICE). No help page and no changelog is read
+ * there: this fork's own pages are `/help` and `/whats-new` on each server (`docsUrl`, `changelogUrl`), and a test
+ * keeps every address of those two on a server.
  */
-export const docsUrl = (locale: AppLocale, slug?: string, section?: string, server?: string | null) =>
-  slug === "install-on-a-server" || slug === "run-on-your-computer" || slug === "workspace-computer"
+export const DOCS_SITE = "https://agentes.chat";
+
+/** The pages that are this fork's guide, which each server serves (`guideUrl`), not help pages of the web app. */
+export const isGuidePage = (slug?: string) =>
+  slug === "install-on-a-server" || slug === "run-on-your-computer" || slug === "workspace-computer";
+
+/** `server` (an address, with or without a trailing slash) as a prefix: "" without one, for a page of the server itself. */
+const base = (server?: string | null) => (server ?? "").replace(/\/+$/, "");
+
+/**
+ * A help page (the Help center without `slug`) of `server`, read in its web app, at a section: `<server>/help/<slug>#<section>`.
+ * The install pages are this fork's guide, which each server serves (`guideUrl`). Without `server` it is the path, which
+ * is right on the server's own pages.
+ */
+export const docsUrl = (slug?: string, section?: string, server?: string | null) =>
+  isGuidePage(slug)
     ? guideUrl(server, slug === "install-on-a-server" ? section : undefined)
-    : `${DOCS_SITE}/${FOLDER[locale] ?? `${locale}/`}docs${slug ? `/${slug}` : ""}${section ? `#${section}` : ""}`;
+    : `${base(server)}/help${slug ? `/${slug}` : ""}${section ? `#${section}` : ""}`;
 
 /** Where LazyAgents's desktop app is downloaded: this fork's own releases (never upstream's download page). */
 export const DOWNLOAD_URL = "https://github.com/llw2011/LazyAgents/releases";
 
-/** The public changelog (What's new) in `locale`: Portuguese's page has its own name. */
-export const changelogUrl = (locale: AppLocale) =>
-  locale === "pt-BR" ? `${DOCS_SITE}/pt/atualizacoes` : `${DOCS_SITE}/${FOLDER[locale] ?? `${locale}/`}changelog`;
+/** What's new of `server`, read in its web app (`<server>/whats-new`). */
+export const changelogUrl = (server?: string | null) => `${base(server)}/whats-new`;

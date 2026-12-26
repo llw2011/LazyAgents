@@ -502,3 +502,30 @@ describe("fork guard: the words say LazyAgents in every language", () => {
     expect(back).toEqual([]);
   });
 });
+
+describe("help and changelog links stay on the server", () => {
+  /** Every help and changelog address is the server's own (`/help`, `/whats-new`): none is built on upstream's site. */
+  test("no source builds an agentes.chat docs, changelog or atualizacoes address", () => {
+    const glob = new Bun.Glob("{apps,packages}/**/*.{ts,tsx,rs}");
+    const found: string[] = [];
+    for (const matched of glob.scanSync({ cwd: ROOT, dot: false })) {
+      const file = matched.replaceAll("\\", "/");
+      if (/(^|\/)(node_modules|dist|target|gen|\.expo|ios|android)\//.test(file)) continue;
+      if (/(^|\/)(test|tests|__tests__|stories)\//.test(file) || /\.test\.[a-z]+$/.test(file)) continue;
+      // The words people read (legal pages, translations) may name the site; an address built in code may not.
+      if (/\/locales\/|packages\/i18n\/src\/legal\//.test(file)) continue;
+      read(file)
+        .split("\n")
+        .forEach((line, i) => {
+          if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+          if (
+            /agentes\.chat\/(?:[a-z]{2}\/)?(?:docs|changelog|atualizacoes)\b|DOCS_SITE\}\/(?:[a-z]{2}\/)?(?:docs|changelog)/.test(
+              line,
+            )
+          )
+            found.push(`${file}:${i + 1}`);
+        });
+    }
+    expect(found).toEqual([]);
+  });
+});

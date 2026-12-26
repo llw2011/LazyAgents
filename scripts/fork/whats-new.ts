@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Writes the phone's What's new (`apps/mobile/src/features/me/fork-changes.json`) from this fork's own history: the
+ * Writes the phone's What's new (`packages/client/src/lib/fork-changes.json`) from this fork's own history: the
  * first-parent commits since the fork began, grouped by release (`release: …` / `chore(release): …`), newest first.
  * A merge of a fork branch lists that branch's commits; a sync with upstream is one line (its commits are upstream's).
  *
@@ -252,7 +252,7 @@ if (import.meta.main) {
     plans: file.plans,
     notMerged,
   };
-  const out = join(root, "apps/mobile/src/features/me/fork-changes.json");
+  const out = join(root, "packages/client/src/lib/fork-changes.json");
   writeFileSync(out, `${JSON.stringify({ head, releases, fork }, null, 2)}\n`);
   console.log(
     `${out}: ${releases.length} releases, ${releases.reduce((n, r) => n + r.changes.length, 0)} changes, ${notMerged.length} upstream commits not merged`,

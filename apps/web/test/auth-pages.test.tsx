@@ -48,7 +48,7 @@ const ACCOUNT: SignInOptions = { account: true, password: true, providers: [], c
 const NEW: SignInOptions = { account: false, password: false, providers: [], canSignUp: true };
 
 describe("the sign-in forms when the server doesn't answer", () => {
-  const UNREACHABLE = "Sem conexão com o agentes.chat agora. Tente de novo em instantes.";
+  const UNREACHABLE = "Sem conexão com o LazyAgents agora. Tente de novo em instantes.";
   const alertText = () => screen().getByRole("alert").textContent;
 
   test("Continuar with no answer: why, under the field, and Continuar works again", async () => {
@@ -455,10 +455,10 @@ describe("Entrar (e-mail primeiro)", () => {
         "https://agentes.chat/download",
       );
       expect(within(get).getByRole("link", { name: "Como funciona" }).getAttribute("href")).toBe(
-        "https://agentes.chat/pt/docs/run-on-your-computer",
+        "http://localhost:3000/docs/self-hosting",
       );
       expect(within(get).getByRole("link", { name: "Ver o passo a passo" }).getAttribute("href")).toBe(
-        "https://agentes.chat/pt/docs/install-on-a-server",
+        "http://localhost:3000/docs/self-hosting",
       );
       // Back: the sheet again, as it was left.
       await act(async () => fireEvent.click(within(get).getByRole("button", { name: "Voltar" })));

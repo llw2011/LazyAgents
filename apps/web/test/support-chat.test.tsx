@@ -257,7 +257,7 @@ describe("Contact us in the desktop app", () => {
     expect(frame()).not.toBeNull();
   });
 
-  test("Help center and What's new open the public site in the person's language", async () => {
+  test("Help center and What's new open this app's own pages, never a site", async () => {
     inTheApp(async () => ({ url: CHAT.url }));
     const opened: string[] = [];
     const realOpen = window.open;
@@ -266,10 +266,17 @@ describe("Contact us in the desktop app", () => {
       return null;
     };
     try {
-      await open();
+      const { router } = await open();
       await act(async () => win().__agentesMenu?.("helpCenter"));
+      await settle(3);
+      expect(router.state.location.pathname).toBe("/help");
+      cleanup();
+      // The workspace's menus went with its page: the next one starts there again.
+      const next = await open();
       await act(async () => win().__agentesMenu?.("whatsNew"));
-      expect(opened).toEqual(["https://agentes.chat/pt/docs", "https://agentes.chat/pt/atualizacoes"]);
+      await settle(3);
+      expect(next.router.state.location.pathname).toBe("/whats-new");
+      expect(opened).toEqual([]);
     } finally {
       window.open = realOpen;
     }

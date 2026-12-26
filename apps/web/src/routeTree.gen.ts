@@ -33,10 +33,14 @@ import { Route as DesktopHandoverRouteImport } from './routes/desktop.handover'
 import { Route as DesktopSignInRouteImport } from './routes/desktop.sign-in'
 import { Route as DesktopSignedInRouteImport } from './routes/desktop.signed-in'
 import { Route as DevGalleryRouteImport } from './routes/dev.gallery'
+import { Route as HelpIndexRouteImport } from './routes/help.index'
+import { Route as HelpSlugRouteImport } from './routes/help.$slug'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as OrgOrgIdRouteImport } from './routes/org.$orgId'
 import { Route as VKindRouteImport } from './routes/v_.$kind'
 import { Route as WelcomeOrgIdRouteImport } from './routes/welcome.$orgId'
+import { Route as WhatsNewIndexRouteImport } from './routes/whats-new.index'
+import { Route as WhatsNewPartRouteImport } from './routes/whats-new.$part'
 import { Route as OrgOrgIdIndexRouteImport } from './routes/org.$orgId.index'
 import { Route as OrgOrgIdApprovalsRouteImport } from './routes/org.$orgId.approvals'
 import { Route as OrgOrgIdCalendarRouteImport } from './routes/org.$orgId.calendar'
@@ -203,6 +207,16 @@ const DevGalleryRoute = DevGalleryRouteImport.update({
   path: '/dev/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HelpIndexRoute = HelpIndexRouteImport.update({
+  id: '/help/',
+  path: '/help/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpSlugRoute = HelpSlugRouteImport.update({
+  id: '/help/$slug',
+  path: '/help/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InviteTokenRoute = InviteTokenRouteImport.update({
   id: '/invite/$token',
   path: '/invite/$token',
@@ -221,6 +235,16 @@ const VKindRoute = VKindRouteImport.update({
 const WelcomeOrgIdRoute = WelcomeOrgIdRouteImport.update({
   id: '/welcome/$orgId',
   path: '/welcome/$orgId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhatsNewIndexRoute = WhatsNewIndexRouteImport.update({
+  id: '/whats-new/',
+  path: '/whats-new/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WhatsNewPartRoute = WhatsNewPartRouteImport.update({
+  id: '/whats-new/$part',
+  path: '/whats-new/$part',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OrgOrgIdIndexRoute = OrgOrgIdIndexRouteImport.update({
@@ -484,10 +508,14 @@ export interface FileRoutesByFullPath {
   '/desktop/sign-in': typeof DesktopSignInRoute
   '/desktop/signed-in': typeof DesktopSignedInRoute
   '/dev/gallery': typeof DevGalleryRoute
+  '/help/$slug': typeof HelpSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/org/$orgId': typeof OrgOrgIdRouteWithChildren
   '/v/$kind': typeof VKindRoute
   '/welcome/$orgId': typeof WelcomeOrgIdRoute
+  '/whats-new/$part': typeof WhatsNewPartRoute
+  '/help/': typeof HelpIndexRoute
+  '/whats-new/': typeof WhatsNewIndexRoute
   '/org/$orgId/approvals': typeof OrgOrgIdApprovalsRoute
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
@@ -559,9 +587,13 @@ export interface FileRoutesByTo {
   '/desktop/sign-in': typeof DesktopSignInRoute
   '/desktop/signed-in': typeof DesktopSignedInRoute
   '/dev/gallery': typeof DevGalleryRoute
+  '/help/$slug': typeof HelpSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/v/$kind': typeof VKindRoute
   '/welcome/$orgId': typeof WelcomeOrgIdRoute
+  '/whats-new/$part': typeof WhatsNewPartRoute
+  '/help': typeof HelpIndexRoute
+  '/whats-new': typeof WhatsNewIndexRoute
   '/org/$orgId/approvals': typeof OrgOrgIdApprovalsRoute
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
@@ -634,10 +666,14 @@ export interface FileRoutesById {
   '/desktop/sign-in': typeof DesktopSignInRoute
   '/desktop/signed-in': typeof DesktopSignedInRoute
   '/dev/gallery': typeof DevGalleryRoute
+  '/help/$slug': typeof HelpSlugRoute
   '/invite/$token': typeof InviteTokenRoute
   '/org/$orgId': typeof OrgOrgIdRouteWithChildren
   '/v_/$kind': typeof VKindRoute
   '/welcome/$orgId': typeof WelcomeOrgIdRoute
+  '/whats-new/$part': typeof WhatsNewPartRoute
+  '/help/': typeof HelpIndexRoute
+  '/whats-new/': typeof WhatsNewIndexRoute
   '/org/$orgId/approvals': typeof OrgOrgIdApprovalsRoute
   '/org/$orgId/calendar': typeof OrgOrgIdCalendarRoute
   '/org/$orgId/connectors': typeof OrgOrgIdConnectorsRoute
@@ -711,10 +747,14 @@ export interface FileRouteTypes {
     | '/desktop/sign-in'
     | '/desktop/signed-in'
     | '/dev/gallery'
+    | '/help/$slug'
     | '/invite/$token'
     | '/org/$orgId'
     | '/v/$kind'
     | '/welcome/$orgId'
+    | '/whats-new/$part'
+    | '/help/'
+    | '/whats-new/'
     | '/org/$orgId/approvals'
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
@@ -786,9 +826,13 @@ export interface FileRouteTypes {
     | '/desktop/sign-in'
     | '/desktop/signed-in'
     | '/dev/gallery'
+    | '/help/$slug'
     | '/invite/$token'
     | '/v/$kind'
     | '/welcome/$orgId'
+    | '/whats-new/$part'
+    | '/help'
+    | '/whats-new'
     | '/org/$orgId/approvals'
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
@@ -860,10 +904,14 @@ export interface FileRouteTypes {
     | '/desktop/sign-in'
     | '/desktop/signed-in'
     | '/dev/gallery'
+    | '/help/$slug'
     | '/invite/$token'
     | '/org/$orgId'
     | '/v_/$kind'
     | '/welcome/$orgId'
+    | '/whats-new/$part'
+    | '/help/'
+    | '/whats-new/'
     | '/org/$orgId/approvals'
     | '/org/$orgId/calendar'
     | '/org/$orgId/connectors'
@@ -936,10 +984,14 @@ export interface RootRouteChildren {
   DesktopSignInRoute: typeof DesktopSignInRoute
   DesktopSignedInRoute: typeof DesktopSignedInRoute
   DevGalleryRoute: typeof DevGalleryRoute
+  HelpSlugRoute: typeof HelpSlugRoute
   InviteTokenRoute: typeof InviteTokenRoute
   OrgOrgIdRoute: typeof OrgOrgIdRouteWithChildren
   VKindRoute: typeof VKindRoute
   WelcomeOrgIdRoute: typeof WelcomeOrgIdRoute
+  WhatsNewPartRoute: typeof WhatsNewPartRoute
+  HelpIndexRoute: typeof HelpIndexRoute
+  WhatsNewIndexRoute: typeof WhatsNewIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1112,6 +1164,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DevGalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/help/': {
+      id: '/help/'
+      path: '/help'
+      fullPath: '/help/'
+      preLoaderRoute: typeof HelpIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help/$slug': {
+      id: '/help/$slug'
+      path: '/help/$slug'
+      fullPath: '/help/$slug'
+      preLoaderRoute: typeof HelpSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/invite/$token': {
       id: '/invite/$token'
       path: '/invite/$token'
@@ -1138,6 +1204,20 @@ declare module '@tanstack/react-router' {
       path: '/welcome/$orgId'
       fullPath: '/welcome/$orgId'
       preLoaderRoute: typeof WelcomeOrgIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/whats-new/': {
+      id: '/whats-new/'
+      path: '/whats-new'
+      fullPath: '/whats-new/'
+      preLoaderRoute: typeof WhatsNewIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/whats-new/$part': {
+      id: '/whats-new/$part'
+      path: '/whats-new/$part'
+      fullPath: '/whats-new/$part'
+      preLoaderRoute: typeof WhatsNewPartRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/org/$orgId/': {
@@ -1588,10 +1668,14 @@ const rootRouteChildren: RootRouteChildren = {
   DesktopSignInRoute: DesktopSignInRoute,
   DesktopSignedInRoute: DesktopSignedInRoute,
   DevGalleryRoute: DevGalleryRoute,
+  HelpSlugRoute: HelpSlugRoute,
   InviteTokenRoute: InviteTokenRoute,
   OrgOrgIdRoute: OrgOrgIdRouteWithChildren,
   VKindRoute: VKindRoute,
   WelcomeOrgIdRoute: WelcomeOrgIdRoute,
+  WhatsNewPartRoute: WhatsNewPartRoute,
+  HelpIndexRoute: HelpIndexRoute,
+  WhatsNewIndexRoute: WhatsNewIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

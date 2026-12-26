@@ -1,7 +1,6 @@
 import { useAuthConfig } from "@agenteschat/client";
 import { supportLineOf } from "@agenteschat/client/lib/errors";
-import { changelogUrl, docsUrl } from "@agenteschat/i18n/docs";
-import { appLocale } from "@agenteschat/i18n/locale";
+import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { openFeedback } from "@/lib/feedback";
 import { useToast } from "@/lib/toast";
@@ -9,14 +8,15 @@ import { useSupportChat } from "./SupportChat";
 
 /**
  * Help's four ways out (the desktop app's Help menu): the support chat, or where it has none, the server's support
- * email or who runs it; the docs; feedback, or the chat where this server takes none; the changelog.
+ * email or who runs it; the Help center; feedback, or the chat where this server takes none; What's new. The last two
+ * are pages of this app (`/help`, `/whats-new`), never a site.
  */
 export function useHelpActions() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const toast = useToast();
   const config = useAuthConfig().data;
   const support = useSupportChat();
-  const locale = appLocale([i18n.language], true) ?? "en";
   const contactUs = () => {
     if (support.chat) return support.show(true);
     const line = supportLineOf(config);
@@ -25,8 +25,8 @@ export function useHelpActions() {
   };
   return {
     contactUs,
-    helpCenter: () => window.open(docsUrl(locale), "_blank", "noopener"),
+    helpCenter: () => void navigate({ to: "/help" }),
     sendFeedback: config?.feedback === true ? () => openFeedback() : contactUs,
-    whatsNew: () => window.open(changelogUrl(locale), "_blank", "noopener"),
+    whatsNew: () => void navigate({ to: "/whats-new" }),
   };
 }

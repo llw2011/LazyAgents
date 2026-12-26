@@ -18,7 +18,6 @@ import {
 } from "@agenteschat/client/lib/import/flow";
 import { EXPORT_PROMPT } from "@agenteschat/client/lib/import/index";
 import { can } from "@agenteschat/client/lib/permissions";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import * as Clipboard from "expo-clipboard";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
@@ -48,6 +47,7 @@ import {
 } from "@/ui";
 import { router } from "@/ui/navigation";
 import { Note, openPage } from "../ai/parts";
+import { openHelp } from "../me/open-help";
 import { useUnsavedGuard } from "../settings/parts";
 import { copyText, MONO, tapHaptic } from "../shared/parts";
 import { TextArea } from "../shared/TextArea";
@@ -356,7 +356,7 @@ function McpSteps({ card, imp, url, prompt }: { card: ImportCard; imp: AgentImpo
             variant="secondary"
             size="sm"
             label={t("onboarding.import.aiApp.howTo")}
-            onPress={() => openPage(helpUrl("apps-de-ia", i18n.language, "connect"))}
+            onPress={() => openHelp("apps-de-ia", "connect")}
           />
         ) : null}
         <Arrivals imp={imp} />

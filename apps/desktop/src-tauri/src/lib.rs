@@ -121,19 +121,6 @@ fn is_app_download(url: &str) -> bool {
     url == FORK_RELEASES.trim_end_matches('/') || url.starts_with(FORK_RELEASES)
 }
 
-/// The help pages on the docs site ("Which one to choose?", "How folders work"), whichever server it opens:
-/// `https://agentes.chat/docs/<page>`, or under a language folder (`/pt/docs/<page>`).
-fn is_help_page(url: &str) -> bool {
-    let Some(path) = url.strip_prefix("https://agentes.chat/") else {
-        return false;
-    };
-    let path = match path.split_once('/') {
-        Some((lang, rest)) if lang.len() == 2 && lang.bytes().all(|b| b.is_ascii_lowercase()) => rest,
-        _ => path,
-    };
-    path.starts_with("docs/")
-}
-
 /// The popover, right under the menu bar icon (made at start, `tauri.conf.json`).
 pub(crate) fn present(app: &AppHandle, name: &str) -> Result<(), String> {
     if !WINDOWS.contains(&name) {
@@ -457,7 +444,7 @@ async fn runner_remove(app: AppHandle, home_id: String) -> Result<(), String> {
 }
 
 /// A page of a server this app opens goes to the main window, on that server; a provider's sign-in page, the
-/// app's own downloads and the help pages open in the person's browser. Nothing else. Async, as every command
+/// app's own downloads open in the person's browser. Nothing else (a help page is a page of a server, read in its window). Async, as every command
 /// that may make a window (`server_choose`).
 #[tauri::command]
 async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
@@ -471,7 +458,6 @@ pub(crate) fn open_link(app: &AppHandle, url: &str) -> Result<(), String> {
     }
     if is_sign_in_url(url)
         || is_app_download(url)
-        || is_help_page(url)
         || programs::is_program_page(url)
     {
         return app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string());
@@ -1501,13 +1487,6 @@ mod tests {
         assert!(!is_app_download("https://agentes.example/api/desktop/download/0.6.0/agentes_0.6.0_universal.dmg"));
         assert!(!is_app_download("https://github.com/llw2011/LazyAgents.evil.com/releases/x"));
         assert!(!is_sign_in_url("https://claude.ai.evil.com/oauth/authorize?"));
-        assert!(is_help_page("https://agentes.chat/docs/run-on-your-computer#who"));
-        assert!(is_help_page("https://agentes.chat/pt/docs/computers#folders"));
-        assert!(!is_help_page("https://agentes.chat.evil.com/docs/x"));
-        assert!(!is_help_page("https://agentes.chat@evil.com/docs/x"));
-        assert!(!is_help_page("https://agentes.chat/docsx"));
-        assert!(!is_help_page("https://agentes.chat/pricing"));
-        assert!(!is_help_page("https://agentes.chat/a/b/docs/x"));
     }
 
     #[cfg(unix)]

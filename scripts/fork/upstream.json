@@ -471,5 +471,162 @@
       }
     }
   },
-  "reviewed": []
+  "reviewed": [
+    {
+      "sha": "cabc63f49c",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "0541221dcc",
+      "reason": "ci"
+    },
+    {
+      "sha": "5cf2229369",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "7a65ee5541",
+      "reason": "migration"
+    },
+    {
+      "sha": "0d5b021a82",
+      "reason": "optin-mail"
+    },
+    {
+      "sha": "93cbbeab81",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "745a9dfe1a",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "3c1a77bfb9",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "3468aa968a",
+      "reason": "apk"
+    },
+    {
+      "sha": "53f1a51d7d",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "cfe1eb5859",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "dff5a9081f",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "2c3b8e86de",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "49ad38e07f",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "74a068aaa0",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "b1afdfc27f",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "fa951fb6f9",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "742221b81b",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "bacd59bd09",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "bfb039ef9f",
+      "reason": "version"
+    },
+    {
+      "sha": "e7bf10bc62",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "09017d9e77",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "2a24057916",
+      "reason": "setup-version"
+    },
+    {
+      "sha": "b311457bc6",
+      "reason": "migration"
+    },
+    {
+      "sha": "5422feccdd",
+      "reason": "ci"
+    },
+    {
+      "sha": "cd3a985597",
+      "reason": "apk"
+    },
+    {
+      "sha": "81f152ce5e",
+      "reason": "migration"
+    },
+    {
+      "sha": "592409a762",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "374a55532a",
+      "reason": "apk"
+    },
+    {
+      "sha": "72ba7a64d6",
+      "reason": "apk"
+    },
+    {
+      "sha": "75fda62635",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "bc42f4d278",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "fd06386b02",
+      "reason": "merge-mobile"
+    },
+    {
+      "sha": "72afb15c14",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "e2086d8b96",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "3eeab2256c",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "c1fd4e7480",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "90629a6ab6",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "0ae424444a",
+      "reason": "merge-server"
+    }
+  ]
 }

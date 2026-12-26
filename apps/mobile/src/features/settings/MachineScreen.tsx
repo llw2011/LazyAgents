@@ -73,8 +73,8 @@ import {
 } from "@agenteschat/client/lib/machines";
 import { can } from "@agenteschat/client/lib/permissions";
 import { SHARED_SEAT, screenId } from "@agenteschat/client/lib/seat";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
+import { docsUrl } from "@agenteschat/i18n/docs";
 import { countryFlagSvg } from "@agenteschat/ui/brand/flags";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -490,7 +490,7 @@ function MachinePage({ machineId }: { machineId: string }) {
             icon="help"
             label={t("computers.about")}
             chevron
-            onPress={() => openPage(helpUrl("workspace-computer", i18n.language, undefined, serverUrl()))}
+            onPress={() => openPage(docsUrl("workspace-computer", undefined, serverUrl()))}
           />
         ) : null}
         {/* The workspace's own computer stays: people rename it, never remove it. */}

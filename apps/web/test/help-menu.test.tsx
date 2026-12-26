@@ -75,27 +75,28 @@ describe("Help in a team's workspace", () => {
     expect(itemsOf(await openHelp())).toEqual(["Central de ajuda", "Novidades"]);
   });
 
-  test("Central de ajuda and Novidades open the site's pages in the person's language, in a new tab", async () => {
-    const opened: unknown[][] = [];
+  test("Central de ajuda and Novidades open this app's own pages, never a site", async () => {
+    const open: unknown[][] = [];
     const real = window.open;
     restoreOpen = () => {
       window.open = real;
     };
     window.open = ((...args: unknown[]) => {
-      opened.push(args);
+      open.push(args);
       return null;
     }) as typeof window.open;
-    await go();
+    const { router } = await go();
     await act(async () =>
       fireEvent.click(within(await openHelp()).getByRole("menuitem", { name: "Central de ajuda" })),
     );
     await settle(4);
+    expect(router.state.location.pathname).toBe("/help");
+    cleanup();
+    const next = await go();
     await act(async () => fireEvent.click(within(await openHelp()).getByRole("menuitem", { name: "Novidades" })));
     await settle(4);
-    expect(opened).toEqual([
-      ["https://agentes.chat/pt/docs", "_blank", "noopener"],
-      ["https://agentes.chat/pt/atualizacoes", "_blank", "noopener"],
-    ]);
+    expect(next.router.state.location.pathname).toBe("/whats-new");
+    expect(open).toEqual([]);
   });
 
   test("Enviar feedback opens the form once the menu is gone", async () => {

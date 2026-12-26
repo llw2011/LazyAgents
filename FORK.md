@@ -140,7 +140,7 @@ below).
 What's new on the phone opens with "Fork from upstream": how LazyAgents differs, the upstream features it leaves out
 and why, and every upstream commit not merged yet, grouped by what the next sync does with it, with why and the first
 upstream release that has it. It comes from `scripts/fork/upstream.json`, kept by hand, and `scripts/fork/whats-new.ts`,
-which writes `apps/mobile/src/features/me/fork-changes.json`.
+which writes `packages/client/src/lib/fork-changes.json`.
 
 1. Before every sync and every release: `git fetch upstream main` and `bun scripts/fork/whats-new.ts`. It names each
    upstream commit with no reason yet. Review it and add it to `reviewed` with a reason from `reasons` (a `plan`:

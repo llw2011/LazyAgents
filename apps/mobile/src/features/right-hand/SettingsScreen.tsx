@@ -32,8 +32,8 @@ import {
   rightHandPlaceFacts,
 } from "@agenteschat/client/lib/right-hand";
 import { type LodiPrefsPatch, type LodiSwitch, teamWeekOn } from "@agenteschat/client/lib/right-hand-prefs";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { dayText, hourText } from "@agenteschat/client/lib/team-week";
+import { docsUrl } from "@agenteschat/i18n/docs";
 import { useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native";
@@ -246,7 +246,7 @@ function Computer({ agentId, name }: { agentId: string; name: string }) {
                     variant="footnote"
                     accessibilityRole="link"
                     style={styles.link}
-                    onPress={() => openPage(helpUrl("install-on-a-server", i18n.language, "computers", serverUrl()))}
+                    onPress={() => openPage(docsUrl("install-on-a-server", "computers", serverUrl()))}
                   />
                 ),
               }}

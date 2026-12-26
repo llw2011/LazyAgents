@@ -10,8 +10,6 @@ export interface HelpItem {
   key: "contact" | "center" | "feedback" | "news";
   icon: IconName;
   label: string;
-  /** Opens a page of the public site in a new tab. */
-  external?: boolean;
   /** Set apart from the ways to reach us by a line. */
   apart?: boolean;
   run: () => void;
@@ -40,7 +38,6 @@ export function useHelpItems(): HelpItem[] {
       key: "center",
       icon: "book",
       label: t("help.center"),
-      external: true,
       run: () => act.current.helpCenter(),
     });
     if (feedback)
@@ -54,7 +51,6 @@ export function useHelpItems(): HelpItem[] {
       key: "news",
       icon: "sparkle",
       label: t("help.whatsNew"),
-      external: true,
       apart: true,
       run: () => act.current.whatsNew(),
     });
@@ -70,8 +66,7 @@ export function HelpMenu({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
   const actions = useHelpItems();
   const label = t("help.title");
-  // The chat's panel and the feedback dialog open once the menu is gone, so focus goes to them, not back to the tile. A
-  // site page opens at once, while the click still counts as the person's (a popup blocker lets it through).
+  // The chat's panel and the feedback dialog open once the menu is gone, so focus goes to them, not back to the tile.
   const afterMenu = useRef<(() => void) | null>(null);
   return (
     <Menu
@@ -95,8 +90,7 @@ export function HelpMenu({ inline = false }: { inline?: boolean }) {
           <MenuItem
             icon={a.icon}
             onSelect={() => {
-              if (a.external) a.run();
-              else afterMenu.current = a.run;
+              afterMenu.current = a.run;
             }}
           >
             {a.label}

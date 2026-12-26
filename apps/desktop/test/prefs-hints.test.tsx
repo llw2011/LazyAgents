@@ -645,7 +645,7 @@ describe("Settings › This computer › Server on this computer", () => {
         // Restart and what stops it, in the head's menu: the two that end it here in the danger colour.
         const items = await serverMenu(el);
         expect(items.map((m) => m.textContent)).toEqual([
-          "Restart agentes.chat",
+          "Restart LazyAgents",
           "Stop",
           "Copy details",
           "Don't start it with the app",
@@ -677,7 +677,7 @@ describe("Settings › This computer › Server on this computer", () => {
         // Turning access off, in the head's menu with what ends it here (it asks first).
         const items = await serverMenu(el);
         expect(items.map((m) => m.textContent)).toEqual([
-          "Restart agentes.chat",
+          "Restart LazyAgents",
           "Stop",
           "Copy details",
           "Turn off access from other devices",
@@ -1293,7 +1293,7 @@ describe("Settings › This computer › Folders and tools", () => {
         const link = [...el.querySelectorAll("button")].find((b) => b.textContent === "How folders work");
         expect(link?.className).toBe("ac-link ac-link--muted dk-link");
         await act(async () => link?.click());
-        expect(opened).toEqual(["https://agentes.chat/docs/computers#folders"]);
+        expect(opened).toEqual(["https://agentes.tail1234.ts.net/help/computers#folders"]);
       },
     ));
 

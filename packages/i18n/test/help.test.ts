@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { docsUrl } from "../src/docs";
+import { changelogUrl, docsUrl } from "../src/docs";
 import { GUIDE_PATH, guideUrl } from "../src/guide";
 import {
   HELP,
@@ -9,7 +9,6 @@ import {
   type HelpBlock,
   type HelpDocument,
   type HelpSlug,
-  helpDocsUrl,
   helpDocument,
   helpInline,
   INSTALL_PAGE,
@@ -156,7 +155,7 @@ function deadHelpLinks(docs: HelpDocument[]): string[] {
 }
 
 /** The arguments of each `<name>(…)` call, split at the commas outside brackets and strings. */
-function callArgs(source: string, name: "helpUrl" | "docsUrl"): string[][] {
+function callArgs(source: string, name: "docsUrl"): string[][] {
   const calls: string[][] = [];
   for (const m of source.matchAll(new RegExp(`\\b${name}\\(`, "g"))) {
     const args: string[] = [];
@@ -184,8 +183,7 @@ function callArgs(source: string, name: "helpUrl" | "docsUrl"): string[][] {
 }
 
 /**
- * The help pages the code links to, as `[slug, section]`: `helpUrl("<slug>", …, "<section>")`,
- * `docsUrl(…, "<slug>", "<section>")`, `<HelpLink …>` and a docs address written out.
+ * The help pages the code links to, as `[slug, section]`: `docsUrl("<slug>", "<section>", …)` and `<HelpLink …>`.
  */
 function linksIn(source: string): [string, string | undefined][] {
   const literal = (arg = "") => /^"([^"]+)"$/.exec(arg)?.[1];
@@ -193,13 +191,7 @@ function linksIn(source: string): [string, string | undefined][] {
     const name = literal(slug);
     return name ? [[name, literal(section)]] : [];
   };
-  const calls = [
-    ...callArgs(source, "helpUrl").flatMap(([slug, , section]) => page(slug, section)),
-    ...callArgs(source, "docsUrl").flatMap(([, slug, section]) => page(slug, section)),
-  ];
-  const urls = [...source.matchAll(/\/\/agentes\.chat\/(?:[a-z]{2}\/)?docs\/([a-z0-9-]+)(?:#([a-z0-9-]+))?/g)].map(
-    (m): [string, string | undefined] => [m[1] ?? "", m[2]],
-  );
+  const calls = [...callArgs(source, "docsUrl").flatMap(([slug, section]) => page(slug, section))];
   const tags = [...source.matchAll(/<HelpLink\b([^>]*)>/g)].map((m) => {
     const attrs = m[1] ?? "";
     return [/\bslug="([^"]+)"/.exec(attrs)?.[1] ?? "", /\bsection="([^"]+)"/.exec(attrs)?.[1]] as [
@@ -207,31 +199,24 @@ function linksIn(source: string): [string, string | undefined][] {
       string | undefined,
     ];
   });
-  return [...calls, ...tags, ...urls];
+  return [...calls, ...tags];
 }
 
 describe("links to the help pages", () => {
   test("are read from a call or a tag, with or without a section", () => {
-    expect(linksIn('host.openExternal(helpUrl("run-on-your-computer", i18n.language, "who"))')).toEqual([
+    expect(linksIn('host.openExternal(docsUrl("run-on-your-computer", "who", server))')).toEqual([
       ["run-on-your-computer", "who"],
     ]);
-    expect(linksIn('Linking.openURL(helpUrl("memory", locale))')).toEqual([["memory", undefined]]);
-    // A language worked out in the call, over lines.
-    expect(linksIn('helpUrl("computers", lang(), "folders")')).toEqual([["computers", "folders"]]);
-    expect(
-      linksIn('helpUrl(\n  "computers",\n  locale.slice(0, 2) === "en" ? "en" : "pt-BR",\n  "folders",\n)'),
-    ).toEqual([["computers", "folders"]]);
+    expect(linksIn('openPage(docsUrl("memory"))')).toEqual([["memory", undefined]]);
+    expect(linksIn('docsUrl(\n  "computers",\n  "folders",\n)')).toEqual([["computers", "folders"]]);
     // A page in a variable can't be read here: HelpLink's own call.
-    expect(linksIn("helpUrl(slug, i18n.language, section)")).toEqual([]);
+    expect(linksIn("docsUrl(slug, section)")).toEqual([]);
     expect(linksIn('<HelpLink slug="import" section="other-apps">{t("x")}</HelpLink>')).toEqual([
       ["import", "other-apps"],
     ]);
     expect(linksIn('<HelpLink\n  slug="wiki"\n>')).toEqual([["wiki", undefined]]);
-    expect(linksIn('docs: docsUrl("en", "integration-apps"),')).toEqual([["integration-apps", undefined]]);
-    expect(linksIn('docsUrl(locale, "memory", "proposals")')).toEqual([["memory", "proposals"]]);
-    expect(linksIn("docsUrl(locale, slug, id)")).toEqual([]);
-    expect(linksIn('"see https://agentes.chat/pt/docs/computers#folders"')).toEqual([["computers", "folders"]]);
-    expect(linksIn('"https://agentes.chat/docs/install-on-a-server"')).toEqual([["install-on-a-server", undefined]]);
+    expect(linksIn('docs: docsUrl("integration-apps", undefined, issuer),')).toEqual([["integration-apps", undefined]]);
+    expect(linksIn('docsUrl("memory", "proposals")')).toEqual([["memory", "proposals"]]);
   });
 
   test("every app and package links only to pages and sections that exist", () => {
@@ -253,7 +238,6 @@ describe("the install page", () => {
   test("is this fork's self-hosting guide, served by each server, in every language", () => {
     expect(HELP_PAGES[INSTALL_PAGE]).toBe("selfhost");
     expect(GUIDE_PATH).toBe("/docs/self-hosting");
-    expect(helpDocsUrl(INSTALL_PAGE, "pt-BR")).toBe(GUIDE_PATH);
   });
 
   test("the guide's address is the server's, at a section", () => {
@@ -262,9 +246,16 @@ describe("the install page", () => {
       "https://box.example.com/docs/self-hosting#computers",
     );
     expect(guideUrl("http://127.0.0.1:3000///")).toBe("http://127.0.0.1:3000/docs/self-hosting");
-    expect(docsUrl("en", "install-on-a-server", "data", "https://a.b/")).toBe("https://a.b/docs/self-hosting#data");
-    expect(docsUrl("pt-BR", "run-on-your-computer", "who", "https://a.b")).toBe("https://a.b/docs/self-hosting");
-    expect(docsUrl("en", "memory")).toBe("https://agentes.chat/docs/memory");
+    expect(docsUrl("install-on-a-server", "data", "https://a.b/")).toBe("https://a.b/docs/self-hosting#data");
+    expect(docsUrl("run-on-your-computer", "who", "https://a.b")).toBe("https://a.b/docs/self-hosting");
+    // Every other page is the server's own, read in its web app: never a site.
+    expect(docsUrl("memory")).toBe("/help/memory");
+    expect(docsUrl("computers", "folders", "https://box.example.com/")).toBe(
+      "https://box.example.com/help/computers#folders",
+    );
+    expect(docsUrl()).toBe("/help");
+    expect(changelogUrl()).toBe("/whats-new");
+    expect(changelogUrl("http://10.0.0.5:3000/")).toBe("http://10.0.0.5:3000/whats-new");
   });
 
   test("no installation pointer outside this package names the repository's blob", () => {
@@ -300,21 +291,6 @@ describe("help pages in every language", () => {
   test("every language has every page: the apps link to the docs in the reader's language with no fallback", () => {
     for (const [code, pages] of Object.entries(HELP))
       expect({ code, missing: SLUGS.filter((slug) => !pages[slug]) }).toEqual({ code, missing: [] });
-  });
-
-  test("an old address goes to its docs page, English where the language has none, the index where none exists", () => {
-    expect(helpDocsUrl("memory", "pt-BR")).toBe("https://agentes.chat/pt/docs/memory");
-    expect(helpDocsUrl("memory", "zh-Hans")).toBe("https://agentes.chat/zh/docs/memory");
-    expect(helpDocsUrl("memory", "ja")).toBe("https://agentes.chat/ja/docs/memory");
-    expect(helpDocsUrl(undefined, "de")).toBe("https://agentes.chat/de/docs");
-    expect(helpDocsUrl("nope", "en")).toBe("https://agentes.chat/docs");
-    const ja = HELP.ja.memory;
-    delete HELP.ja.memory;
-    try {
-      expect(helpDocsUrl("memory", "ja")).toBe("https://agentes.chat/docs/memory");
-    } finally {
-      HELP.ja.memory = ja;
-    }
   });
 
   test("Approvals names the controls the app has, in each language's own words for them", () => {

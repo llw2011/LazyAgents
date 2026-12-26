@@ -17,7 +17,6 @@ import {
 } from "@agenteschat/client/lib/devices";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { can } from "@agenteschat/client/lib/permissions";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
@@ -36,6 +35,7 @@ import {
 import { router } from "@/ui/navigation";
 import { openPage } from "../ai/parts";
 import { SetupWait } from "../computer/SetupWait";
+import { openHelp } from "../me/open-help";
 import { RowBones } from "../roles/parts";
 import { AgentComputers, HostComputerOff } from "../settings/ComputersScreen";
 import { chooseAction, Gap, SettingsPage } from "../settings/parts";
@@ -94,7 +94,7 @@ export function DevicesScreen() {
       label: t("computers.how"),
       icon: "help" as const,
       sf: "questionmark.circle" as const,
-      onPress: () => openPage(helpUrl("computers", i18n.language)),
+      onPress: () => openHelp("computers"),
     },
   ];
   const actions: HeaderAction[] = [

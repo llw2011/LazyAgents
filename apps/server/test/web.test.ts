@@ -100,6 +100,15 @@ describe("web app serving", () => {
     }
   });
 
+  test("the help pages and What's new are the app's, read in it: no redirect to a site", async () => {
+    for (const path of ["/help", "/help/memory?lang=pt-BR", "/whats-new", "/whats-new/not-merged"]) {
+      const res = await app.request(path);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("location")).toBeNull();
+      expect(await res.text()).toContain('<div id="root">');
+    }
+  });
+
   test("a well-known file this build doesn't ship is a 404, never index.html", async () => {
     for (const path of [
       "/robots.txt",

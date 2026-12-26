@@ -1,4 +1,4 @@
-import { DOCS_SITE, docsUrl } from "@agenteschat/i18n/docs";
+import { docsUrl } from "@agenteschat/i18n/docs";
 import { GUIDE_PATH, guideUrl } from "@agenteschat/i18n/guide";
 import { HELP, HELP_PAGES, type HelpBlock, type HelpDocument, type HelpSlug } from "@agenteschat/i18n/help";
 import type { AppLocale } from "@agenteschat/i18n/locale";
@@ -23,19 +23,19 @@ function blockText(b: HelpBlock) {
 }
 
 /**
- * The pages' links between themselves, made public addresses an agent can hand a person. The guide is this server's
- * own page (`GUIDE_PATH`), so its link carries `server`'s address.
+ * The pages' links between themselves, made addresses an agent can hand a person: this server's own pages (`/help/<page>`,
+ * the guide at `GUIDE_PATH`, `/download`), so each link carries `server`'s address.
  */
-const publicLinks = (text: string, locale: AppLocale, server?: string) =>
+const publicLinks = (text: string, server?: string) =>
   text
     .replace(
       /\]\(\/help\/([a-z-]+)(?:#([\w-]+))?\)/g,
-      (_, slug: string, id?: string) => `](${docsUrl(locale, slug, id, server)})`,
+      (_, slug: string, id?: string) => `](${docsUrl(slug, id, server)})`,
     )
     .replace(/\]\((\/[^)\s]*)\)/g, (_, path: string) =>
       path === GUIDE_PATH || path.startsWith(`${GUIDE_PATH}#`)
         ? `](${guideUrl(server, path.slice(GUIDE_PATH.length + 1) || undefined)})`
-        : `](${DOCS_SITE}${path})`,
+        : `](${(server ?? "").replace(/\/+$/, "")}${path})`,
     );
 
 interface Hit {
@@ -107,8 +107,8 @@ export function productHelp(
     .map(({ slug, locale: at, doc, section }) =>
       [
         `## ${doc.title} › ${section.heading}`,
-        `Link: ${docsUrl(at, slug, section.id, server)}`,
-        publicLinks(section.blocks.map(blockText).join("\n\n"), at, server),
+        `Link: ${docsUrl(slug, section.id, server)}`,
+        publicLinks(section.blocks.map(blockText).join("\n\n"), server),
       ].join("\n"),
     )
     .join("\n\n");
@@ -127,11 +127,9 @@ export const helpPagesMarkdown = (server?: string) =>
       const doc = HELP.en[slug] as HelpDocument;
       return [
         `## ${doc.title}`,
-        `For: ${EDITION_WORDS[HELP_PAGES[slug]]}. Link: ${docsUrl("en", slug, undefined, server)}`,
+        `For: ${EDITION_WORDS[HELP_PAGES[slug]]}. Link: ${docsUrl(slug, undefined, server)}`,
         doc.summary,
-        ...doc.sections.map(
-          (s) => `### ${s.heading}\n\n${publicLinks(s.blocks.map(blockText).join("\n\n"), "en", server)}`,
-        ),
+        ...doc.sections.map((s) => `### ${s.heading}\n\n${publicLinks(s.blocks.map(blockText).join("\n\n"), server)}`),
       ].join("\n\n");
     })
     .join("\n\n");

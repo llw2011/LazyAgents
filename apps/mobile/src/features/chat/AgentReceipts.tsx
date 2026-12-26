@@ -23,7 +23,6 @@ import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { mayConnectAi, noAiReceiptLine, plansNotYoursOf } from "@agenteschat/client/lib/no-ai";
 import { can } from "@agenteschat/client/lib/permissions";
 import { deciderOf, everyoneLineOf } from "@agenteschat/client/lib/routing";
-import { helpUrl } from "@agenteschat/client/lib/server";
 import * as WebBrowser from "expo-web-browser";
 import { memo, useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -46,7 +45,8 @@ import {
 import { openAgentView } from "../agents/AgentProfileScreen";
 import { openAgentAi, openAgentModel } from "../ai/AgentAiScreen";
 import { openConnectAi } from "../ai/NoAiCard";
-import { Note, OpenPage, usePlanHold } from "../ai/parts";
+import { Note, usePlanHold } from "../ai/parts";
+import { openHelp } from "../me/open-help";
 import { AgentFace, Face } from "../shared/Face";
 import { useColors, useOrgId } from "../shared/hooks";
 import { ownsIn } from "../shared/owner";
@@ -545,7 +545,7 @@ function ReceiptsSheet({
       {mentionNeeded ? (
         <>
           <Note icon="info">{t("receipts.mentionNeededHint")}</Note>
-          <OpenPage href={helpUrl("who-answers", language)} label={t("routing.how")} />
+          <Button size="sm" variant="secondary" label={t("routing.how")} onPress={() => openHelp("who-answers")} />
         </>
       ) : null}
       {planRefusal ? <Note icon="info">{runErrorText(t, planRefusal.code, planRefusal.params)}</Note> : null}
