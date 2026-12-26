@@ -9,10 +9,12 @@ import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import {
   askersOf,
   channelOf,
+  headlineName,
   runFailedGroupOf,
   widgetNoticeOf,
   workspaceHeadline,
 } from "@agenteschat/client/lib/notifications";
+import { usageWhen } from "@agenteschat/client/lib/plan-usage";
 import type { Words } from "@agenteschat/client/lib/routine-view";
 import { teamWatchLine } from "@agenteschat/client/lib/team-watch";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
@@ -116,6 +118,12 @@ export function SystemFace({ n, className = "nt-av24" }: { n: AppNotification; c
         <Icon name="wallet" size={16} />
       </span>
     );
+  if (n.kind === "mail_paused" || n.kind === "mail_domain")
+    return (
+      <span className={cx("nt-sys", className)} aria-hidden="true">
+        <Icon name="mail" size={16} />
+      </span>
+    );
   if (n.kind === "composio_limit")
     return (
       <span className={cx("nt-sys", className)} aria-hidden="true">
@@ -212,6 +220,7 @@ type WhatKey =
   | "routineStalled"
   | "agentUnreached"
   | "routineWaitingPlan"
+  | "routineWaitingPlanAt"
   | "planResetUnknown"
   | "catchUpClosed"
   | "catchUpClosedAsker"
@@ -293,7 +302,7 @@ export function Headline({
   );
   const own = workspaceHeadline(n);
   if (own === "computerSetup.notification.ready" && personal) return t("computerSetup.notification.readyPersonal");
-  if (own) return t(own, { name: n.source.label });
+  if (own) return t(own, { name: headlineName(n) });
   if (n.kind === "app_created") return appCreatedLine(t, n);
   if (n.kind === "new_sign_in") return newSignInLine(t, n);
   if (deviceNoticeOf(n)) return <DeviceHeadline n={n} dir={dir} />;
@@ -364,7 +373,7 @@ export function Headline({
     case "routine_script":
       return k("routineScript", { name });
     case "routine_stalled":
-      return k("routineStalled", { name });
+      return n.latest.reason === "waiting_ai" ? t("routines.outcome.waitingAi") : k("routineStalled", { name });
     case "agent_unreached":
       return k("agentUnreached", { name });
     case "browser_profile_request":
@@ -388,8 +397,12 @@ export function Headline({
       });
     case "audience_narrowed":
       return k("audienceNarrowed", { name });
-    case "routine_waiting_plan":
-      return k("routineWaitingPlan", { name });
+    case "routine_waiting_plan": {
+      const { plan, resetsAt } = n.latest;
+      return plan && resetsAt && Date.parse(resetsAt) > Date.now()
+        ? k("routineWaitingPlanAt", { count: n.count, plan, when: usageWhen(t, i18n.language, resetsAt) })
+        : k("routineWaitingPlan", { name });
+    }
     case "plan_reset_unknown":
       return k("planResetUnknown", { name, plan: n.latest.title ?? "" });
     case "catch_up_closed":

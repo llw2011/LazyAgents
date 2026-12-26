@@ -345,8 +345,6 @@ test("Codex model listings follow one login through hello, updates and sign-out"
   expect(await listed()).toEqual([[a.id, null]]);
 });
 
-test("hello.accounts: new accounts are added as the pairer's, known ones refreshed, missing ones removed (their agents released)", async () => {
-
 test("hello.accounts: new accounts are added as the pairer's, known ones refreshed, missing ones kept a while, then removed (their agents released)", async () => {
   f = await setup();
   const hub = createMachineHub({ db: f.db, pubsub: f.pubsub, replicaId: "replica-a" });
@@ -2918,6 +2916,18 @@ test("a name is the automatic one only as the server gives it; any other is its 
   expect(isDefaultAccountLabel("claude_code", "Claude pessoal")).toBe(false);
   expect(isDefaultAccountLabel("claude_code", "Claudette")).toBe(false);
   expect(isDefaultAccountLabel("claude_code", "ana@acme.com")).toBe(false);
+});
+
+test("a name a person typed is theirs even where it reads like an automatic one, and saving a hidden one again shows it", async () => {
+  f = await setup();
+  const { machineId } = await ownedMachine();
+  await addAccount(machineId, CLAUDE_ID, "claude_code", { label: "Claude Max" });
+  const named = async () =>
+    (await listMachineAccounts({ db: f.db }, f.org.id, machineId, f.owner.id)).map((a) => [a.label, a.named]);
+  expect(await named()).toEqual([["Claude Max", false]]);
+  const saved = await renameMachineAccount({ db: f.db }, f.owner.id, f.org.id, machineId, CLAUDE_ID, "Claude Max");
+  expect([saved.label, saved.named]).toEqual(["Claude Max", true]);
+  expect(await named()).toEqual([["Claude Max", true]]);
 });
 
 test("an account that signs out has its people told at once; signing in again dates it and takes the notice away at once", async () => {

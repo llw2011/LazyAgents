@@ -29,10 +29,15 @@ import { maintenanceNamed } from "@agenteschat/client/lib/computer-maintenance";
 import { RUNNER_UPDATE_COMMAND } from "@agenteschat/client/lib/devices";
 import { lowerFirst } from "@agenteschat/client/lib/format";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
-import { browserNoAnswerMessage, browserOffMessage, profileRefusalLine } from "@agenteschat/client/lib/machines";
+import {
+  browserNoAnswerMessage,
+  browserOffMessage,
+  profileRefusalLine,
+  toolOneClick,
+} from "@agenteschat/client/lib/machines";
 import { DEFAULT_DESKTOP } from "@agenteschat/client/lib/screen-view";
 import { useSeat } from "@agenteschat/client/lib/seat-context";
-import { isBlankPage, siteName } from "@agenteschat/client/lib/sites";
+import { browserBlockedKey, isBlankPage, siteName } from "@agenteschat/client/lib/sites";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { gradientOf } from "@agenteschat/ui/agent/engine";
 import * as Clipboard from "expo-clipboard";
@@ -40,7 +45,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused } from "expo-router";
 import { memo, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Pressable, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { Alert, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { INACTIVE_GRACE_MS, useAppActive } from "@/lib/useAppActive";
 import { useOrg } from "@/providers/org";
@@ -52,6 +57,7 @@ import {
   IconButton,
   InkOrbit,
   PixelOrbit,
+  Pressable,
   PressScale,
   RADIUS,
   Text,
@@ -226,7 +232,9 @@ export const BrowserCard = memo(function BrowserCard({
   // A browser that closed is on its way again for them, unless someone stopped it; its last page is no page meanwhile.
   const ended = isShut(live.unavailable);
   const reopens = ended && (holding || (opens && live.endedBy?.reason !== "stopped"));
-  const missing = reopens ? null : live.unavailable;
+  // Its computer can't open it until someone acts there: said at once, and kept while the view retries.
+  const blocked = !profile && !onScreen && browserBlockedKey(live.refusal) !== null;
+  const missing = blocked ? "blocked" : reopens ? null : live.unavailable;
   const page = ended ? null : live.frame;
   const last = useContext(LastPictureContext);
   // A profile whose browser is off on its computer: the switch in the page's place (ADR 0036 §8).
@@ -234,13 +242,16 @@ export const BrowserCard = memo(function BrowserCard({
   const noAnswer = Boolean(profile) && live.unavailable === "unavailable" && browserNoAnswerMessage(live.message);
   const away = live.unavailable === "offline";
   // In control, the address bar's refusals name the computer.
-  const machines = useMachines(orgId, offHere || away || holding || isShut(missing));
-  const cardMachine = machines.data?.find((m) =>
-    profile ? m.id === profile.machineId : m.agents.some((a) => a.id === agentId),
+  const machines = useMachines(orgId, offHere || away || holding || blocked || isShut(missing));
+  // The computer the browser runs on: the one that was asked, else the request's, else the agent's own.
+  const machineId = profile ? profile.machineId : (live.refusal?.machineId ?? handoff?.machineId);
+  const machine = machines.data?.find((m) =>
+    profile || machineId ? m.id === machineId : m.agents.some((a) => a.id === agentId),
   );
-  const profileMachine = offHere ? cardMachine : undefined;
-  const moving = away ? cardMachine : undefined;
-  const updateWay = cardMachine?.canManage ? cardMachine.update : null;
+  const switchHere = offHere || (blocked && browserOffMessage(live.refusal?.message) && toolOneClick(machine, meId));
+  // Its computer away for what we do to it (a move, a restart…): said so, never that it isn't answering.
+  const moving = away ? machine : undefined;
+  const updateWay = machine?.canManage ? machine.update : null;
   const controller =
     live.handoff?.controllerUserId ??
     live.controllerUserId ??
@@ -438,20 +449,24 @@ export const BrowserCard = memo(function BrowserCard({
   };
 
   // ── The page with nothing (or something going on) to show: why, and the way out ──
+  const computer = computerName(t, org?.name ?? "", machine, isPersonal(org));
+  const blockedKey = note.say === "blocked" && browserBlockedKey(live.refusal, cloud && machine?.kind !== "connected");
   const coverWords = offHere
     ? t("browser.profiles.toolOff")
-    : note.say === "starting"
-      ? profile
-        ? t("browser.profiles.opening", { name: profile.name })
-        : t("browser.inCard.openingLong", grammar)
-      : note.say === "hidden"
-        ? // The card's top (or the full view's head) says who is in control; the page only why it hides.
-          t("browser.inCard.hiddenHelp", grammar)
-        : note.say === "offline" && moving?.maintenance
-          ? maintenanceNamed(t, moving.maintenance, moving.name)
-          : note.say === "closed" || note.say === "ended"
-            ? ""
-            : t(pageGapKey(note.say, g, cloud), { name });
+    : blockedKey
+      ? t(blockedKey, { ...grammar, computer })
+      : note.say === "starting"
+        ? profile
+          ? t("browser.profiles.opening", { name: profile.name })
+          : t("browser.inCard.openingLong", grammar)
+        : note.say === "hidden"
+          ? // The card's top (or the full view's head) says who is in control; the page only why it hides.
+            t("browser.inCard.hiddenHelp", grammar)
+          : note.say === "offline" && moving?.maintenance
+            ? maintenanceNamed(t, moving.maintenance, moving.name)
+            : note.say === "closed" || note.say === "ended" || note.say === "blocked"
+              ? ""
+              : t(pageGapKey(note.say, g, cloud), { name });
   const coverHelp =
     note.say === "starting"
       ? t("browser.inCard.openingHelp")
@@ -474,19 +489,22 @@ export const BrowserCard = memo(function BrowserCard({
             {coverHelp}
           </Text>
         ) : null}
-        {updateWay && cardMachine && (note.say === "closed" || note.say === "ended") ? (
+        {updateWay && machine && (note.say === "closed" || note.say === "ended") ? (
           <>
             <Text variant="caption" tone="muted" style={styles.centerText}>
-              {t(`machines.runnerBehind.${updateWay}`, { computer: cardMachine.name })}
+              {t(`machines.runnerBehind.${updateWay}`, { computer: machine.name })}
             </Text>
             {updateWay === "command" || updateWay === "either" ? (
               <CommandBlock command={RUNNER_UPDATE_COMMAND} />
             ) : null}
           </>
         ) : null}
-        {offHere && profileMachine ? (
-          <MachineToolButton machine={profileMachine} tool="browser" onAllowed={retry} />
-        ) : note.say === "stuck" || note.say === "noAnswer" || (note.say === "unavailable" && profile) ? (
+        {switchHere && machine ? (
+          <MachineToolButton machine={machine} tool="browser" onAllowed={retry} />
+        ) : note.say === "stuck" ||
+          note.say === "noAnswer" ||
+          note.say === "blocked" ||
+          (note.say === "unavailable" && profile) ? (
           <View style={styles.noteActs}>
             <Button variant="secondary" size="sm" label={t("mobile.common.retry")} onPress={retry} />
           </View>
@@ -524,12 +542,7 @@ export const BrowserCard = memo(function BrowserCard({
     <AddressBar
       name={name}
       cloud={cloud}
-      computer={computerName(
-        t,
-        org?.name ?? "",
-        machines.data?.find((m) => (profile ? m.id === profile.machineId : m.agents.some((a) => a.id === agentId))),
-        isPersonal(org),
-      )}
+      computer={computer}
       onOpen={(url) =>
         profile ? profileActions.open.mutateAsync({ profileId: profile.id, url }) : actions.open(agentId, url)
       }
@@ -597,6 +610,7 @@ export const BrowserCard = memo(function BrowserCard({
       gap === "no_computer" ||
       gap === "forbidden" ||
       gap === "tooMany" ||
+      gap === "blocked" ||
       (gap === "unavailable" && Boolean(profile));
     // What is shown of the page: nothing while it is closed or someone else's (their page stays theirs).
     const pic = hidden ? null : page;
@@ -625,7 +639,7 @@ export const BrowserCard = memo(function BrowserCard({
       controllerName: helper,
       hidden,
       closed: shut,
-      stuck,
+      stuck: stuck || gap === "blocked",
       reconnecting,
       // Solving runs on a page the agent has open, even before its frame shows here.
       starting: captcha?.phase !== "solving" && (starting || (!lastStep && !pic && !onScreen)),
@@ -943,6 +957,7 @@ export const BrowserCard = memo(function BrowserCard({
           <Pressable accessible={false} style={styles.take} onPress={() => void manualTakeover()} disabled={taking}>
             <Button
               variant="primary"
+              centered
               icon="person"
               label={t("desktop.takeover")}
               loading={taking}

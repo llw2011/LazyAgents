@@ -16,7 +16,7 @@ import { SITE_NOTIFY_PREF } from "../../control/notify";
 import { useLocalServer, usePref } from "../../hooks";
 import { detectedLocale, LOCALE_PREF, locales, switchDesktopLocale } from "../../i18n";
 import { hintFor } from "../../ui/settings";
-import { useToast } from "../../ui/Toast";
+import { useFailed, useToast } from "../../ui/Toast";
 import { Advanced } from "./Advanced";
 import { ReachChooser, ReachRows, useReach } from "./fixes";
 import { Servers } from "./Servers";
@@ -277,10 +277,13 @@ export function AppSettings({ ctx }: { ctx: SettingsContext }) {
 
 /**
  * The server here's own choices: whether people reach it from their devices (off, it is only on this computer;
- * turning it on chooses how, with the picker inline, ADR 0265 §4; turning it off asks first).
+ * turning it on chooses how, with the picker inline, ADR 0265 §4; turning it off asks first) and the way to Jev's key,
+ * which its owner sets on the web.
  */
 function HereChoices() {
   const { t } = useTranslation();
+  const host = useHost();
+  const failed = useFailed();
   const local = useLocalServer();
   const reach = useReach();
   // How people get here, being chosen under the switch before it turns on.
@@ -323,6 +326,18 @@ function HereChoices() {
           />
         </SettingRow>
         <ReachRows control={reach} port={local.port} choosing={choosing && !local.reach} />
+        <SettingRow
+          title={t("desktop.server.jev")}
+          hint={hintFor(t, t("desktop.server.jev"), t("desktop.server.jevText"))}
+        >
+          <Button
+            size="sm"
+            disabled={!running}
+            onClick={() => void host.openExternal(`${local.publicUrl ?? local.url ?? ""}/?open=jev`).catch(failed)}
+          >
+            {t("desktop.servers.open")}
+          </Button>
+        </SettingRow>
       </Section>
       {reach.dialog}
     </div>

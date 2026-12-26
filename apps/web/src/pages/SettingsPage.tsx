@@ -5,12 +5,12 @@ import {
   useComposioUsage,
   useCredentials,
   useJoinRequests,
+  useLinksShown,
   usePlatformKey,
   useRemoveCredential,
   useRemoveCredentialCopies,
   useRotateCredential,
   useSettings,
-  useSurfaceLinks,
   useUpdateSettings,
   useUsageReport,
   useWorkspaceUsesApi,
@@ -35,7 +35,6 @@ import {
 } from "@agenteschat/client/lib/providers";
 import type { RoleTab } from "@agenteschat/client/lib/roles";
 import { settingsTabs } from "@agenteschat/client/lib/settings-nav";
-import { linksShown } from "@agenteschat/client/lib/surface-links";
 import { parseAmount } from "@agenteschat/client/lib/text";
 import { isPersonal, modeKey } from "@agenteschat/client/lib/workspace-mode";
 import {
@@ -69,6 +68,7 @@ import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from
 import { useTranslation } from "react-i18next";
 import { AboutSection } from "@/components/AboutSettings";
 import { AccountSection } from "@/components/AccountSettings";
+import { AgentEmailSettings } from "@/components/AgentEmailSettings";
 import { AgentsAccessSection } from "@/components/AgentsAccess";
 import { AiAppsSection } from "@/components/AiApps";
 import { AppearanceSection } from "@/components/AppearanceSettings";
@@ -186,9 +186,8 @@ function Settings({
   const { t } = useTranslation();
   const { org } = useOrg();
   const server = useAuthConfig().data;
-  // Linked accounts, for an account some bridged surface lets link: while its list loads, only when it is the one open.
-  const links = useSurfaceLinks().data;
-  const linksOpen = links ? linksShown(links) : section === "links";
+  // Linked accounts, for who has anything there: until that is known, only when it is the one open.
+  const linksOpen = useLinksShown() ?? section === "links";
   const visible = SETTINGS_SECTIONS.filter((s) => s.allowed(org, server) && (s.id !== "links" || linksOpen));
   // A section a link names that this person can't open: their first one, their account, saying why. Opening the
   // settings with no section named has nothing to explain. Billing where no billing service runs, or Sobre and Voz on
@@ -199,6 +198,7 @@ function Settings({
     (section === "billing" && !server?.billingUrl) ||
     (section === "about" && !showsAbout(server)) ||
     (section === "voice" && !selfHosted(server)) ||
+    (section === "email" && !org.agentMail) ||
     section === "links";
   const refused = section && current !== section && !serverLacks ? section : null;
   // One short list of entries, each a page whose tabs are the sections it holds, every other section under Advanced
@@ -262,6 +262,7 @@ function Settings({
       {current === "approvals" && <ApprovalsSection />}
       {current === "apps" && <AiAppsSection />}
       {current === "general" && <GeneralSection />}
+      {current === "email" && <AgentEmailSettings />}
       {current === "members" && <MembersPage embedded />}
       {current === "invites" && <InvitesPage />}
       {current === "roles" && <RolesSection roleId={role} tab={tab} create={create} />}
@@ -353,12 +354,15 @@ function Settings({
       <div className="settings__body" data-scroll-restoration-id="settings-section">
         {refused && <Alert tone="neutral">{t("settings.notOpen", { section: sectionName(refused) })}</Alert>}
         {/* One header for every entry, its title first and then its tabs, so moving between entries moves neither;
-            a section's own actions go on it (`SettingsHeadActions`). */}
-        <PageHeader
-          level={2}
-          title={entryName(marked)}
-          actions={<span ref={setHeadActs} className="settings__head-acts ac-acts" />}
-        />
+            a section's own actions go on it (`SettingsHeadActions`). A role's page or a device's has its own title,
+            the way back over it. */}
+        {!((current === "roles" && role) || (current === "devices" && device)) && (
+          <PageHeader
+            level={2}
+            title={entryName(marked)}
+            actions={<span ref={setHeadActs} className="settings__head-acts ac-acts" />}
+          />
+        )}
         <SettingsHeadSlot.Provider value={headActs}>
           {tabs.length > 0 ? (
             <Tabs
@@ -412,17 +416,16 @@ function SettingsPart({ id, here, children }: { id: "billing"; here: boolean; ch
 function BillingSection() {
   const { t } = useTranslation();
   const { org } = useOrg();
-  const title = t(settingsSectionNameKey(org, "billing"));
   return (
     <Card>
       <CardHeader
         id="settings-part-billing"
-        title={title}
-        hint={{ name: t("common.about", { label: title }), text: t(settingsSectionTextKey(org, "billing")) }}
+        title={t(settingsSectionNameKey(org, "billing"))}
+        subtitle={t(settingsSectionTextKey(org, "billing"))}
       />
       <BillingMeters />
       <div className="ac-acts">
-        <BillingLinkButton orgId={org.id} from="settings" variant="primary" icon="external">
+        <BillingLinkButton orgId={org.id} from="settings" icon="external">
           {t("billing.open")}
         </BillingLinkButton>
       </div>
@@ -660,9 +663,9 @@ function GeneralSection() {
 }
 
 /**
- * The workspace's API keys, as the last group of "Contas de IA" (the account picker's "Chaves de API"): each key with
- * its default, its models (an endpoint's) and ⋯ (rotate, remove its copies, remove); "Adicionar chave" on the group's
- * line. With no key yet the group isn't there: the first one comes with "Adicionar conta", like a plan.
+ * The workspace's API keys in the list of "Contas" (`AiAccountsTab`), one row each: who uses it, its models (an
+ * endpoint's) and ⋯ (make it the default, rotate, remove its copies, remove). A new one comes with "Adicionar IA".
+ * Who doesn't manage them sees which there are.
  */
 function KeyRows() {
   const { t } = useTranslation();
@@ -695,6 +698,8 @@ function KeyRows() {
     );
   const all = (credentials.data ?? []).filter((c) => !c.revokedAt);
   const live = shownKeys(credentials.data ?? []);
+  if (credentials.isError && !credentials.data)
+    return <ErrorState error={credentials.error} onRetry={() => void credentials.refetch()} />;
   if (live.length === 0) return null;
   const usersOf = (c: Credential) => keyAgents(c, dir.agents);
   return (
@@ -730,7 +735,7 @@ function KeyRows() {
                 </MenuItem>
               ) : null}
               <MenuItem icon="trash" danger onSelect={() => setDialog({ type: "remove", cred: c })}>
-                {t("settings.remove")}
+                {t("aiAccounts.page.disconnect")}
               </MenuItem>
             </MoreMenu>
           </AiRow>
@@ -755,7 +760,7 @@ function KeyRows() {
       <Dialog
         open={dialog?.type === "remove"}
         onOpenChange={(o) => !o && setDialog(null)}
-        title={t("settings.removeTitle", { label: dialog?.type === "remove" ? dialog.cred.label : "" })}
+        title={t("aiAccounts.page.disconnectTitle", { label: dialog?.type === "remove" ? dialog.cred.label : "" })}
         description={
           dialog?.type === "remove"
             ? keyRemovalText(t, { ...dialog.cred, usedBy: usersOf(dialog.cred) }, all, platform.data === true)
@@ -775,7 +780,7 @@ function KeyRows() {
               remove.mutate({ id: dialog.cred.id, purge: true, release: true }, { onSuccess: () => setDialog(null) });
             }}
           >
-            {t("settings.remove")}
+            {t("aiAccounts.page.disconnect")}
           </Button>
         </DialogFooter>
       </Dialog>
@@ -955,7 +960,7 @@ function UsageSection() {
   const { org } = useOrg();
   const usesApi = useWorkspaceUsesApi(org.id);
   const allowed = can(org, "view_usage") && usesApi;
-  const report = useUsageReport(org.id, allowed);
+  const report = useUsageReport(org.id, allowed, true);
   // Calls, not money: every member sees them.
   const composio = useComposioUsage(org.id);
   return (

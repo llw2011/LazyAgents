@@ -18,7 +18,16 @@ import otaRelease from "./ota-release.json";
  * (the SDK 58 config type no longer has it). Edge-to-edge on Android is likewise always on.
  */
 const variant = process.env.APP_VARIANT ?? "production";
+/**
+ * Whether a call rings over the lock screen on Android (ADR 0298): Google Play wants its use declared before a build
+ * may ask for it (`USE_FULL_SCREEN_INTENT`). Without it a call rings as a banner. `true` once production's is.
+ */
+const RINGS_FULL_SCREEN = variant === "preview";
 const suffix = variant === "production" ? "" : `.${variant}`;
+// No default server: the person types theirs on first launch. A build for one team may name it (its universal links
+// and App Links then open the app).
+// Links to this host open the app (universal links / App Links); the server publishes the matching /.well-known
+// files (apps/server/src/app-links.ts).
 
 /**
  * The website's pages that open the app on Android (its intent filters; `*` is any text), the same list the server
@@ -31,6 +40,7 @@ export const APP_LINK_PATTERNS = [
   "/invite/*",
   "/reset-password",
   "/signup",
+  "/surface-link",
   "/org/*/home",
   "/org/*/dashboards",
   "/org/*/dashboards/*",
@@ -55,6 +65,7 @@ export const APP_LINK_PATTERNS = [
   "/org/*/settings",
   "/org/*/settings/account",
   "/org/*/settings/notifications",
+  "/org/*/settings/links",
   "/org/*/settings/apps",
   "/org/*/settings/general",
   "/org/*/settings/members",
@@ -82,38 +93,31 @@ export const APP_LINK_PATTERNS = [
 const ICONS = "./assets/app-icons";
 // This fork has no EAS project of its own yet: set EAS_PROJECT_ID to build with one (upstream's is not ours to use).
 const projectId = process.env.EAS_PROJECT_ID ?? "";
-// expo-image-picker and expo-camera both set iOS's camera text: one text for both uses.
-const CAMERA_USE = "To take pictures for your conversations and scan QR codes.";
+// expo-image-picker and expo-camera both set iOS's camera text: one text for every use (pictures, QR codes, calls).
+const CAMERA_USE = "To take pictures for your conversations, scan QR codes and show you on camera in calls.";
 
 /**
  * Paths the app no longer has, sent where they live now so a stale link, notification or restored URL never lands on
- * "not found": the old Início and Conversas routes to Conversas (`/`), the old Threads tab (`lazyagents://threads`)
- * to its list, pushed over the tabs (the Drive took its tab: ADR 0035, addendum of 2026-11-29). expo-router applies
- * these to deep links and to in-app navigation alike. (`/search` is the search tab again.)
+ * "not found": the old Threads tab (`lazyagents://threads`) to its list, pushed over the tabs (the Drive took its
+ * tab: ADR 0035, addendum of 2026-11-29). expo-router applies these to deep links and to in-app navigation alike.
  */
-export const LEGACY_REDIRECTS = [
-  { source: "/chats", destination: "/" },
-  { source: "/home", destination: "/" },
-  { source: "/threads", destination: "/conversations/threads" },
-];
+export const LEGACY_REDIRECTS = [{ source: "/threads", destination: "/conversations/threads" }];
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  // No default server: the person types theirs on first launch. A build for one team may name it (its universal
-  // links and App Links then open the app).
+  // Read per call (a test sets it before each), as are the links below.
   const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? "";
-  // Links to this host open the app (universal links / App Links); the server publishes the matching /.well-known
-  // files (apps/server/src/app-links.ts).
   const linkHost = apiUrl ? new URL(apiUrl).host : null;
   return {
     ...config,
     name: variant === "production" ? "LazyAgents" : `LazyAgents ${variant}`,
     slug: "lazyagents",
     scheme: "lazyagents",
-    version: "0.1.7",
+    version: "0.1.9",
     // Upright everywhere (the plugin below); only the agent's screen, in control, lies down (`useSideways`).
     orientation: "default",
-    // The icon the app ships with (ADR 0179); the others a person may pick are added by ./plugins/with-app-icons.
-    // All of them come from packages/ui/scripts/app-icons.mjs.
+    // The icon the app ships with (ADR 0179): the agent leaning in, Espiando, on the night sky (packages/client's
+    // `PHONE_APP_ICON`); the others a person may pick are added by ./plugins/with-app-icons. All of them come from
+    // packages/ui/scripts/app-icons.mjs.
     icon: `${ICONS}/night/ios.png`,
     userInterfaceStyle: "automatic",
     ios: {
@@ -146,15 +150,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         backgroundColor: "#03101f",
       },
       predictiveBackGestureEnabled: false,
+      ...(RINGS_FULL_SCREEN ? { permissions: ["android.permission.USE_FULL_SCREEN_INTENT"] } : {}),
       // Never read the phone's photos: the image picker is Android's photo picker and Salvar em Fotos only adds
       // (MediaStore needs no permission for it). Google Play asks a justification for the media reads, so keep them out
-      // even if a library's manifest brings them. Playing in the background is wanted (a voice message, an audio file
-      // or a video goes on with the app away, shown in the media notification): its media-playback foreground service
+      // even if a library's manifest brings them. Playing in the background is wanted (a voice message, an audio file or
+      // a video goes on with the app away, shown in the media notification): its media-playback foreground service
       // (`expo-audio` and `expo-video` below) is declared in the Play Console's foreground service form, with a video.
       blockedPermissions: [
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        // Location only while in use (expo-location below): never in the background, never as a foreground service.
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        // Nor from a library's manifest, while it isn't declared.
+        ...(RINGS_FULL_SCREEN ? [] : ["android.permission.USE_FULL_SCREEN_INTENT"]),
       ],
       intentFilters: linkHost
         ? [
@@ -226,7 +236,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           imageWidth: 120,
           resizeMode: "contain",
           backgroundColor: "#ffffff",
-          dark: { image: "./assets/images/splash-icon.png", backgroundColor: "#0f0f0e" },
+          dark: { image: "./assets/images/splash-icon.png", backgroundColor: "#000000" },
         },
       ],
       [
@@ -246,6 +256,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // Play), release builds without unused resources.
       "./plugins/with-android-baseline-profile",
       "./plugins/with-android-shrink-resources",
+      // Native early DNS/TCP/TLS preconnect at process launch (modules/app-perf), before JS evaluates.
+      "./plugins/with-native-preconnect",
+      // No location service on Android: expo-location's manifest brings two, the app starts neither (the plugin says why).
+      "./plugins/with-android-no-location-service",
       // What Android draws itself (a field's cursor and handles, a system dialog) in the app's ink, and no translucent
       // strip over the tab bar with three-button navigation.
       "./plugins/with-android-theme",
@@ -277,7 +291,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // media-playback service behind the media notification), with the system's controls (`voice/playback.ts`).
         "expo-audio",
         {
-          microphonePermission: "To record voice messages in your conversations.",
+          // Calls too (ADR 0297): one text for both uses.
+          microphonePermission: "To record voice messages and to talk in calls.",
           recordAudioAndroid: true,
           enableBackgroundPlayback: true,
         },
@@ -285,7 +300,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       [
         // An agent's location request (ADR 0277): the point is read once, while the app is open, only when the person
         // taps Share on the request. While in use only: no Always texts, no motion, no temporary full accuracy, no
-        // background location or location service on Android (the plugin's defaults leave those off).
+        // background location or location service on Android (their permissions blocked above, the library's services
+        // removed by ./plugins/with-android-no-location-service).
         "expo-location",
         {
           locationWhenInUsePermission: "To share your location with an agent, only when you tap Share on its request.",
@@ -298,10 +314,33 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // A video in the viewer goes on with the app away, in the system's controls (Now Playing, the media notification);
       // no picture in picture.
       ["expo-video", { supportsBackgroundPlayback: true, supportsPictureInPicture: false }],
+      // Calls (ADR 0297): the call library's native parts (its WebRTC build comes from its own pod source). The call's
+      // microphone and camera go on in the background through iOS's audio mode (expo-audio's) and, on Android, the
+      // call's foreground service (modules/call-service, which declares its permissions).
+      "@livekit/react-native-expo-plugin",
+      // The app can re-read chosen widgets when the OS gives it time in the background (ADR 0307).
+      "expo-background-task",
+      // The Home Screen widget uses the Live Activity's extension. Runs after expo-widgets writes its files.
+      "./plugins/with-home-widgets",
       // The agents at work in the Dynamic Island and on the Lock Screen (ADR 0210): a widget extension
       // (`<bundle id>.ExpoWidgetsTarget`, in the app group `group.<bundle id>`) for the Live Activity the server starts,
       // updates and ends by push; `frequentUpdates` lets those pushes come as often as an agent moves on.
-      ["expo-widgets", { enablePushNotifications: true, frequentUpdates: true }],
+      [
+        "expo-widgets",
+        {
+          enablePushNotifications: true,
+          frequentUpdates: true,
+          widgets: [
+            {
+              name: "DashboardWidget",
+              displayName: "Dashboard widget",
+              description: "See the latest data from a dashboard.",
+              ios: { supportedFamilies: ["systemSmall", "systemMedium"] },
+              android: null,
+            },
+          ],
+        },
+      ],
       // The Apple Watch app and its complications (ADR 0279): two watchOS targets built from apps/mobile/watch, the app
       // embedded in this one. The iPhone hands it the session (modules/watch-link).
       "./plugins/with-watch-app",
@@ -312,11 +351,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // The share extension reads as the app in the share sheet. Before expo-share-intent, so it runs once the
       // extension's files are written (a project's changes run from the last plugin to the first).
       "./plugins/with-share-extension-name",
+      // The agents a person sends to, among the share sheet's suggestions (ADR 0213): the app declares the intent it
+      // donates, the extension the suggestions it takes and passes the one picked on to the app. Also before
+      // expo-share-intent, for the same reason.
       "./plugins/with-share-suggestions",
       [
         // "Compartilhar com…": the app in the system's share sheet (an iOS share extension and Android's send intents),
         // for photos, videos, files, links and text; what arrives opens the agent picker (src/features/share). The
-        // extension takes the app's name and shares its URL scheme; it reaches phones only with a new native build.
+        // extension shares the app's URL scheme; it reaches phones only with a new native build. No
+        // `iosShareExtensionName`: it also names the extension's Xcode target, and the app's name there is the app's
+        // own target, so the extension was never made (plugins/with-share-extension-name.js gives it its name).
         "expo-share-intent",
         {
           iosActivationRules: {

@@ -1,4 +1,4 @@
-import { and, asc, type Database, type Executor, eq, inArray, isNull, or, schema } from "@agenteschat/db";
+import { and, asc, type Database, type Executor, eq, inArray, isNotNull, isNull, or, schema } from "@agenteschat/db";
 import { getAgent } from "./agents";
 import { managesAgent, ownsAgent, REACH_COLUMNS } from "./audience";
 import { recordAudit } from "./audit";
@@ -15,12 +15,13 @@ import { CONNECTOR_CATALOG } from "./connectors/catalog";
 import { connectorGrantValidator, toolPrefixOfConnection } from "./connectors/connections";
 import { classifiedTools, customScope, isCustom, type ToolAccess } from "./connectors/custom";
 import { exposedToolName } from "./connectors/mcp";
-import { othersLabel, othersPersonal, seesOthersOnAgent } from "./connectors/personal";
+import { auditLabel, othersLabel, othersPersonal, seesOthersOnAgent } from "./connectors/personal";
 import { activeService } from "./connectors/transport";
 import { sha256 } from "./crypto";
 import { APPS_TOOLS } from "./desktop/person-apps";
 import { ForbiddenError, NotFoundError, ValidationError } from "./errors";
 import { requirePermission } from "./organizations";
+import { place } from "./places";
 import { isRightHand, isRightHandId, RIGHT_HAND_COMPUTER_GRANTS, RIGHT_HAND_GRANTS } from "./right-hand";
 import { isSensitive } from "./tools/gateway";
 import {
@@ -106,7 +107,7 @@ export const BUILTIN_TOOLS: Record<string, string[]> = {
   ],
   "issues:read": ["list_issues", "list_issue_columns"],
   "issues:write": ["create_issue", "update_issue", "comment_issue"],
-  "calendar:read": ["list_events", "find_free_time"],
+  "calendar:read": ["list_events", "get_event", "find_free_time"],
   "calendar:write": ["propose_event"],
   "skills:read": [
     "load_skill",
@@ -309,6 +310,7 @@ export const BUILTIN_TOOL_INFO: Record<string, { label: string; description: str
   update_issue: { label: "Update issue", description: "Changes status or priority, or links a PR." },
   comment_issue: { label: "Comment on issue", description: "Comments on progress in an issue." },
   list_events: { label: "View calendar", description: "Lists events." },
+  get_event: { label: "View event", description: "Reads an event's place or meeting link and description." },
   find_free_time: { label: "Find free time", description: "Looks for free slots in common." },
   propose_event: { label: "Propose event", description: "Suggests an event. The person who asked confirms." },
   load_skill: { label: "Load skill", description: "Loads a skill's instructions." },
@@ -772,6 +774,19 @@ export function connectionLevel(c: ConnectorBranch): ConnectionLevel | "custom" 
   return "custom";
 }
 
+/** What "every tool" covers now, spelled out: the team's connections but `except`, and the built-ins. */
+export const everyToolBut = (
+  tree: Pick<AccessTree, "connectors" | "builtins">,
+  except: readonly string[],
+): ScopeGrant[] => [
+  ...tree.connectors
+    .filter((c) => !c.ownerUserId && !except.includes(c.connectionId))
+    .map((c) => ({ connectionId: c.connectionId, scope: CONNECTOR_ALL })),
+  ...tree.builtins
+    .filter((s) => s.scope && !NOT_IN_ALL.has(s.scope))
+    .map((s) => ({ connectionId: null, scope: s.scope })),
+];
+
 /**
  * The agent page's level picker for one connection: its grants replaced by the level's, every other grant kept.
  * "Every tool" is spelled out first (the team's connections and the built-ins it covers), so lowering one leaves
@@ -793,11 +808,9 @@ export async function setConnectionLevel(
   const input = await heldInput(db, orgId, agentId);
   if (input.all && level !== "write") {
     input.all = false;
-    for (const other of tree.connectors)
-      if (!other.ownerUserId && other.connectionId !== connectionId) input.connectors[other.connectionId] = true;
-    for (const s of tree.builtins)
-      if (s.scope && !NOT_IN_ALL.has(s.scope) && !input.scopes.some((g) => !g.connectionId && g.scope === s.scope))
-        input.scopes.push({ connectionId: null, scope: s.scope });
+    for (const grant of everyToolBut(tree, [connectionId]))
+      if (grant.connectionId) input.connectors[grant.connectionId] = true;
+      else if (!input.scopes.some((g) => !g.connectionId && g.scope === grant.scope)) input.scopes.push(grant);
   }
   delete input.connectors[connectionId];
   input.scopes = input.scopes.filter((g) => g.connectionId !== connectionId);
@@ -1433,12 +1446,20 @@ const UNLISTED_REASONS: Record<UnlistedWhy, string> = {
   unreachable: `connected and enabled for you, but its server didn't answer or refused the sign-in when listing its tools; ${ASK_ADMIN}`,
 };
 
+/** The same for the own connection of the person behind the run, whom the agent asks instead of an admin. */
+const UNLISTED_OWN_REASONS: Record<UnlistedWhy, string> = {
+  sign_in: `the connection of the person you work for here, enabled for you, but its sign-in stopped working; ask them to reconnect it in ${place("connectors")}`,
+  github_app: `the connection of the person you work for here, enabled for you, but none of its tools reached this run; ask them to check it in ${place("connectors")}`,
+  unreachable: `the connection of the person you work for here, enabled for you, but its server didn't answer or refused the sign-in when listing its tools; ask them to check it in ${place("connectors")}`,
+};
+
 /**
  * Connectors the org has that this agent can't use in this run, and why, by the same grants (`grantedScopeKeys`,
  * `toolAccess`) the tool gateway and the Access tab read: no permission; or granted, with the switch that held its
  * tools back (the source's `unlisted` reason, or the run's policy in `heldBack`). A custom MCP server with no tool on
  * (tools come in working, ADR 0016 addendum of 2026-12-09) says so. The prompt lists them so the agent says what's
  * missing and who can fix it, instead of "I don't have it", and never "not enabled" while its page shows it on.
+ * A person's own connection is named only when this run may use it (the source asked it for tools, `unlisted`).
  */
 export async function pendingConnectors(
   db: Database,
@@ -1451,10 +1472,25 @@ export async function pendingConnectors(
     .from(connectorConnections)
     .where(and(activeService(orgId), isNull(connectorConnections.ownerUserId)))
     .limit(1);
-  if (!any) return [];
+  const own = held.unlisted?.size
+    ? await db
+        .select()
+        .from(connectorConnections)
+        .where(
+          and(
+            activeService(orgId),
+            isNotNull(connectorConnections.ownerUserId),
+            inArray(connectorConnections.id, [...held.unlisted.keys()]),
+          ),
+        )
+    : [];
+  const out: PendingConnector[] = own.flatMap((c) => {
+    const why = held.unlisted?.get(c.id);
+    return why ? [{ label: auditLabel(c), reason: UNLISTED_OWN_REASONS[why] }] : [];
+  });
+  if (!any) return out;
   const [catalog, keys] = await Promise.all([orgToolCatalog(db, orgId), grantedScopeKeys(db, orgId, held.agentId)]);
   const heldBack = new Set(held.heldBack);
-  const out: PendingConnector[] = [];
   for (const c of catalog) {
     const tools = c.scopes.flatMap((s) => s.tools.map((t) => ({ ...t, scope: s.scope, connectionId: c.connectionId })));
     if (tools.length === 0) {

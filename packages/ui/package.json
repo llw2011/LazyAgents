@@ -67,6 +67,7 @@
     "./file-name": "./src/file-name.ts",
     "./format": "./src/format.ts",
     "./guide-html": "./src/guide-html.ts",
+    "./handle-end": "./src/handle-end.ts",
     "./markdown": "./src/markdown.ts",
     "./media-grid": "./src/media-grid.ts",
     "./meeting-link": "./src/meeting-link.ts",

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
 import { useOpenBilling } from "@/components/BillingLinkButton";
 import { AREA_ICON } from "./areas";
-import { Box, type ShellFace } from "./Shell";
+import { Box, type ShellFace, WayOut } from "./Shell";
 import "./hire-step.css";
 
 /*
@@ -136,16 +136,7 @@ export function HireTeam({
         ) : undefined
       }
       wayOut={
-        confirming ? undefined : (
-          <button
-            type="button"
-            className="onbx__back onbx__back--text"
-            disabled={skipping || hire.isPending}
-            onClick={() => setSkipAsk(true)}
-          >
-            {t("onboarding.hire.later")}
-          </button>
-        )
+        confirming ? undefined : <WayOut disabled={skipping || hire.isPending} onClick={() => setSkipAsk(true)} />
       }
       acts={
         !confirming && (

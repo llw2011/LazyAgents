@@ -164,9 +164,6 @@
   "search": {
     "placeholder": "Ara"
   },
-  "picker": {
-    "none": "“{{text}}” ile eşleşen bir şey yok."
-  },
   "updates": {
     "appVersion": "Uygulama sürümü",
     "revision": "Uygulama güncellemesi",
@@ -184,6 +181,16 @@
     "disabled": "Bu sürümde güncellemeler etkin değil.",
     "base": "Bu sürüm imzalı güncellemeleri ve elle denetlemeyi ekler.",
     "first": "İlk güncelleme: güncelleme durumu ve sürüm notları burada görülebilir.",
-    "recovered": "Güncelleme sorununun ardından uygulama kayıtlı bir sürümle açıldı."
+    "recovered": "Güncelleme sorununun ardından uygulama kayıtlı bir sürümle açıldı.",
+    "progress": "İndiriliyor %{{percent}} ({{done}} / {{total}} MB)",
+    "progressPlain": "İndiriliyor %{{percent}}",
+    "slow": "Bağlantı yavaş. İndirme sürüyor, bu sayfadan çıkabilirsin.",
+    "readyNamed": "{{revision}} indirildi ve doğrulandı. Uygun olduğunda yeniden başlat.",
+    "failedReason": "Güncelleme tamamlanmadı: {{reason}}. Hiçbir şey değişmedi, mevcut sürüm çalışmaya devam ediyor.",
+    "switching": "Yeni sürüme geçiliyor…",
+    "switched": "Artık {{revision}} sürümünde",
+    "rolledBackTitle": "Güncelleme geri alındı",
+    "rolledBack": "{{revision}} açılamadı, bu yüzden uygulama önceki sürüme döndü. Hiçbir şey kaybolmadı. Kapatmak için dokun.",
+    "atomic": "Yeniden başlatınca yeni sürüm bunun yerini tek adımda alır. Açılamazsa uygulama kendiliğinden bu sürüme döner."
   }
 }

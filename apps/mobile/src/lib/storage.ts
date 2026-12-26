@@ -21,6 +21,8 @@ export const STORED = {
   pushAsked: "push-asked",
   /** The person turned notifications off in the app (no silent re-registration). */
   pushOff: "push-off",
+  /** The update switch asked for by Restart to apply update, read on the next launch to say how it went (JSON). */
+  updateSwitch: "update-switch",
   /** "0": the agents' Live Activity is off on this phone (Você › Notificações, ADR 0210); on by default. */
   liveActivityOff: "live-activity-off",
   /** This install's id for the Live Activity's registration (`POST /api/app/push/live-activity`). */
@@ -79,6 +81,8 @@ export const STORED = {
   toldPlaces: "told-places",
   /** Recent searches, newest first, per workspace (JSON by workspace id; ADR 0123). */
   searchRecent: "search-recent",
+  /** The words left unsent in the conversations' fields, one book per place (JSON, `lib/drafts.ts`). */
+  drafts: "drafts",
   /** Recent searches inside one conversation, newest first (JSON by `<workspace id>:<channel id>`). */
   conversationSearchRecent: "conversation-search-recent",
   /** The person has touched the trackpad: its lesson is over ("1"). */

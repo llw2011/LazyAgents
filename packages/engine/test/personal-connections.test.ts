@@ -78,6 +78,7 @@ import {
   type ToolContext,
   takeConnectionOffAgent,
   takeOverRoutine,
+  type UnlistedWhy,
   updateAgent,
   updateOrgSettings,
   updateRoutine,
@@ -307,6 +308,26 @@ describe("a personal connection serves only its own person, as a personal Vault 
       "linear_list_issues",
     ]);
     expect(await names(source, await runOf(f.agent.id, null))).toEqual([]);
+  });
+
+  test("in its person's run, a sign-in that stopped working says so and who fixes it; in anyone else's, nothing", async () => {
+    const { walter, bia, mine, source } = await walterWithLinear();
+    await f.db.update(schema.agents).set({ audienceMode: "everyone" }).where(eq(schema.agents.id, f.agent.id));
+    await f.db
+      .update(schema.connectorConnections)
+      .set({ status: "needs_reconnect" })
+      .where(eq(schema.connectorConnections.id, mine.id));
+    const said = async (author: string) => {
+      const unlisted = new Map<string, UnlistedWhy>();
+      const ctx = await runOf(f.agent.id, author);
+      await source.tools({ ...ctx, unlistedConnection: (id, why) => unlisted.set(id, why) });
+      return pendingConnectors(f.db, f.org.id, new Set(), { agentId: f.agent.id, unlisted });
+    };
+    const [linear, ...rest] = await said(walter.id);
+    expect(rest).toEqual([]);
+    expect(linear?.reason).toContain("the connection of the person you work for here");
+    expect(linear?.reason).toContain("its sign-in stopped working; ask them to reconnect it");
+    expect(await said(bia.id)).toEqual([]);
   });
 
   test("a teammate the agent answers directly gets nothing of it, nor does an admin", async () => {
@@ -888,6 +909,14 @@ describe("routines that wait on a person's connection", () => {
       trigger: { type: "connector", connectionId: ms.id, event },
     });
     expect(made).toBe(1);
+    // Nor does anyone else say where it reports what it hears there.
+    await f.db
+      .insert(schema.channelMembers)
+      .values({ orgId: f.org.id, channelId: f.general.id, userId: walter.id })
+      .onConflictDoNothing();
+    await expect(
+      updateRoutine(deps, f.owner.id, f.org.id, routine.id, { target: { type: "channel", channelId: f.general.id } }),
+    ).rejects.toMatchObject({ code: "routine.act_take_over" });
     const copy = await duplicateRoutine(deps, f.owner.id, f.org.id, routine.id);
     expect(copy.active).toBe(false);
     await expect(updateRoutine(deps, f.owner.id, f.org.id, copy.id, { active: true })).rejects.toMatchObject({

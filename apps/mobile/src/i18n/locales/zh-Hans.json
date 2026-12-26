@@ -163,9 +163,6 @@
   "search": {
     "placeholder": "搜索"
   },
-  "picker": {
-    "none": "没有与“{{text}}”匹配的内容。"
-  },
   "updates": {
     "appVersion": "应用版本",
     "revision": "应用更新",
@@ -183,6 +180,16 @@
     "disabled": "此安装包未启用应用更新。",
     "base": "本版新增经过签名校验的应用更新，并支持手动检查。",
     "first": "首次应用更新：这里可以查看更新状态和发布说明。",
-    "recovered": "更新遇到问题，应用已使用本地保存的版本恢复启动。"
+    "recovered": "更新遇到问题，应用已使用本地保存的版本恢复启动。",
+    "progress": "正在下载 {{percent}}%（{{done}} / {{total}} MB）",
+    "progressPlain": "正在下载 {{percent}}%",
+    "slow": "网络很慢，仍在下载。可以先离开这个页面。",
+    "readyNamed": "{{revision}} 已下载并校验。方便时重启即可。",
+    "failedReason": "更新没有完成：{{reason}}。什么都没变，当前版本照常可用。",
+    "switching": "正在切换到新版本…",
+    "switched": "已切换到 {{revision}}",
+    "rolledBackTitle": "更新已回退",
+    "rolledBack": "{{revision}} 没能正常启动，应用已回到之前的版本，数据没有丢失。点按关闭提示。",
+    "atomic": "重启时新版本一次性整体替换当前版本。新版本启动不了，应用会自动回到当前版本。"
   }
 }

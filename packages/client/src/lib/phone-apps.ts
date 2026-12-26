@@ -1,6 +1,3 @@
-/** The Android app's page on Google Play, open to everyone: the app signs in to any server. */
-const GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=chat.agentes.app";
-
 export interface PhoneStore {
   /** Also the label's key under `appsDownload`. */
   id: "googlePlay";
@@ -9,7 +6,11 @@ export interface PhoneStore {
   mark: "apple" | "android";
 }
 
-/** Where to get the phone apps from this server: Google Play (this fork has no iPhone beta to offer). */
+/**
+ * Where to get the phone apps from a store: nowhere for LazyAgents. Its Android app is an APK of its own (signed
+ * with the fork's key, updated over the air by its server), never upstream's Google Play app, and it has no iPhone
+ * beta. The screens that list stores show none.
+ */
 export function phoneStores(): PhoneStore[] {
-  return [{ id: "googlePlay", href: GOOGLE_PLAY, mark: "android" }];
+  return [];
 }

@@ -327,6 +327,11 @@ html:not([data-pointer]) .onbx__back:focus-visible {
 .onbx__back--text {
   padding-inline: 8px;
 }
+/* Among the buttons at the footer's end the footer pulls it to that edge by its end: a pull at its start too would leave
+   the group narrower than its words. */
+.onbx__foot > :last-child > .onbx__back--text {
+  margin-inline-start: 0;
+}
 .onbx__note {
   display: inline-flex;
   align-items: flex-start;
@@ -680,7 +685,35 @@ html:not([data-pointer]) .onbx__back:focus-visible {
   .onb-wall {
     height: 122px;
   }
-  .onb-wall__row:nth-child(3) {
+  .onb-meet {
+    --face: 88px;
+    height: 152px;
+  }
+  .onb-meet__glow {
+    width: 168px;
+    height: 168px;
+  }
+  .onb-wall__row:nth-child(n + 2) {
+    display: none;
+  }
+}
+/* On a short computer the portrait is a band shorter again: "Search apps", under the step's last app, stays in view. */
+@media (max-height: 860px) and (min-width: 641px) {
+  .onb-meet {
+    --face: 64px;
+    height: 104px;
+  }
+  .onb-meet__glow {
+    width: 120px;
+    height: 120px;
+  }
+}
+/* A phone: only the tiles that fit whole, so the fade narrows to the room beside them. */
+@media (max-width: 640px) {
+  .onb-wall__rows {
+    --fade: var(--space-2);
+  }
+  .onb-wall__tile:nth-child(n + 6) {
     display: none;
   }
 }

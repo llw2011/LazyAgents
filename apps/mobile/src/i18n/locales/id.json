@@ -163,9 +163,6 @@
   "search": {
     "placeholder": "Cari"
   },
-  "picker": {
-    "none": "Tidak ada yang cocok dengan “{{text}}”."
-  },
   "updates": {
     "appVersion": "Versi aplikasi",
     "revision": "Pembaruan aplikasi",
@@ -183,6 +180,16 @@
     "disabled": "Pembaruan tidak diaktifkan pada versi ini.",
     "base": "Versi ini menambahkan pembaruan bertanda tangan dan pemeriksaan manual.",
     "first": "Pembaruan pertama: status dan catatan pembaruan kini tersedia di sini.",
-    "recovered": "Aplikasi menggunakan versi tersimpan setelah terjadi masalah pembaruan."
+    "recovered": "Aplikasi menggunakan versi tersimpan setelah terjadi masalah pembaruan.",
+    "progress": "Mengunduh {{percent}}% ({{done}} dari {{total}} MB)",
+    "progressPlain": "Mengunduh {{percent}}%",
+    "slow": "Koneksi lambat. Unduhan tetap berjalan, kamu boleh meninggalkan halaman ini.",
+    "readyNamed": "{{revision}} sudah diunduh dan diperiksa. Mulai ulang kapan saja.",
+    "failedReason": "Pembaruan tidak selesai: {{reason}}. Tidak ada yang berubah, versi saat ini tetap berjalan.",
+    "switching": "Beralih ke versi baru…",
+    "switched": "Sekarang di {{revision}}",
+    "rolledBackTitle": "Pembaruan dibatalkan",
+    "rolledBack": "{{revision}} tidak bisa dibuka, jadi aplikasi kembali ke versi sebelumnya. Tidak ada yang hilang. Ketuk untuk menutup.",
+    "atomic": "Saat dimulai ulang, versi baru menggantikan versi ini sekaligus. Jika tidak bisa dibuka, aplikasi kembali sendiri ke versi ini."
   }
 }

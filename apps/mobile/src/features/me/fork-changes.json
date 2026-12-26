@@ -1,0 +1,1458 @@
+{
+  "head": "e74287749e",
+  "releases": [
+    {
+      "version": null,
+      "date": "2026-12-26",
+      "changes": [
+        {
+          "date": "2026-12-26",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new after the desktop-v0.9.27 sync (synced, reasons for what upstream added since)"
+        },
+        {
+          "date": "2026-12-26",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat desktop-v0.9.27 (d652281eec, 254 commits past 6a525473f5)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "mobile",
+          "text": "OTA 0.1.8-ota.3 on runtime 0.1.8 (real update progress, whole switch, rollback notice)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "feat",
+          "scope": "mobile",
+          "text": "Check for updates shows the real progress in bytes, switches whole at the restart and says if it went back. expo-updates reports a mean of assets (98% before the bundle starts), so each OTA's manifest names its assets' sizes (package-update.ts: extra.assetBytes) and the phone turns the mean into bytes read of what it fetches (progress.ts), never going back; a slow link is said after 45 s; a failure stays with its reason until Try again; the switch asked for is remembered across the restart and the next launch says it took or that expo-updates went back to the version before, until read"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "mobile",
+          "text": "OTA 0.1.8-ota.2 on runtime 0.1.8 (What's new: a plan and a reason for every upstream commit not merged)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "feat",
+          "scope": "fork,mobile",
+          "text": "every upstream commit not merged has a plan and a reason. scripts/fork/upstream.json reviews all 255 since desktop-v0.9.24 (merge, merge changed, needs a new APK, never; why in Chinese and English; notes where one needs more, such as upstream's 0526 migration that collides with the fork's), whats-new.ts adds the first upstream release that has each, and What's new groups them by plan; bun test scripts/fork refuses a commit left without a reason (AGENTS.md, FORK.md)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "mobile",
+          "text": "OTA 0.1.8-ota.1 on runtime 0.1.8 (local Help center and What's new, with the fork from upstream)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "feat",
+          "scope": "mobile,fork",
+          "text": "What's new opens with Fork from upstream: how LazyAgents differs, the upstream features it leaves out and why, and every upstream commit not merged with its reason. scripts/fork/upstream.json is the record, kept at every sync (AGENTS.md, FORK.md); whats-new.ts copies it and lists upstream/main's commits past the last sync; bun test scripts/fork holds synced to the newest upstream merge and every reason in Chinese and English"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "feat",
+          "scope": "mobile",
+          "text": "Help center and What's new read in the app. Help center lists the help pages the app ships (packages/i18n/src/help, the Cloud's left out) and opens each here, its /help links pushing the page; What's new shows this fork's own releases and changes from its history (scripts/fork/whats-new.ts writes fork-changes.json; upstream syncs are one line each, private addresses left out)"
+        },
+        {
+          "date": "2026-12-25",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "Windows Chrome keeps --do-not-de-elevate again (lost in an upstream merge), so an elevated runner's Chrome no longer closes while starting"
+        },
+        {
+          "date": "2026-12-24",
+          "kind": "mobile",
+          "text": "0.1.8 (version code 9): opens again (launch splash fadeLeft), widget links on lazyagents://"
+        },
+        {
+          "date": "2026-12-24",
+          "kind": "mobile",
+          "text": "OTA 0.1.7-ota.1 on runtime 0.1.7 (launch fix, no Google Play links, LazyAgents on the phone screens)"
+        },
+        {
+          "date": "2026-12-24",
+          "kind": "fix",
+          "scope": "mobile",
+          "text": "the launch splash gives the sky shader its fadeLeft uniform. Skia throws on a missing uniform ('Missing uniform value for: fadeLeft'), so 0.1.7 closed right after opening"
+        },
+        {
+          "date": "2026-12-24",
+          "kind": "fix",
+          "scope": "i18n,mobile",
+          "text": "the phone screens say LazyAgents. Open on phone's QR label and its install step, and the home-screen widget steps (search for LazyAgents), in every language; the widgets' taps open lazyagents:// links (the app's own scheme; reaches phones with the next APK)"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.23",
+      "date": "2026-12-24",
+      "note": "0.0.1-beta.23 and mobile 0.1.7 (upstream desktop-v0.9.24 merged; LiveKit and background tasks are native since 0.1.6)",
+      "changes": [
+        {
+          "date": "2026-12-24",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat desktop-v0.9.24 (6a525473f5, 48 commits past de992c9a32)"
+        },
+        {
+          "date": "2026-12-24",
+          "kind": "fix",
+          "scope": "db",
+          "text": "let go of beta.20's own 0470_codex_account_models record, redone by 0517 (IF NOT EXISTS), so a database it migrated starts on 0.0.1-beta.22 and later (it stood in place of upstream's 0470 and the guard refused it)"
+        },
+        {
+          "date": "2026-12-23",
+          "kind": "ci",
+          "scope": "fork",
+          "text": "build macOS DockTile.plugin before Tauri universal bundle"
+        },
+        {
+          "date": "2026-12-23",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "remove deleted report imports and restore host/sign_in_sheet bindings"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "retry managed downloads without repeating CLI version probes"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "test",
+          "scope": "config",
+          "text": "drop an unused import from removed analytics settings"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "restore manual server updates on the release notice destination"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "distinguish local and remote workspace servers without cloud assumptions"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "align feedback delivery and privacy tests with self-hosting"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "use endpoint names and shared provider labels for voice replies"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "use the current sign-in and onboarding prompts without stale fields"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "style",
+          "scope": "ui",
+          "text": "normalize merged onboarding and voice settings formatting"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "style",
+          "scope": "server",
+          "text": "normalize merged imports and formatting in server and engine"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "style",
+          "scope": "i18n",
+          "text": "format merged catalogs and email words without changing their compiled values"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "client",
+          "text": "share self-hosted phone download options without an upstream beta link"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "client",
+          "text": "reflect app and legacy runner update paths on web and mobile"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "distinguish Codex chat sandbox from granted command permissions (#2933)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "deduplicate computer replies only across a tool boundary and preserve labeled pairs (#2969)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "handle blocked turns and send a reply beside its follow-up once (#2943, #2966)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "let a pending choice card ask once without changing approval policy (#2927)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "limit posting tools for consulted agents without a context import cycle (#2965)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "ask for a useful rewrite of verbatim tool errors in routine and widget reports (#2942)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "keep tall conversation rows anchored when scrolling up (#2959)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "record per-turn usage for resumed Codex threads (#2932)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "web",
+          "text": "normalize Windows guard paths and restore onboarding spacing"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "align self-hosted views, passive reads and scoped program refresh"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "restore self-hosted setup and update strings in all locales"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "wire native window lifecycle, runner startup and one-time sign-in"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "test",
+          "scope": "engine",
+          "text": "verify deliveries, billing and tools never enqueue product telemetry"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "limit interrupted routine retries to reads and protect terminal RPC replies"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "scope CLI discovery and bound sign-in recovery without polling"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.22",
+      "date": "2026-12-23",
+      "note": "bump version to 0.0.1-beta.22",
+      "changes": [
+        {
+          "date": "2026-12-23",
+          "kind": "upstream",
+          "text": "selectively sync upstream/main (de992c9a32, v0.1.34 / desktop 0.9.23 / mobile 0.1.37)"
+        },
+        {
+          "date": "2026-12-20",
+          "kind": "fix",
+          "scope": "fork",
+          "text": "allow upstream csv/tflite/LICENSE.* and local gitleaks fallback"
+        },
+        {
+          "date": "2026-12-19",
+          "kind": "fix",
+          "scope": "mobile,client",
+          "text": "resolve post-merge typecheck errors"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.21",
+      "date": "2026-12-19",
+      "note": "bump version to 0.0.1-beta.21",
+      "changes": [
+        {
+          "date": "2026-12-19",
+          "kind": "fix",
+          "scope": "server,runner",
+          "text": "align @lazyagents/setup imports and restore fork help-guide"
+        },
+        {
+          "date": "2026-12-19",
+          "kind": "upstream",
+          "text": "selectively sync upstream/main (99220c121c, v0.1.33 / desktop 0.9.17)"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "change",
+          "text": "Add global default VoxCPM2 voice setting and per-agent follow-global override"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "voice",
+          "text": "prioritize remote STT config, prefill URL, and handle TTS service errors cleanly"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "feat",
+          "scope": "voice",
+          "text": "add configurable voice call reply model in workspace voice settings"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "calls",
+          "text": "use agent model with fallback for voice replies and smooth speaking ring"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "calls",
+          "text": "eliminate 60Hz narrow/wide scrollbar layout oscillation in CallGrid"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "calls,ui",
+          "text": "prevent WKWebView high-frequency tile flicker in voice calls"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "feat",
+          "scope": "voice",
+          "text": "display active env LOCAL_SPEECH_URL in STT settings UI"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "feat",
+          "scope": "voice",
+          "text": "add free-adapter TTS settings under workspace voice tab"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "web",
+          "text": "display custom voice names directly in VoiceCallsCard"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "feat",
+          "scope": "config",
+          "text": "support OPERATOR_API_HOST for operator and voice bridge listener"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "web",
+          "text": "clean up merge leftovers for native production build"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "upstream",
+          "text": "sync upstream/main (58ffa4f255) with calls and voice-bridge"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "feat",
+          "scope": "codex",
+          "text": "add GPT-6.3 Astra support and per-account Codex model discovery"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "runner,policy",
+          "text": "let Codex agents read plugin skills and keep approvals"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "treat a request split over two messages as one"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "ui",
+          "text": "refine button hover styles"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "runner,engine",
+          "text": "record Codex self-refusals on the run trail"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "test",
+          "scope": "ui",
+          "text": "cover focus and caret when opening the composer picker"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "web",
+          "text": "keep group cover ring concentric and centered"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "fix",
+          "scope": "web",
+          "text": "show full lines in wiki link hover cards"
+        },
+        {
+          "date": "2026-12-18",
+          "kind": "perf",
+          "scope": "web",
+          "text": "open and switch conversations without stalling the page"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "fix",
+          "scope": "client",
+          "text": "wait for sidebar preferences before showing favorites"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "fix",
+          "scope": "client",
+          "text": "refresh thread badges as questions change"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "recover RPC replies and bound routine retries after reads"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "avoid one-connection deadlocks in agent skills and task ordering"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.20",
+      "date": "2026-12-17",
+      "note": "set desktop and server to 0.0.1-beta.20 [skip ci]",
+      "changes": [
+        {
+          "date": "2026-12-17",
+          "kind": "feat",
+          "scope": "release",
+          "text": "sync reviewed source and separate public builds from private OTA signing"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "docs",
+          "scope": "readme",
+          "text": "introduce LazyAgents in Chinese and compare self-hosting with upstream"
+        },
+        {
+          "date": "2026-12-17",
+          "kind": "feat",
+          "scope": "distribution",
+          "text": "prepare the reviewed credential-free public source baseline"
+        },
+        {
+          "date": "2026-12-16",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "send prior messages when a session cannot resume"
+        },
+        {
+          "date": "2026-12-16",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "discard tool replies after their run was erased"
+        },
+        {
+          "date": "2026-12-16",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "show duplicate uploads once in replies and routine reports"
+        },
+        {
+          "date": "2026-12-16",
+          "kind": "perf",
+          "scope": "providers",
+          "text": "skip prompt cache writes for one-shot summaries"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.19",
+      "date": "2026-12-15",
+      "note": "set desktop and server to 0.0.1-beta.19",
+      "changes": [
+        {
+          "date": "2026-12-15",
+          "kind": "ci",
+          "scope": "release",
+          "text": "verify the packaged server and database before signing"
+        },
+        {
+          "date": "2026-12-15",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "query Codex models and sandbox only for explicit matching tool checks"
+        },
+        {
+          "date": "2026-12-15",
+          "kind": "fix",
+          "scope": "accounts",
+          "text": "recheck only refused logins with bounded persistent backoff"
+        },
+        {
+          "date": "2026-12-15",
+          "kind": "test",
+          "scope": "runner",
+          "text": "isolate control tests from host tools and real Antigravity accounts"
+        },
+        {
+          "date": "2026-12-15",
+          "kind": "fix",
+          "scope": "runner",
+          "text": "launch native Codex and handle Windows shims during copy maintenance"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.18",
+      "date": "2026-12-12",
+      "note": "0.0.1-beta.18 (beta.17's server start fixed; mobile stays 0.1.6)",
+      "changes": [
+        {
+          "date": "2026-12-12",
+          "kind": "change",
+          "text": "Server start: no import cycle reads an area tool's exports while the modules load (areas' fields and names on demand), and yoga-layout loads through yoga-layout/load, so no module awaits at its top. 0.0.1-beta.17's bundled server didn't start (TOKEN_EXPIRY_DAYS, then Object.entries of an area not yet set); the bundle now starts on an empty folder."
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.17",
+      "date": "2026-12-12",
+      "note": "0.0.1-beta.17 and mobile 0.1.6 (upstream agentes.chat 006a278176 merged; expo-image-manipulator is native)",
+      "changes": [
+        {
+          "date": "2026-12-12",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat main through 006a278176 (911 commits)"
+        },
+        {
+          "date": "2026-12-09",
+          "kind": "change",
+          "text": "Live view: a first watch whose Chrome is still starting waits for that warm and starts the stream again, so the computer card no longer says the browser is closed on first open"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.16",
+      "date": "2026-12-08",
+      "note": "0.0.1-beta.16 (mobile OTA 0.1.5-beta.16 on runtime 0.1.5)",
+      "changes": [
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Windows: Chrome started by an elevated runner stays the process it started (--do-not-de-elevate), so it no longer 'closes while starting' and leaves an orphan holding the profile"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Owner's three: an old runner that doesn't say who runs it gets both ways; iOS OTA off until LAZYAGENTS_IOS_OTA=1; no 'Why pay?' (Cloud) beside the plan"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "test",
+          "text": "the link preview's user agent says LazyAgents"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Link previews and web tools: a user agent without the private repo's link; comments name agentes.chat Cloud, not LazyAgents Cloud"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Remove what only the usage report (telemetry) used"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Remove what only product analytics used"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Remove the words of the removed Cloud, usage-data and feedback-relay offers"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Links: drop the iPhone TestFlight link of agentes.chat's beta"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Links: the menu bar's failing card and the new .env open the local server's own guide"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Tidy what the analytics removal left: a ternary with equal branches, dangling comments, an empty Box pair"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "update-native.sh: read the token from <data>/ota-token like the server does; --help stops at the header"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Serve the self-hosting guide from each server and bundle it in the desktop app"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "change",
+          "text": "Say a computer's runner is behind by protocol, also when the app runs it, with how to update"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "feat",
+          "scope": "fork",
+          "text": "update-native.sh also updates this Mac's script-installed runner"
+        },
+        {
+          "date": "2026-12-08",
+          "kind": "browser",
+          "text": "attach the agent-browser daemon again before the live view calls a running Chrome closed"
+        }
+      ]
+    },
+    {
+      "version": "0.0.1-beta.15",
+      "date": "2026-12-08",
+      "note": "0.0.1-beta.15 and mobile 0.1.5 (upstream agentes.chat b6dcfc5380 merged; expo-location is native)",
+      "changes": [
+        {
+          "date": "2026-12-08",
+          "kind": "upstream",
+          "text": "upstream agentes.chat b6dcfc5380 into LazyAgents beta.14 (sync/upstream-20261208)"
+        },
+        {
+          "date": "2026-12-06",
+          "kind": "mobile",
+          "text": "0.1.4 (Android version code 5) for the native modules from upstream 4dd3a4e821"
+        }
+      ]
+    }
+  ],
+  "fork": {
+    "upstream": "agentes-chat/agentes-chat",
+    "synced": {
+      "sha": "d652281eec",
+      "label": "desktop-v0.9.27",
+      "date": "2026-12-25"
+    },
+    "checked": {
+      "sha": "90b89d2d56",
+      "date": "2026-12-25"
+    },
+    "labels": {
+      "section": {
+        "zh": "与上游的分叉",
+        "en": "Fork from upstream"
+      },
+      "differences": {
+        "zh": "和上游不一样的地方",
+        "en": "How it differs"
+      },
+      "dropped": {
+        "zh": "不合入的上游功能",
+        "en": "Upstream features left out"
+      },
+      "notMerged": {
+        "zh": "未合入的上游提交",
+        "en": "Upstream commits not merged"
+      },
+      "synced": {
+        "zh": "上次同步",
+        "en": "Last sync"
+      },
+      "checked": {
+        "zh": "上游查看到",
+        "en": "Upstream checked at"
+      },
+      "notMergedNote": {
+        "zh": "这些是上次同步（desktop-v0.9.24）之后上游的新提交。fork 只在上游发版后整批同步，同步前逐条审过，所以现在还没合。下面按处理办法分组，写了每组为什么、下次怎么做。",
+        "en": "These are upstream commits since the last sync (desktop-v0.9.24). The fork syncs in batches after an upstream release, reviewing each commit first, so they are not merged yet. Below, grouped by plan: why, and what the next sync does."
+      },
+      "released": {
+        "zh": "上游已发版",
+        "en": "Released upstream in"
+      },
+      "unreleased": {
+        "zh": "上游还没发版",
+        "en": "Not released upstream yet"
+      }
+    },
+    "differences": [
+      {
+        "title": {
+          "zh": "自己的名字和标识",
+          "en": "Own name and IDs"
+        },
+        "text": {
+          "zh": "名字、图标都是 LazyAgents。包名 com.llw.lazyagents，链接 lazyagents://，数据在 ~/.lazyagents。从不读、不动上游的文件夹。",
+          "en": "Name and logo are LazyAgents. Bundle ID com.llw.lazyagents, links lazyagents://, data in ~/.lazyagents. Upstream's folders are never read or touched."
+        }
+      },
+      {
+        "title": {
+          "zh": "版本从 0.0.1 重新开始",
+          "en": "Versions start again at 0.0.1"
+        },
+        "text": {
+          "zh": "桌面和服务器同一个版本 0.0.1-beta.N。手机是自己的 APK，版本 0.1.x。",
+          "en": "Desktop and server share one version, 0.0.1-beta.N. The phone is its own APK, 0.1.x."
+        }
+      },
+      {
+        "title": {
+          "zh": "更新只来自本 fork",
+          "en": "Updates come from this fork"
+        },
+        "text": {
+          "zh": "桌面、服务器和手机 OTA 都用本 fork 自己的密钥签名，只从 github.com/llw2011/LazyAgents 下载。",
+          "en": "Desktop, server and phone OTA are signed with this fork's own keys and download only from github.com/llw2011/LazyAgents."
+        }
+      },
+      {
+        "title": {
+          "zh": "不发遥测、不做分析",
+          "en": "No telemetry or analytics"
+        },
+        "text": {
+          "zh": "使用报告、产品分析、问题报告都去掉了。守卫测试不许它们回来。",
+          "en": "The usage report, product analytics and problem reports are removed. The fork guard keeps them out."
+        }
+      },
+      {
+        "title": {
+          "zh": "不走上游中转",
+          "en": "No upstream relays"
+        },
+        "text": {
+          "zh": "推送从你的服务器直连 Firebase 和 Apple。反馈只发到你自己的邮箱。",
+          "en": "Pushes go straight from your server to Firebase and Apple. Feedback goes only to your own email."
+        }
+      },
+      {
+        "title": {
+          "zh": "只做自托管",
+          "en": "Self-hosted only"
+        },
+        "text": {
+          "zh": "没有 Cloud 托管、Cloud 会议和 Cloud 联系人同步。手机没有默认服务器。",
+          "en": "No hosted Cloud, Cloud meetings or Cloud contact sync. The phone has no default server."
+        }
+      },
+      {
+        "title": {
+          "zh": "服务器更新",
+          "en": "Server updates"
+        },
+        "text": {
+          "zh": "设置 › 服务器更新 和 update-native.sh：先验签名，再装新版，启动失败就回滚。",
+          "en": "Settings › Server updates and update-native.sh: verify signatures, install side by side, roll back if it won't start."
+        }
+      },
+      {
+        "title": {
+          "zh": "安卓用自己的 APK",
+          "en": "Own Android APK"
+        },
+        "text": {
+          "zh": "App 里没有 Google Play 链接。Tailscale 安卓版指向它的官网下载页。",
+          "en": "No Google Play links in the apps. Tailscale for Android opens its own download page."
+        }
+      },
+      {
+        "title": {
+          "zh": "本地帮助和新功能",
+          "en": "Local help and What's new"
+        },
+        "text": {
+          "zh": "手机的帮助中心和新功能在 App 里显示。安装指南由每台服务器在 /docs/self-hosting 提供。",
+          "en": "The phone's Help center and What's new are read in the app. Each server serves the install guide at /docs/self-hosting."
+        }
+      },
+      {
+        "title": {
+          "zh": "语音设置",
+          "en": "Voice settings"
+        },
+        "text": {
+          "zh": "工作区语音：VoxCPM2 默认声音、免费 TTS 适配、通话回复模型、本地语音识别地址。",
+          "en": "Workspace voice: a VoxCPM2 default voice, free TTS adapters, a call reply model, a local speech-to-text address."
+        }
+      },
+      {
+        "title": {
+          "zh": "Codex 账号模型",
+          "en": "Codex account models"
+        },
+        "text": {
+          "zh": "按每个 Codex 账号查它能用的模型（迁移 0526）。启动时清掉 fork 旧的 0470、0517 迁移记录。",
+          "en": "Codex models are found per account (migration 0526). Boot retires the fork's old 0470 and 0517 migration records."
+        }
+      },
+      {
+        "title": {
+          "zh": "Runner 修补",
+          "en": "Runner fixes"
+        },
+        "text": {
+          "zh": "Windows 上 Chrome 带 --do-not-de-elevate，管理员 runner 的浏览器不再自己关掉。",
+          "en": "Windows Chrome keeps --do-not-de-elevate, so an elevated runner's browser no longer closes by itself."
+        }
+      },
+      {
+        "title": {
+          "zh": "许可和署名",
+          "en": "License and credit"
+        },
+        "text": {
+          "zh": "保留 AGPL-3.0 和 NOTICE 要求的署名。去掉了 CLA、商业许可和赞助链接。",
+          "en": "AGPL-3.0 and the credit NOTICE requires stay. The CLA, commercial license and funding links are gone."
+        }
+      },
+      {
+        "title": {
+          "zh": "新工作区：有风险才问",
+          "en": "New workspaces ask when risky"
+        },
+        "text": {
+          "zh": "上游新工作区默认“从不询问批准”。LazyAgents 保持“有风险才问”（迁移 0541）。",
+          "en": "Upstream starts new workspaces at “never ask”. LazyAgents keeps “ask when risky” (migration 0541)."
+        }
+      }
+    ],
+    "dropped": [
+      {
+        "what": {
+          "zh": "使用报告（遥测）",
+          "en": "Usage report (telemetry)"
+        },
+        "why": {
+          "zh": "会把使用数据发给上游。",
+          "en": "It sends usage data to upstream."
+        }
+      },
+      {
+        "what": {
+          "zh": "产品分析（ADR 0274）",
+          "en": "Product analytics (ADR 0274)"
+        },
+        "why": {
+          "zh": "跟踪每个人怎么用，属于隐私。",
+          "en": "It tracks how each person uses the app."
+        }
+      },
+      {
+        "what": {
+          "zh": "问题报告",
+          "en": "Problem reports"
+        },
+        "why": {
+          "zh": "报告会发给上游团队。",
+          "en": "Reports go to the upstream team."
+        }
+      },
+      {
+        "what": {
+          "zh": "反馈中转",
+          "en": "Feedback relay"
+        },
+        "why": {
+          "zh": "用户写的话会转到 agentes.chat。",
+          "en": "What people write would reach agentes.chat."
+        }
+      },
+      {
+        "what": {
+          "zh": "推送中转",
+          "en": "Push relay"
+        },
+        "why": {
+          "zh": "推送要经过上游服务器。本 fork 直连。",
+          "en": "Pushes would pass through upstream's servers; this fork sends them directly."
+        }
+      },
+      {
+        "what": {
+          "zh": "Cloud 托管和 Cloud 会议",
+          "en": "Hosted Cloud and Cloud meetings"
+        },
+        "why": {
+          "zh": "本 fork 只做自托管。",
+          "en": "This fork is self-hosted only."
+        }
+      },
+      {
+        "what": {
+          "zh": "账号联系人同步",
+          "en": "Account contact sync"
+        },
+        "why": {
+          "zh": "只给 agentes.chat Cloud 用，会把账号同步到它的邮件服务商。",
+          "en": "Only for agentes.chat Cloud: it syncs accounts to its email provider."
+        }
+      },
+      {
+        "what": {
+          "zh": "上游的更新和商店链接",
+          "en": "Upstream updates and store links"
+        },
+        "why": {
+          "zh": "装了会换回上游版本。本 fork 用自己的签名和下载地址。",
+          "en": "They would replace LazyAgents with upstream's build; this fork signs and serves its own."
+        }
+      },
+      {
+        "what": {
+          "zh": "CLA、商业许可、赞助",
+          "en": "CLA, commercial license, funding"
+        },
+        "why": {
+          "zh": "这些属于上游公司，不适用于本 fork。",
+          "en": "They belong to the upstream company, not this fork."
+        }
+      },
+      {
+        "what": {
+          "zh": "上游的名字、图标和链接方案",
+          "en": "Upstream's name, logo and link scheme"
+        },
+        "why": {
+          "zh": "商标归 AGENTESCHAT, LLC，fork 不能用。",
+          "en": "They are AGENTESCHAT, LLC's trademarks."
+        }
+      },
+      {
+        "what": {
+          "zh": "菜单里的 Cloud 服务器分组",
+          "en": "Cloud server group in the menus"
+        },
+        "why": {
+          "zh": "本 fork 没有 Cloud，服务器只按地址显示。",
+          "en": "This fork has no Cloud; a server shows by its address."
+        }
+      }
+    ],
+    "plans": {
+      "merge": {
+        "zh": "下次同步合入",
+        "en": "Merged at the next sync"
+      },
+      "change": {
+        "zh": "合入，但改一部分",
+        "en": "Merged, with a part changed"
+      },
+      "apk": {
+        "zh": "合入，要出新 APK",
+        "en": "Merged, needs a new APK"
+      },
+      "never": {
+        "zh": "不合入",
+        "en": "Not merged"
+      },
+      "review": {
+        "zh": "还没审",
+        "en": "Not reviewed yet"
+      }
+    },
+    "notMerged": [
+      {
+        "sha": "90b89d2d56",
+        "date": "2026-12-25",
+        "subject": "fix(mail): a routine on All Mail over IMAP leaves out the mailbox's own sent mail and drafts (#3586)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "f776119e74",
+        "date": "2026-12-25",
+        "subject": "fix(runner): the waiting turn's own idle Codex closes last when memory is short (#3584)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "75708abe55",
+        "date": "2026-12-25",
+        "subject": "fix(runner): an account isn't lent while a sign-in on it is starting (#3583)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "6bcdcf0369",
+        "date": "2026-12-25",
+        "subject": "fix(mail): a routine on Gmail's All Mail leaves out the mailbox's own sent mail and drafts (#3582)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "0d2fcb4757",
+        "date": "2026-12-25",
+        "subject": "test(engine): the routine tests leave out the line that says who joined (#3585)",
+        "reason": "test",
+        "plan": "merge",
+        "why": {
+          "zh": "只改上游的测试。合入，不影响使用。",
+          "en": "Upstream's tests only. Merged; nothing a person sees changes."
+        },
+        "release": null
+      },
+      {
+        "sha": "7ba0c09b8e",
+        "date": "2026-12-25",
+        "subject": "chore(setup): 0.1.2, and the installer keeps the version npm has (#3579)",
+        "reason": "setup-version",
+        "plan": "change",
+        "why": {
+          "zh": "上游安装包（@agenteschat/setup）的版本。fork 的安装包是 @lazyagents/setup，合入代码改动，不用它的版本号和发布流程。",
+          "en": "Upstream's setup package version. The fork's package is @lazyagents/setup: the code change is merged, not its version or release workflow."
+        },
+        "release": null
+      },
+      {
+        "sha": "fbb43df4f2",
+        "date": "2026-12-25",
+        "subject": "feat: \"Try now\" in the menu of a plan limit's note (#3574)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "8f864bf94a",
+        "date": "2026-12-25",
+        "subject": "fix(web): the check of an SVG's size can't be made slow to read (#3581)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "48872e9fc9",
+        "date": "2026-12-25",
+        "subject": "feat(chat): move where updates are posted into the card's menu (#3549)",
+        "reason": "merge-mobile",
+        "plan": "merge",
+        "why": {
+          "zh": "手机界面的修复或新功能，只改 JS。合入后用 OTA 就能发到手机。",
+          "en": "Phone screen fixes or features, JavaScript only. They reach phones by OTA."
+        },
+        "release": null
+      },
+      {
+        "sha": "f32f32eb9b",
+        "date": "2026-12-25",
+        "subject": "feat: agents attach files of the Drive to an email, each named on its approval card (#3570)",
+        "reason": "optin-mail",
+        "plan": "merge",
+        "why": {
+          "zh": "智能体自己的邮箱。要第三方 MillionSend 的密钥（AGENT_MAIL_*），不配就不开。合入，默认关。",
+          "en": "Agents' own email. It needs a MillionSend key (AGENT_MAIL_*) and stays off without one. Merged, off by default."
+        },
+        "release": null
+      },
+      {
+        "sha": "96a8ef9fac",
+        "date": "2026-12-25",
+        "subject": "fix(client): a call left while it reconnects opens no connection after it (#3580)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "4763eb8730",
+        "date": "2026-12-25",
+        "subject": "feat(engine,web): a routine's report can offer choices, and end its routine (#3545)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "74640c24a4",
+        "date": "2026-12-25",
+        "subject": "fix(web): a call whose media never comes back gives up after two minutes (#3577)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "2821134e93",
+        "date": "2026-12-25",
+        "subject": "feat: continue what a lack of credit stopped, from the task manager (#3565)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "a5505e7d53",
+        "date": "2026-12-25",
+        "subject": "feat(web): the file viewer opens far more formats (#3536)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "2dda8f7357",
+        "date": "2026-12-25",
+        "subject": "fix(i18n): translate the original proposal review fallback (#1713)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d329c607e5",
+        "date": "2026-12-25",
+        "subject": "fix(tasks): show active handoffs instead of asking to restart work (#2532)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "348c1fa6ff",
+        "date": "2026-12-25",
+        "subject": "fix(engine): a turn that waited for room on a computer that helps goes back home when that computer can't think for it (#3576)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "4f82122425",
+        "date": "2026-12-25",
+        "subject": "fix(mobile): a call goes on away from the app, and knows where it is (#3572)",
+        "reason": "apk",
+        "plan": "apk",
+        "why": {
+          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
+          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
+        },
+        "release": null
+      },
+      {
+        "sha": "42ab57ced3",
+        "date": "2026-12-25",
+        "subject": "fix(engine): a person's quoted message vouches for remember (#2314)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d4118aedb3",
+        "date": "2026-12-25",
+        "subject": "fix(engine): resolve dashboard remove_widget on a Home board (#3107)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "81e374b55e",
+        "date": "2026-12-25",
+        "subject": "fix(desktop): a Windows update removes the version before's web files (#3567)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "0f5d31deab",
+        "date": "2026-12-25",
+        "subject": "feat(engine): a weekly or monthly routine that found no AI runs once when it is back (#3562)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "02c321fe83",
+        "date": "2026-12-25",
+        "subject": "fix(geometry): keep Chrome from hyphenating halfway through a run (#3571)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "f4286886b1",
+        "date": "2026-12-25",
+        "subject": "fix(engine): a model's near-limit row no longer opens and closes as the plan's week swings around 90% (#3569)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d9eccdeaf3",
+        "date": "2026-12-25",
+        "subject": "fix(runner): the same permissions in another field order keep the open Claude Code (#3568)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "bb12f1027a",
+        "date": "2026-12-25",
+        "subject": "fix(runner): shorten tool names that don't fit behind OpenCode's prefix (#3566)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "1b13e7128d",
+        "date": "2026-12-25",
+        "subject": "fix: one tool of our own connectors turned off for an agent stays off (#3564)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d2af08c45f",
+        "date": "2026-12-25",
+        "subject": "feat: tell who connected a plan when it is almost at its weekly or monthly limit (#3558)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "3a3b805f47",
+        "date": "2026-12-25",
+        "subject": "feat(engine): an agent starts its programs again after its computer restarts (#3556)",
+        "reason": "migration",
+        "plan": "merge",
+        "why": {
+          "zh": "带数据库迁移。合入时排在 fork 自己的 0526 之后，先用数据库副本试启动，再上线。",
+          "en": "Carries a database migration. Merged after the fork's own 0526, tried on a copy of the database before it goes live."
+        },
+        "release": null
+      },
+      {
+        "sha": "dffa228ec8",
+        "date": "2026-12-25",
+        "subject": "feat: connected AI apps open files and send them (#3555)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d862063471",
+        "date": "2026-12-25",
+        "subject": "feat: a workspace's export brings its wiki and its files (#3559)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "2f304ca5d0",
+        "date": "2026-12-25",
+        "subject": "fix(web,mobile): a sidebar change sends only what changed, and a closed section shows who waits on me (#3561)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "e8cbf84fa3",
+        "date": "2026-12-25",
+        "subject": "fix(web): a click as the ringing window lands out of a Mac's Dock is no answer to the call (#3560)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "3bb0bb080e",
+        "date": "2026-12-25",
+        "subject": "feat(mobile): a call's sound follows the phone, its buttons say one thing (#3554)",
+        "reason": "apk",
+        "plan": "apk",
+        "why": {
+          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
+          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
+        },
+        "release": null
+      },
+      {
+        "sha": "bc4bbc5eb4",
+        "date": "2026-12-25",
+        "subject": "fix(providers): read OpenAI's no-credit codes on a workspace's own endpoint (#3557)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "d17202fe0e",
+        "date": "2026-12-25",
+        "subject": "feat: an agent's Apps page is one list, with \"Always approve\" inside each app (#3532)",
+        "reason": "merge-web",
+        "plan": "merge",
+        "why": {
+          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      }
+    ]
+  }
+}

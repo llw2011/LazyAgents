@@ -47,6 +47,27 @@ check that enforces them:
 A web change has a phone twin and the other way round: change both, or say why in the pull request
 (`.github/PULL_REQUEST_TEMPLATE.md`).
 
+## This fork (LazyAgents)
+
+This checkout is LazyAgents, a fork of agentes.chat. Read `FORK.md` before changing anything the fork owns. Every
+agent that takes this project over keeps the record of how it parts from upstream, in `scripts/fork/upstream.json`:
+
+1. **Every upstream commit not merged gets a plan and a reason.** Before a sync and before every release, fetch
+   upstream (`git fetch upstream main`), run `bun scripts/fork/whats-new.ts`: it lists each commit with no reason yet.
+   Review each one (its subject, body and files) and add it to `reviewed` with a `reason` key. A reason says what the
+   next sync does with it (`plan`: `merge`, `change` = merged with a part changed, `apk` = needs a new APK,
+   `never`) and why, in Chinese (`zh`) and English (`en`). Use an existing reason where it fits; add one to `reasons`
+   where none does; add a `note` for what only that commit needs. Native phone changes are `apk`, a migration is
+   merged after the fork's own, a part upstream sends home or only serves its Cloud is `change` or `never`.
+2. **Every upstream sync** updates `synced` to the upstream commit merged, adds what the merge removes to `dropped`
+   (what and why), and drops the merged commits from `reviewed`.
+3. **A new fork-only behaviour** (one upstream doesn't have) goes under `differences`.
+4. Run `bun scripts/fork/whats-new.ts` again and commit the `apps/mobile/src/features/me/fork-changes.json` it writes.
+5. `bun test scripts/fork` holds this: the app's copy must match `upstream.json`, `synced` must be the commit the
+   newest upstream sync merged, and no upstream commit not merged may be left without a reason.
+
+The phone shows all of it in Você › What's new › Fork from upstream.
+
 ## Commits and pull requests
 
 Conventional Commits with a scope (`feat(web): …`, `fix(engine): …`). Keep pull requests focused, with tests where

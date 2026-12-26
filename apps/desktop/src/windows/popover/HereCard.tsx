@@ -13,17 +13,14 @@ import { useHost } from "../../app";
 import { hereBanner, type LocalServerStatus } from "../../control/local-server";
 import { Banner, HelpLink, MenuRow } from "../../ui/bits";
 import { CopyDetails } from "../../ui/here";
-import { useToast } from "../../ui/Toast";
-import { clock } from "../../ui/time";
+import { useFailed, useToast } from "../../ui/Toast";
+import { clock, logsFolder } from "../../ui/time";
 import { hereState } from "./state";
 
 /** The version whose "went back" note the person dismissed. */
 export const BACK_SEEN_PREF = "hereBackSeen";
 export const showsBack = (local: LocalServerStatus, seen: string) =>
   hereBanner(local) === "back" && local.backTo !== seen;
-
-/** Where the server here writes its log (`logs/server.log` in its folder), with the folder's own separator. */
-const logsFolder = (dir: string) => `${dir}${dir.includes("\\") ? "\\" : "/"}logs`;
 
 /** `strong`: the first thing on the popover that needs the person, whose button is the one filled button there. */
 export function HereCard({
@@ -43,6 +40,7 @@ export function HereCard({
 }) {
   const { t, i18n } = useTranslation();
   const host = useHost();
+  const failed = useFailed();
   const toast = useToast();
   const [more, setMore] = useState(false);
   const [stopMenu, setStopMenu] = useState(false);
@@ -91,7 +89,11 @@ export function HereCard({
           </span>
           <span className="dk-trayhere__text">
             <b>{t("desktop.server.title")}</b>
-            <small data-tone={local.held ? "warn" : state.tone} className={state.busy ? "dk-shimmer" : undefined}>
+            {/* The light running across the words is their colour: a tone on top would hide it. */}
+            <small
+              data-tone={local.held ? "warn" : state.busy ? undefined : state.tone}
+              className={state.busy && !local.held ? "dk-shimmer" : undefined}
+            >
               {line}
             </small>
           </span>
@@ -178,7 +180,7 @@ export function HereCard({
               )}
             </p>
             <div className="dk-trayhere__acts">
-              <Button size="sm" onClick={() => void host.revealFolder(logsFolder(local.dir)).catch(() => {})}>
+              <Button size="sm" onClick={() => void host.revealFolder(logsFolder(local.dir)).catch(failed)}>
                 {t("desktop.server.showLogs")}
               </Button>
               <Button
@@ -201,7 +203,7 @@ export function HereCard({
           title={t("desktop.server.updateBack", { version: local.backTo })}
           actions={
             <>
-              <CopyDetails />
+              <CopyDetails as="menu" />
               <Button size="sm" onClick={onBackSeen}>
                 {t("desktop.server.gotIt")}
               </Button>

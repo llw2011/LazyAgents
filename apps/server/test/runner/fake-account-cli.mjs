@@ -256,7 +256,7 @@ switch (args.replace(/^auth login --email \S+$/, "auth login")) {
       end(0, "You are logged in with grok.com.\n\nDefault model: grok-4.6\n");
     else end(0, "You are not authenticated.\n\nDefault model: grok-4.6\n");
     break;
-  case "app-server": {
+  case "app-server -c features.plugins=false": {
     // Codex's usage probe (`probeCodexUsage`): its limits while signed in, refused once signed out.
     const delay = Number(process.env.FAKE_ACCOUNT_USAGE_DELAY ?? 0);
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));

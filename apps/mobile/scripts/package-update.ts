@@ -141,6 +141,7 @@ export async function packageUpdate(options: {
       await writeFile(join(options.output, "assets", name), bytes, { flag: "wx" });
       inventory.push({ name, bytes: bytes.length, sha256: hash, source: relative });
     }
+    assetBytes[launch ? hash : basename(relative, extname(relative))] = bytes.length;
     return {
       hash: Buffer.from(hash, "hex").toString("base64url"),
       // Metro's exported asset filename is its reference key. The content hash is a different digest.
@@ -150,6 +151,7 @@ export async function packageUpdate(options: {
       url: `${updateUrl.origin}/api/mobile-updates/assets/${name}`,
     };
   }
+  const assetBytes: Record<string, number> = {};
   const launchAsset = await asset(android.bundle, android.bundle.endsWith(".hbc") ? "hbc" : "js", true);
   const assets = [];
   for (const item of android.assets) assets.push(await asset(item.path, item.ext));
@@ -160,7 +162,8 @@ export async function packageUpdate(options: {
     launchAsset,
     assets,
     metadata: { channel, platform: "android" },
-    extra: { expoClient: config },
+    // Each asset's size by its key: the phone's Check for updates shows the bytes read, not a mean of assets.
+    extra: { expoClient: config, assetBytes },
   });
   const signature = signManifest(manifest, options.privateKeyPem, options.certificatePem);
   const channelDir = join(options.output, "channels", channel);

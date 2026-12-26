@@ -83,7 +83,7 @@ internal object HomeCards {
       press -> "home-widget/${Uri.encode(key)}?press=button"
       else -> "home-widget/${Uri.encode(key)}"
     }
-    return Intent(Intent.ACTION_VIEW, Uri.parse("agenteschat://$path"))
+    return Intent(Intent.ACTION_VIEW, Uri.parse("lazyagents://$path"))
       .setPackage(context.packageName)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
   }

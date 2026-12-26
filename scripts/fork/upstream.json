@@ -1,0 +1,624 @@
+{
+  "$comment": "How LazyAgents differs from upstream agentes.chat, what it never takes and why, and a plan and a reason for every upstream commit not merged yet. Kept by hand at every upstream sync and before every release (AGENTS.md, FORK.md › The record of the fork); scripts/fork/whats-new.ts copies it into the phone's What's new. bun test scripts/fork fails while an upstream commit has no reason.",
+  "upstream": "agentes-chat/agentes-chat",
+  "synced": {
+    "sha": "d652281eec",
+    "label": "desktop-v0.9.27",
+    "date": "2026-12-25"
+  },
+  "labels": {
+    "section": {
+      "zh": "与上游的分叉",
+      "en": "Fork from upstream"
+    },
+    "differences": {
+      "zh": "和上游不一样的地方",
+      "en": "How it differs"
+    },
+    "dropped": {
+      "zh": "不合入的上游功能",
+      "en": "Upstream features left out"
+    },
+    "notMerged": {
+      "zh": "未合入的上游提交",
+      "en": "Upstream commits not merged"
+    },
+    "synced": {
+      "zh": "上次同步",
+      "en": "Last sync"
+    },
+    "checked": {
+      "zh": "上游查看到",
+      "en": "Upstream checked at"
+    },
+    "notMergedNote": {
+      "zh": "这些是上次同步（desktop-v0.9.24）之后上游的新提交。fork 只在上游发版后整批同步，同步前逐条审过，所以现在还没合。下面按处理办法分组，写了每组为什么、下次怎么做。",
+      "en": "These are upstream commits since the last sync (desktop-v0.9.24). The fork syncs in batches after an upstream release, reviewing each commit first, so they are not merged yet. Below, grouped by plan: why, and what the next sync does."
+    },
+    "released": {
+      "zh": "上游已发版",
+      "en": "Released upstream in"
+    },
+    "unreleased": {
+      "zh": "上游还没发版",
+      "en": "Not released upstream yet"
+    }
+  },
+  "differences": [
+    {
+      "title": {
+        "zh": "自己的名字和标识",
+        "en": "Own name and IDs"
+      },
+      "text": {
+        "zh": "名字、图标都是 LazyAgents。包名 com.llw.lazyagents，链接 lazyagents://，数据在 ~/.lazyagents。从不读、不动上游的文件夹。",
+        "en": "Name and logo are LazyAgents. Bundle ID com.llw.lazyagents, links lazyagents://, data in ~/.lazyagents. Upstream's folders are never read or touched."
+      }
+    },
+    {
+      "title": {
+        "zh": "版本从 0.0.1 重新开始",
+        "en": "Versions start again at 0.0.1"
+      },
+      "text": {
+        "zh": "桌面和服务器同一个版本 0.0.1-beta.N。手机是自己的 APK，版本 0.1.x。",
+        "en": "Desktop and server share one version, 0.0.1-beta.N. The phone is its own APK, 0.1.x."
+      }
+    },
+    {
+      "title": {
+        "zh": "更新只来自本 fork",
+        "en": "Updates come from this fork"
+      },
+      "text": {
+        "zh": "桌面、服务器和手机 OTA 都用本 fork 自己的密钥签名，只从 github.com/llw2011/LazyAgents 下载。",
+        "en": "Desktop, server and phone OTA are signed with this fork's own keys and download only from github.com/llw2011/LazyAgents."
+      }
+    },
+    {
+      "title": {
+        "zh": "不发遥测、不做分析",
+        "en": "No telemetry or analytics"
+      },
+      "text": {
+        "zh": "使用报告、产品分析、问题报告都去掉了。守卫测试不许它们回来。",
+        "en": "The usage report, product analytics and problem reports are removed. The fork guard keeps them out."
+      }
+    },
+    {
+      "title": {
+        "zh": "不走上游中转",
+        "en": "No upstream relays"
+      },
+      "text": {
+        "zh": "推送从你的服务器直连 Firebase 和 Apple。反馈只发到你自己的邮箱。",
+        "en": "Pushes go straight from your server to Firebase and Apple. Feedback goes only to your own email."
+      }
+    },
+    {
+      "title": {
+        "zh": "只做自托管",
+        "en": "Self-hosted only"
+      },
+      "text": {
+        "zh": "没有 Cloud 托管、Cloud 会议和 Cloud 联系人同步。手机没有默认服务器。",
+        "en": "No hosted Cloud, Cloud meetings or Cloud contact sync. The phone has no default server."
+      }
+    },
+    {
+      "title": {
+        "zh": "服务器更新",
+        "en": "Server updates"
+      },
+      "text": {
+        "zh": "设置 › 服务器更新 和 update-native.sh：先验签名，再装新版，启动失败就回滚。",
+        "en": "Settings › Server updates and update-native.sh: verify signatures, install side by side, roll back if it won't start."
+      }
+    },
+    {
+      "title": {
+        "zh": "安卓用自己的 APK",
+        "en": "Own Android APK"
+      },
+      "text": {
+        "zh": "App 里没有 Google Play 链接。Tailscale 安卓版指向它的官网下载页。",
+        "en": "No Google Play links in the apps. Tailscale for Android opens its own download page."
+      }
+    },
+    {
+      "title": {
+        "zh": "本地帮助和新功能",
+        "en": "Local help and What's new"
+      },
+      "text": {
+        "zh": "手机的帮助中心和新功能在 App 里显示。安装指南由每台服务器在 /docs/self-hosting 提供。",
+        "en": "The phone's Help center and What's new are read in the app. Each server serves the install guide at /docs/self-hosting."
+      }
+    },
+    {
+      "title": {
+        "zh": "语音设置",
+        "en": "Voice settings"
+      },
+      "text": {
+        "zh": "工作区语音：VoxCPM2 默认声音、免费 TTS 适配、通话回复模型、本地语音识别地址。",
+        "en": "Workspace voice: a VoxCPM2 default voice, free TTS adapters, a call reply model, a local speech-to-text address."
+      }
+    },
+    {
+      "title": {
+        "zh": "Codex 账号模型",
+        "en": "Codex account models"
+      },
+      "text": {
+        "zh": "按每个 Codex 账号查它能用的模型（迁移 0526）。启动时清掉 fork 旧的 0470、0517 迁移记录。",
+        "en": "Codex models are found per account (migration 0526). Boot retires the fork's old 0470 and 0517 migration records."
+      }
+    },
+    {
+      "title": {
+        "zh": "Runner 修补",
+        "en": "Runner fixes"
+      },
+      "text": {
+        "zh": "Windows 上 Chrome 带 --do-not-de-elevate，管理员 runner 的浏览器不再自己关掉。",
+        "en": "Windows Chrome keeps --do-not-de-elevate, so an elevated runner's browser no longer closes by itself."
+      }
+    },
+    {
+      "title": {
+        "zh": "许可和署名",
+        "en": "License and credit"
+      },
+      "text": {
+        "zh": "保留 AGPL-3.0 和 NOTICE 要求的署名。去掉了 CLA、商业许可和赞助链接。",
+        "en": "AGPL-3.0 and the credit NOTICE requires stay. The CLA, commercial license and funding links are gone."
+      }
+    },
+    {
+      "title": {
+        "zh": "新工作区：有风险才问",
+        "en": "New workspaces ask when risky"
+      },
+      "text": {
+        "zh": "上游新工作区默认“从不询问批准”。LazyAgents 保持“有风险才问”（迁移 0541）。",
+        "en": "Upstream starts new workspaces at “never ask”. LazyAgents keeps “ask when risky” (migration 0541)."
+      }
+    }
+  ],
+  "dropped": [
+    {
+      "what": {
+        "zh": "使用报告（遥测）",
+        "en": "Usage report (telemetry)"
+      },
+      "why": {
+        "zh": "会把使用数据发给上游。",
+        "en": "It sends usage data to upstream."
+      },
+      "paths": [
+        "apps/server/src/telemetry.ts",
+        "apps/server/src/routes/app/telemetry.ts",
+        "apps/server/src/http/consent-region.ts"
+      ]
+    },
+    {
+      "what": {
+        "zh": "产品分析（ADR 0274）",
+        "en": "Product analytics (ADR 0274)"
+      },
+      "why": {
+        "zh": "跟踪每个人怎么用，属于隐私。",
+        "en": "It tracks how each person uses the app."
+      },
+      "paths": [
+        "packages/analytics",
+        "apps/server/src/routes/app/tracker.ts",
+        "apps/mobile/src/lib/analytics.ts"
+      ]
+    },
+    {
+      "what": {
+        "zh": "问题报告",
+        "en": "Problem reports"
+      },
+      "why": {
+        "zh": "报告会发给上游团队。",
+        "en": "Reports go to the upstream team."
+      },
+      "paths": [
+        "apps/server/src/routes/app/problem-reports.ts",
+        "apps/desktop/src/report"
+      ]
+    },
+    {
+      "what": {
+        "zh": "反馈中转",
+        "en": "Feedback relay"
+      },
+      "why": {
+        "zh": "用户写的话会转到 agentes.chat。",
+        "en": "What people write would reach agentes.chat."
+      },
+      "paths": []
+    },
+    {
+      "what": {
+        "zh": "推送中转",
+        "en": "Push relay"
+      },
+      "why": {
+        "zh": "推送要经过上游服务器。本 fork 直连。",
+        "en": "Pushes would pass through upstream's servers; this fork sends them directly."
+      },
+      "paths": [
+        "apps/server/src/routes/push-relay.ts"
+      ]
+    },
+    {
+      "what": {
+        "zh": "Cloud 托管和 Cloud 会议",
+        "en": "Hosted Cloud and Cloud meetings"
+      },
+      "why": {
+        "zh": "本 fork 只做自托管。",
+        "en": "This fork is self-hosted only."
+      },
+      "paths": [
+        "apps/mobile/src/features/auth/WhereSheet.tsx"
+      ]
+    },
+    {
+      "what": {
+        "zh": "账号联系人同步",
+        "en": "Account contact sync"
+      },
+      "why": {
+        "zh": "只给 agentes.chat Cloud 用，会把账号同步到它的邮件服务商。",
+        "en": "Only for agentes.chat Cloud: it syncs accounts to its email provider."
+      },
+      "paths": [
+        "apps/server/test/account-contacts.test.ts"
+      ]
+    },
+    {
+      "what": {
+        "zh": "上游的更新和商店链接",
+        "en": "Upstream updates and store links"
+      },
+      "why": {
+        "zh": "装了会换回上游版本。本 fork 用自己的签名和下载地址。",
+        "en": "They would replace LazyAgents with upstream's build; this fork signs and serves its own."
+      },
+      "paths": []
+    },
+    {
+      "what": {
+        "zh": "CLA、商业许可、赞助",
+        "en": "CLA, commercial license, funding"
+      },
+      "why": {
+        "zh": "这些属于上游公司，不适用于本 fork。",
+        "en": "They belong to the upstream company, not this fork."
+      },
+      "paths": [
+        "CLA.md",
+        "COMMERCIAL.md",
+        ".github/workflows/cla.yml"
+      ]
+    },
+    {
+      "what": {
+        "zh": "上游的名字、图标和链接方案",
+        "en": "Upstream's name, logo and link scheme"
+      },
+      "why": {
+        "zh": "商标归 AGENTESCHAT, LLC，fork 不能用。",
+        "en": "They are AGENTESCHAT, LLC's trademarks."
+      },
+      "paths": []
+    },
+    {
+      "what": {
+        "zh": "菜单里的 Cloud 服务器分组",
+        "en": "Cloud server group in the menus"
+      },
+      "why": {
+        "zh": "本 fork 没有 Cloud，服务器只按地址显示。",
+        "en": "This fork has no Cloud; a server shows by its address."
+      },
+      "paths": [
+        "packages/client/src/lib/server.ts"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "match": "^chore\\((?:server|desktop|mobile)\\)",
+      "reason": "version"
+    },
+    {
+      "match": "^ci(?:\\(|:)",
+      "reason": "ci"
+    }
+  ],
+  "pending": {
+    "plan": "review",
+    "why": {
+      "zh": "上游新提交，还没审。发版前要逐条写上处理办法和原因。",
+      "en": "A new upstream commit, not reviewed yet: give it a plan and a reason before a release."
+    }
+  },
+  "plans": {
+    "merge": {
+      "zh": "下次同步合入",
+      "en": "Merged at the next sync"
+    },
+    "change": {
+      "zh": "合入，但改一部分",
+      "en": "Merged, with a part changed"
+    },
+    "apk": {
+      "zh": "合入，要出新 APK",
+      "en": "Merged, needs a new APK"
+    },
+    "never": {
+      "zh": "不合入",
+      "en": "Not merged"
+    },
+    "review": {
+      "zh": "还没审",
+      "en": "Not reviewed yet"
+    }
+  },
+  "reasons": {
+    "merge-server": {
+      "plan": "merge",
+      "why": {
+        "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+        "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+      }
+    },
+    "merge-web": {
+      "plan": "merge",
+      "why": {
+        "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+        "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
+      }
+    },
+    "merge-mobile": {
+      "plan": "merge",
+      "why": {
+        "zh": "手机界面的修复或新功能，只改 JS。合入后用 OTA 就能发到手机。",
+        "en": "Phone screen fixes or features, JavaScript only. They reach phones by OTA."
+      }
+    },
+    "test": {
+      "plan": "merge",
+      "why": {
+        "zh": "只改上游的测试。合入，不影响使用。",
+        "en": "Upstream's tests only. Merged; nothing a person sees changes."
+      }
+    },
+    "optin-mail": {
+      "plan": "merge",
+      "why": {
+        "zh": "智能体自己的邮箱。要第三方 MillionSend 的密钥（AGENT_MAIL_*），不配就不开。合入，默认关。",
+        "en": "Agents' own email. It needs a MillionSend key (AGENT_MAIL_*) and stays off without one. Merged, off by default."
+      }
+    },
+    "migration": {
+      "plan": "merge",
+      "why": {
+        "zh": "带数据库迁移。合入时排在 fork 自己的 0526 之后，先用数据库副本试启动，再上线。",
+        "en": "Carries a database migration. Merged after the fork's own 0526, tried on a copy of the database before it goes live."
+      }
+    },
+    "legal-cloud": {
+      "plan": "merge",
+      "why": {
+        "zh": "只是 agentes.chat Cloud 条款的文字。fork 原样保留上游条款，合入不影响自托管。",
+        "en": "Only the text of agentes.chat Cloud's terms, which the fork keeps as upstream wrote them. Self-hosting is not affected."
+      }
+    },
+    "apk": {
+      "plan": "apk",
+      "why": {
+        "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
+        "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
+      }
+    },
+    "apk-strip-cloud": {
+      "plan": "change",
+      "why": {
+        "zh": "新的对话列表，也改了原生部分。合入，但去掉 Cloud 服务器入口，要出新 APK。",
+        "en": "The new Conversations, with native changes. Merged without the Cloud server entry; needs a new APK."
+      }
+    },
+    "strip-report": {
+      "plan": "change",
+      "why": {
+        "zh": "界面整理。合入，但去掉里面的问题报告按钮（fork 不给上游发报告）。",
+        "en": "Screen cleanup. Merged without its problem-report button (the fork sends no reports upstream)."
+      }
+    },
+    "policy-approvals": {
+      "plan": "change",
+      "why": {
+        "zh": "上游把新工作区默认改成“从不询问批准”。合入，但 fork 保留“有风险才问”，更安全。",
+        "en": "Upstream makes new workspaces ask for no approvals. Merged, but the fork keeps “ask when risky”, which is safer."
+      }
+    },
+    "version": {
+      "plan": "never",
+      "why": {
+        "zh": "上游自己的版本号。fork 用自己的版本。",
+        "en": "Upstream's version bump; the fork has its own versions."
+      }
+    },
+    "ci": {
+      "plan": "never",
+      "why": {
+        "zh": "上游自己的 CI。fork 用 fork-*.yml 构建。",
+        "en": "Upstream's own CI; the fork builds with fork-*.yml."
+      }
+    },
+    "setup-version": {
+      "plan": "change",
+      "why": {
+        "zh": "上游安装包（@agenteschat/setup）的版本。fork 的安装包是 @lazyagents/setup，合入代码改动，不用它的版本号和发布流程。",
+        "en": "Upstream's setup package version. The fork's package is @lazyagents/setup: the code change is merged, not its version or release workflow."
+      }
+    }
+  },
+  "reviewed": [
+    {
+      "sha": "fbb43df4f2",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "7ba0c09b8e",
+      "reason": "setup-version"
+    },
+    {
+      "sha": "0d2fcb4757",
+      "reason": "test"
+    },
+    {
+      "sha": "6bcdcf0369",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "75708abe55",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "f776119e74",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "90b89d2d56",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "8f864bf94a",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "48872e9fc9",
+      "reason": "merge-mobile"
+    },
+    {
+      "sha": "f32f32eb9b",
+      "reason": "optin-mail"
+    },
+    {
+      "sha": "96a8ef9fac",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "4763eb8730",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "74640c24a4",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "2821134e93",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "a5505e7d53",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "2dda8f7357",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "d329c607e5",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "348c1fa6ff",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "4f82122425",
+      "reason": "apk"
+    },
+    {
+      "sha": "42ab57ced3",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "d4118aedb3",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "81e374b55e",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "0f5d31deab",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "02c321fe83",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "f4286886b1",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "d9eccdeaf3",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "bb12f1027a",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "1b13e7128d",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "d2af08c45f",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "3a3b805f47",
+      "reason": "migration"
+    },
+    {
+      "sha": "dffa228ec8",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "d862063471",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "2f304ca5d0",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "e8cbf84fa3",
+      "reason": "merge-web"
+    },
+    {
+      "sha": "3bb0bb080e",
+      "reason": "apk"
+    },
+    {
+      "sha": "bc4bbc5eb4",
+      "reason": "merge-server"
+    },
+    {
+      "sha": "d17202fe0e",
+      "reason": "merge-web"
+    }
+  ]
+}

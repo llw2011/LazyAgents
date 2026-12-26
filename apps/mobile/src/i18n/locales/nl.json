@@ -164,9 +164,6 @@
   "search": {
     "placeholder": "Zoeken"
   },
-  "picker": {
-    "none": "Niets komt overeen met “{{text}}”."
-  },
   "updates": {
     "appVersion": "Appversie",
     "revision": "App-update",
@@ -184,6 +181,16 @@
     "disabled": "Updates zijn in deze versie niet ingeschakeld.",
     "base": "Deze versie voegt ondertekende updates en handmatig controleren toe.",
     "first": "Eerste update: de updatestatus en versie-informatie zijn hier beschikbaar.",
-    "recovered": "Na een updateprobleem is een opgeslagen versie gestart."
+    "recovered": "Na een updateprobleem is een opgeslagen versie gestart.",
+    "progress": "Downloaden {{percent}}% ({{done}} van {{total}} MB)",
+    "progressPlain": "Downloaden {{percent}}%",
+    "slow": "De verbinding is traag. Het downloaden gaat door, je kunt deze pagina verlaten.",
+    "readyNamed": "{{revision}} is gedownload en gecontroleerd. Herstart wanneer het jou uitkomt.",
+    "failedReason": "De update is niet afgerond: {{reason}}. Er is niets veranderd, je huidige versie blijft werken.",
+    "switching": "Overschakelen naar de nieuwe versie…",
+    "switched": "Nu op {{revision}}",
+    "rolledBackTitle": "De update is teruggedraaid",
+    "rolledBack": "{{revision}} kon niet starten, dus de app ging terug naar de vorige versie. Er is niets verloren. Tik om te sluiten.",
+    "atomic": "Bij het herstarten vervangt de nieuwe versie deze in één stap. Start hij niet, dan gaat de app vanzelf terug naar deze versie."
   }
 }

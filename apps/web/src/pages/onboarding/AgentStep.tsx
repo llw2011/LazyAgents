@@ -331,6 +331,7 @@ export function AgentStep({
                   id="onb-agent-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
+                  placeholder={t("newAgent.namePlaceholder")}
                   maxLength={60}
                   autoFocus
                 />
@@ -341,6 +342,7 @@ export function AgentStep({
                   rows={2}
                   value={does}
                   onChange={(e) => setDoes(e.target.value)}
+                  placeholder={t("onboarding.meet.doesPlaceholder")}
                   maxLength={500}
                 />
               </Field>

@@ -38,7 +38,7 @@ class HomeWidgetsModule : Module() {
       // later request cannot take an earlier request's place, even with the app gone by the time it arrives.
       val intent = Intent(app, HomeWidgetProvider::class.java).apply {
         action = HomeWidgetProvider.PINNED
-        data = Uri.parse("agenteschat://home-widget/${Uri.encode(key)}")
+        data = Uri.parse("lazyagents://home-widget/${Uri.encode(key)}")
       }
       val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
       val callback = PendingIntent.getBroadcast(app, 0, intent, PendingIntent.FLAG_ONE_SHOT or mutable)

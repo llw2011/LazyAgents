@@ -164,9 +164,6 @@
   "search": {
     "placeholder": "Rechercher"
   },
-  "picker": {
-    "none": "Rien pour « {{text}} »."
-  },
   "updates": {
     "appVersion": "Version de l’application",
     "revision": "Mise à jour de l’application",
@@ -184,6 +181,16 @@
     "disabled": "Les mises à jour sont désactivées dans cette version.",
     "base": "Cette version ajoute les mises à jour signées et la recherche manuelle.",
     "first": "Première mise à jour : son état et ses notes sont disponibles ici.",
-    "recovered": "L’application a utilisé une version enregistrée après un problème de mise à jour."
+    "recovered": "L’application a utilisé une version enregistrée après un problème de mise à jour.",
+    "progress": "Téléchargement {{percent}} % ({{done}} sur {{total}} Mo)",
+    "progressPlain": "Téléchargement {{percent}} %",
+    "slow": "La connexion est lente. Le téléchargement continue, vous pouvez quitter cette page.",
+    "readyNamed": "{{revision}} est téléchargée et vérifiée. Redémarrez quand vous voulez.",
+    "failedReason": "La mise à jour n'a pas abouti : {{reason}}. Rien n'a changé, votre version actuelle fonctionne toujours.",
+    "switching": "Passage à la nouvelle version…",
+    "switched": "Version {{revision}} en place",
+    "rolledBackTitle": "La mise à jour a été annulée",
+    "rolledBack": "{{revision}} n'a pas pu démarrer, l'app est revenue à la version précédente. Rien n'est perdu. Touchez pour fermer.",
+    "atomic": "Au redémarrage, la nouvelle version remplace celle-ci d'un seul coup. Si elle ne démarre pas, l'app revient d'elle-même à cette version."
   }
 }

@@ -362,9 +362,6 @@
   "search.placeholder": {
     "value": "Search"
   },
-  "picker.none": {
-    "value": "Nothing matches “{{text}}”."
-  },
   "updates.appVersion": {
     "value": "App version"
   },
@@ -415,5 +412,35 @@
   },
   "updates.recovered": {
     "value": "The app recovered using a saved version after an update problem."
+  },
+  "updates.progress": {
+    "value": "Downloading {{percent}}% ({{done}} of {{total}} MB)"
+  },
+  "updates.progressPlain": {
+    "value": "Downloading {{percent}}%"
+  },
+  "updates.slow": {
+    "value": "The connection is slow. Still downloading, you can leave this page."
+  },
+  "updates.readyNamed": {
+    "value": "{{revision}} is downloaded and verified. Restart when you are ready."
+  },
+  "updates.failedReason": {
+    "value": "The update did not finish: {{reason}}. Nothing changed, your current version keeps working."
+  },
+  "updates.switching": {
+    "value": "Switching to the new version…"
+  },
+  "updates.switched": {
+    "value": "Now on {{revision}}"
+  },
+  "updates.rolledBackTitle": {
+    "value": "The update was rolled back"
+  },
+  "updates.rolledBack": {
+    "value": "{{revision}} could not start, so the app went back to the version before. Nothing was lost. Tap to dismiss."
+  },
+  "updates.atomic": {
+    "value": "At the restart the new version replaces this one in one step. If it can't start, the app goes back to this version by itself."
   }
 }

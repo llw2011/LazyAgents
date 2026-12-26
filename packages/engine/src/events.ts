@@ -22,7 +22,14 @@ import type { BrowserHandoffView } from "./browser/handoff";
 import type { CalendarEventView, CalendarProposalView } from "./calendar";
 import type { MeetingInviteCard } from "./calls/meeting-invites";
 import type { CallMeetingCard } from "./calls/meetings";
-import type { CallMediaList, CallRecapCard, CallRecordingCard, CallRoomEvent, CallView } from "./calls/types";
+import type {
+  AgentCallMark,
+  CallMediaList,
+  CallRecapCard,
+  CallRecordingCard,
+  CallRoomEvent,
+  CallView,
+} from "./calls/types";
 import type { CliProgress, CliToolSummary } from "./cli-tools";
 import type { CodeSuggestion } from "./code-suggestions";
 import { isConfidential, wordsOf } from "./confidential";
@@ -44,6 +51,7 @@ import { isAgentAnswerNotice, isAgentsTalk, isQuietNotice } from "./notices";
 import { stripSentinel } from "./reply-policy";
 import type { TeamProposalCard } from "./team-proposals";
 import { redactCredentials } from "./tool-detail";
+import type { WebLook } from "./web-looks";
 import type { WorkView } from "./works";
 
 /** What a memory tool changed, for the "memory updated" card (persisted in the reply's `meta.memoryUpdates`). */
@@ -365,6 +373,19 @@ export type ChannelEvent =
       runId: string;
       agentId: string;
       phase: BrainPhase | null;
+    }
+  /**
+   * The sites the agent looks at on the web now (ADR 0109): the pages of one call, all of them each time one opens or
+   * ends. Never stored.
+   */
+  | {
+      type: "agent.web";
+      channelId: string;
+      threadId: string | null;
+      runId: string;
+      agentId: string;
+      toolUseId: string;
+      looks: WebLook[];
     }
   /** What a computer command prints while it runs (throttled, ≤ 64 KB per call). */
   | {
@@ -703,6 +724,8 @@ export type ChannelEvent =
   | { type: "block.state"; channelId: string; block: BlockStateView }
   /** A choice card was answered (ADR 0124). */
   | { type: "choices.updated"; channelId: string; choices: ChoicesView }
+  /** A coding session named here started, stopped or asks something (ADR 0320): whoever shows it reads it again. */
+  | { type: "coding.session"; channelId: string; sessionId: string }
   /** A suggested code session was opened, kept in the chat, or is waiting again (ADR 0215 §11): the reply's card. */
   | {
       type: "code.suggestion";
@@ -838,6 +861,14 @@ export type ChannelEvent =
   | { type: "call.started" | "call.updated" | "call.ended"; channelId: string; call: CallView }
   /** The recap card on a message changed (its action items became tasks): the message's whole `meta.callRecap` now. */
   | { type: "call_recap.updated"; channelId: string; threadId: string | null; messageId: string; recap: CallRecapCard }
+  /** The person an agent called asked not to be called for that again, or took it back: the whole `meta.agentCall` now. */
+  | {
+      type: "agent_call.updated";
+      channelId: string;
+      threadId: string | null;
+      messageId: string;
+      agentCall: AgentCallMark;
+    }
   /** A recording's card changed (its video saved, or it failed): the message's whole `meta.callRecording` now. */
   | {
       type: "call_recording.updated";
@@ -1104,14 +1135,14 @@ export const publishChannelsChanged = (pubsub: PubSub | undefined, orgId: string
 
 /**
  * A list any member may have open changed: the Drive's files (saved, changed, moved, deleted, restored), the calendar,
- * the routines, agents' memories learned in the background, or the live calls (ADR 0298: one started, ended, or
- * someone came or went). Same contract as the agents': no ids, each app reads
+ * the routines, agents' memories learned in the background, the agents' own email (ADR 0333), or the live calls (ADR
+ * 0298: one started, ended, or someone came or went). Same contract as the agents': no ids, each app reads
  * again what its person may see.
  */
 export const publishListChanged = (
   pubsub: PubSub | undefined,
   orgId: string,
-  list: "artifacts" | "calendar" | "routines" | "memory" | "calls",
+  list: "artifacts" | "calendar" | "routines" | "memory" | "calls" | "email",
 ) => publishOrgEvent(pubsub, { type: "org.broadcast", orgId, event: { type: `${list}.changed` } });
 
 /** An event for one person (forwarded to every connection they have open in that organization). */
@@ -1162,7 +1193,7 @@ export const publishPlaceVisited = (
   });
 
 /**
- * Someone is calling me (ADR 0298): on my own topic only, so a DM's call rings nowhere else. `from` is who started it.
+ * Someone is calling me (ADR 0298): on my own topic only, so a DM's call rings nowhere else. `from` is who calls.
  */
 export type CallRingingEvent = {
   type: "call.ringing";
@@ -1182,10 +1213,52 @@ export type CallMediaEvent = { type: "call.media"; callId: string; list: CallMed
 /** What the agents in a call I'm in show live (faces, captions, what they are doing): on my own topic, never stored. */
 export type CallRoomPushEvent = { type: "call.room"; callId: string; events: CallRoomEvent[] };
 
-/** The ring stopped on every one of my devices: answered or declined on one of them, missed, or the call ended. */
+/**
+ * The ring stopped on every one of my devices: answered or declined on one of them, missed, or the call ended.
+ * `removed`: someone took me out of the call, ringing or in it. A device in it hears so here alone.
+ */
 export type CallRingEndedEvent = {
   type: "call.ring_ended";
   callId: string;
   channelId: string;
-  reason: "answered" | "declined" | "missed" | "ended";
+  reason: "answered" | "declined" | "missed" | "ended" | "removed";
+};
+
+/** One ring of one person, whole: an app draws and answers it with another workspace open, whose people it hasn't loaded. */
+export type CallRing = {
+  /** Its `call_incoming` notification's id: being rung again is another ring, and its push carries the same id. */
+  ringId: string;
+  callId: string;
+  orgId: string;
+  orgName: string;
+  /** Absent for a guest: the call's conversation isn't theirs. */
+  channelId?: string;
+  kind: "dm" | "channel";
+  from: {
+    kind: "person" | "agent";
+    id: string;
+    name: string;
+    image: string | null;
+    /** An agent's look, to draw its face in an app that is in another workspace. */
+    appearance?: Record<string, string>;
+  };
+  /** Why, in the person's language and written for a locked screen: only an agent's says it. */
+  reason?: string;
+  /** When it stops by itself, unanswered. */
+  endsAt: string;
+};
+
+/**
+ * `call.ringing` for every workspace the person has open (`publishPersonEvent`). A name of its own: an app that knows
+ * only `call.ringing` would answer in the workspace on screen.
+ */
+export type CallRingEvent = { type: "call.ring" } & CallRing;
+
+/** That ring stopped, said once and only for a ring that was going. */
+export type CallRingOverEvent = {
+  type: "call.ring_over";
+  ringId: string;
+  callId: string;
+  orgId: string;
+  reason: CallRingEndedEvent["reason"];
 };

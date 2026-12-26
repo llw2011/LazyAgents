@@ -31,6 +31,7 @@ mock.module("expo-notifications", () => ({
 const remote = new Map<string, Set<string>>();
 const requests: { method: string; server: string; token: string }[] = [];
 let beforePost = async () => {};
+mock.module("../../src/features/calls/rings", () => ({ pushRings: () => {} }));
 mock.module("../../src/lib/auth", () => ({
   authedFetch: async (url: string, init: RequestInit, server: string) => {
     const method = init.method ?? "GET";

@@ -5,7 +5,7 @@
  * changed before Open.
  */
 import { DOWNLOAD_URL } from "@agenteschat/i18n/docs";
-import { Button, ComputerPortrait, Input, PixelSpinner } from "@agenteschat/ui";
+import { Button, ComputerPortrait, Field, Input, PixelSpinner } from "@agenteschat/ui";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost } from "../../app";
@@ -20,10 +20,11 @@ import { tailscaleFrom } from "../../control/local-server";
 import { serverKind, serverName } from "../../control/server";
 import { useTailnet } from "../../hooks";
 import { Sheet, SheetWaiting } from "../sheets/SheetFrame";
-import { type Discovery, ProblemLine, ServerGlyph, type ServerWays, useServerUse } from "./discovery";
+import { type Discovery, ProblemLine, ProblemText, ServerGlyph, type ServerWays, useServerUse } from "./discovery";
 import { Flow } from "./Flow";
 import { Guide } from "./Guide";
 import "./first-run.css";
+import { useFailed } from "../../ui/Toast";
 
 /** The address form's id: the footer's Sign in submits it. */
 const FORM_ID = "dk-first-connect";
@@ -52,6 +53,7 @@ export function Connect({
 }) {
   const { t } = useTranslation();
   const host = useHost();
+  const failed = useFailed();
   const tailnet = useTailnet();
   const use = useServerUse(ways);
   const { found, looking, again } = discovery;
@@ -86,28 +88,24 @@ export function Connect({
       }
     >
       <form id={FORM_ID} className="dk-first__address" onSubmit={onSubmit}>
-        <Input
-          autoFocus
-          value={address}
-          placeholder={t("desktop.connect.placeholder")}
-          aria-label={t("desktop.connect.label")}
-          aria-describedby="connect-address-hint"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          invalid={use.problem !== null}
-          onChange={(e) => {
-            onAddress(e.target.value);
-            use.setProblem(null);
-          }}
-        />
-        {use.problem ? (
-          <ProblemLine problem={use.problem.problem} host={use.problem.host} id="connect-address-hint" />
-        ) : (
-          <span className="dk-first__hint" id="connect-address-hint">
-            {t("desktop.connect.addressHint")}
-          </span>
-        )}
+        {/* The placeholder shows what an address looks like: a line under the field only when it's wrong. */}
+        <Field
+          label={t("desktop.connect.label")}
+          error={use.problem && <ProblemText problem={use.problem.problem} host={use.problem.host} />}
+        >
+          <Input
+            autoFocus
+            value={address}
+            placeholder={t("desktop.connect.placeholder")}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => {
+              onAddress(e.target.value);
+              use.setProblem(null);
+            }}
+          />
+        </Field>
       </form>
       {found.length > 0 && (
         <section className="dk-first__found" aria-label={t("desktop.connect.found")}>
@@ -186,7 +184,7 @@ export function Connect({
               <button
                 type="button"
                 className="ac-link dk-link"
-                onClick={() => void host.openTailscale("app").catch(() => {})}
+                onClick={() => void host.openTailscale("app").catch(failed)}
               >
                 {t("desktop.here.openTailscale")}
               </button>

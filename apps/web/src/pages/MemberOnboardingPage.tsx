@@ -39,7 +39,7 @@ import { useToast } from "@/lib/toast";
 import { AgentStep, type AgentStepAgent } from "./onboarding/AgentStep";
 import { AiHost, AiStep } from "./onboarding/AiStep";
 import { AreaStep } from "./onboarding/AreaStep";
-import { Box, BoxNote, Pass, type ShellFace, World } from "./onboarding/Shell";
+import { Box, BoxNote, Pass, type ShellFace, WayOut, World } from "./onboarding/Shell";
 
 /** A member's onboarding: the work, its agent, and the AI only where the workspace has none for it. */
 type View = "area" | "agent" | "ai";
@@ -245,6 +245,15 @@ export function MemberOnboardingPage({ orgId, returned = null }: { orgId: string
           variant={personal ? "personal" : "member"}
           eyebrow={t("onboarding.flow.stepOf", { n: 1, total: TOTAL })}
           busy={busy}
+          // Into the workspace, as every way out of here goes: their agent's DM once it exists, else the workspace
+          // with no agent of theirs yet.
+          wayOut={
+            <WayOut
+              title={t(modeKey(org, "onboarding.member.later"), { org: org.name })}
+              disabled={busy}
+              onClick={() => toAgent()}
+            />
+          }
           onArea={startArea}
           onCustom={() => {
             setCustom(true);
@@ -332,12 +341,9 @@ export function MemberOnboardingPage({ orgId, returned = null }: { orgId: string
             >
               {t("onboarding.actions.continue")}
             </Button>
-          ) : (
-            <Button disabled={leaving} onClick={() => setSkipAsk(true)}>
-              {t("onboarding.flow.ai.later")}
-            </Button>
-          )
+          ) : undefined
         }
+        wayOut={thinks ? undefined : <WayOut disabled={leaving} onClick={() => setSkipAsk(true)} />}
       >
         <AiStep orgId={orgId} agents={agent ? [agent] : []} />
         <Dialog
@@ -370,26 +376,7 @@ export function MemberOnboardingPage({ orgId, returned = null }: { orgId: string
   const body = <Fragment key={key}>{scene()}</Fragment>;
   return (
     <World
-      start={
-        <>
-          {/* Not now: into the workspace, as every way out of here goes: their agent's DM once it exists, else the
-              workspace with no agent of theirs yet. */}
-          {makes && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="chevronLeft"
-              aria-label={t(modeKey(org, "onboarding.member.later"), { org: org.name })}
-              title={t(modeKey(org, "onboarding.member.later"), { org: org.name })}
-              disabled={leaving}
-              onClick={() => toAgent()}
-            >
-              {t("onboarding.member.laterShort")}
-            </Button>
-          )}
-          <Logo size={22} />
-        </>
-      }
+      start={<Logo size={22} />}
       end={
         <Menu
           align="end"

@@ -62,7 +62,6 @@
     "bodyTray": "Lo encuentras en la bandeja del sistema. Desde ahí puedes abrirlo o salir."
   },
   "common": {
-    "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
     "continue": "Continuar",
@@ -70,6 +69,7 @@
     "skip": "Omitir",
     "open": "Abrir",
     "remove": "Quitar",
+    "retry": "Reintentar",
     "soon": "Pronto",
     "less": "Menos",
     "more": "Más",
@@ -133,6 +133,7 @@
     "pausedEmptyTitle": "Todo está en pausa",
     "pausedEmptyBody": "No empieza nada nuevo hasta que reanudes.",
     "waiting_one": "{{count}} esperándote",
+    "waiting_many": "{{count}} esperándote",
     "waiting_other": "{{count}} esperándote",
     "pause": "Pausar los agentes",
     "pause1h": "Por 1 hora",
@@ -160,6 +161,7 @@
     "pausedOthersBody": "Los agentes de los otros espacios de trabajo siguen trabajando.",
     "alsoWorksFor": "También trabaja para {{orgs}}",
     "otherWorkspaces_one": "{{count}} espacio de trabajo más",
+    "otherWorkspaces_many": "{{count}} espacios de trabajo más",
     "otherWorkspaces_other": "{{count}} espacios de trabajo más",
     "resumeNow": "Reanudar ahora",
     "plusHour": "+1 hora",
@@ -171,8 +173,10 @@
     "refusedBody": "Reconecta para volver con los mismos agentes y permisos.",
     "reconnectMac": "Reconectar esta {{device}}",
     "incompatibleTitle": "Instala la app de nuevo",
-    "appTooOldLine": "Necesita una versión más nueva de esta app.",
-    "serverTooOldLine": "Necesita una actualización para funcionar con esta app.",
+    "appTooOldTitle": "Actualiza esta app para usar {{host}}",
+    "serverTooOldTitle": "{{host}} necesita una actualización",
+    "appTooOldLine": "El servidor necesita una versión más nueva de la app.",
+    "serverTooOldLine": "Pide a quien administra este servidor que lo actualice.",
     "incompatibleBody": "Una parte de la app no coincide con la otra. Descarga la última versión en LazyAgents.",
     "requests": "Solicitudes",
     "wantsFolder": "{{agent}} quiere usar una carpeta",
@@ -200,12 +204,11 @@
     "quitHereBody": "LazyAgents se detiene en esta {{device}} para todos, también en tu teléfono y en tu equipo, hasta que vuelvas a abrir la app.",
     "quitConfirm": "Salir",
     "needsYou_one": "{{count}} cosa te necesita",
+    "needsYou_many": "{{count}} cosas te necesitan",
     "needsYou_other": "{{count}} cosas te necesitan",
     "thisDevice": "Esta {{device}}",
     "settings": "Configuración de esta {{device}}",
     "essential": {
-      "turnOn": "Activar",
-      "turnOnAgain": "Activar de nuevo",
       "fix": "Arreglarlo",
       "launchAtLogin": {
         "title": "LazyAgents no se abre al iniciar sesión",
@@ -252,10 +255,7 @@
         "title": "Las actualizaciones no se instalan solas",
         "body": "Actívalo para que esta {{device}} siga en una versión que funcione."
       }
-    },
-    "waiting_many": "{{count}} esperándote",
-    "otherWorkspaces_many": "{{count}} espacios de trabajo más",
-    "needsYou_many": "{{count}} cosas te necesitan"
+    }
   },
   "first": {
     "addTitle": "Añadir un espacio de trabajo",
@@ -303,9 +303,9 @@
       "tailscaleFailed": "No se pudo acceder a Tailscale. Inténtalo de nuevo o usa solo este dispositivo.",
       "installOnly": "Instalar solo en tu {{device}}",
       "startLocal": "Iniciar solo en tu {{device}}",
-      "installShared": "Instalar y activar acceso",
-      "startShared": "Iniciar y activar acceso",
-      "enable": "Activar acceso",
+      "installShared": "Instalar y activar el acceso",
+      "startShared": "Iniciar y activar el acceso",
+      "enable": "Activar el acceso",
       "approve": "Activa HTTPS en Tailscale",
       "waitForApproval": "Esperando autorización de Tailscale",
       "askLine": "En la página de Tailscale que se abrió, haz clic en <b>Enable</b>.",
@@ -313,7 +313,6 @@
       "wrongServer": "La dirección lleva a otro servidor",
       "wrongHelp": "LazyAgents ya funciona en tu {{device}}. Comprueba el destino del túnel o proxy antes de activar el acceso.",
       "changeAddress": "Cambiar la dirección",
-      "correct": "Corregir dirección",
       "doneTitle": "Inicia sesión en tu móvil",
       "qrPrivate": "Este código abre tu cuenta. Úsalo solo en tu móvil y no lo compartas.",
       "phone1": "Instala la app LazyAgents",
@@ -414,7 +413,7 @@
     "unreachableHere": "Nada responde en {{host}} en esta {{device}}. Inicia LazyAgents aquí e inténtalo de nuevo.",
     "certificate": "El certificado de {{host}} no es válido. Habla con quien administra el servidor.",
     "notAgentes": "{{host}} no es un servidor de LazyAgents. Revisa la dirección.",
-    "serverTooOld": "{{host}} necesita una actualización para funcionar con esta app.",
+    "serverTooOld": "{{host}} necesita una actualización. Pídesela a quien lo administra.",
     "appTooOld": "Actualiza la app para usar {{host}}.",
     "addressHint": "Una dirección con https, o la de Tailscale, que termina en .ts.net."
   },
@@ -425,7 +424,7 @@
     "nameNeeded": "Escribe tu nombre.",
     "email": "Tu correo",
     "emailNeeded": "Escribe tu correo, como ana@example.com.",
-    "reach": "Accede desde tu teléfono y tu equipo",
+    "reach": "Acceso desde otros dispositivos",
     "reachText": "Con Tailscale, una red privada gratuita para tus dispositivos, o con una dirección propia: tu teléfono y las personas que invites abren LazyAgents desde cualquier lugar.",
     "reachStage": {
       "sharing": "Pidiendo a Tailscale que lo comparta…",
@@ -471,6 +470,8 @@
     "operatorRun": "Da ese permiso una vez, en la terminal:",
     "turnOn": "Activarlo",
     "copyDetails": "Copiar detalles",
+    "otherApp": "{{folder}} tiene datos de otra app. Úsalos en LazyAgents o empieza con una base de datos nueva.",
+    "keepData": "Usar estos datos",
     "foreign": "{{folder}} tiene una base de datos que creó otra app. LazyAgents la deja como está.",
     "newDatabase": "Empezar con una base de datos nueva",
     "help": "¿Necesitas ayuda? <report>Envía un informe</report> o <issues>pregunta en GitHub</issues>.",
@@ -543,7 +544,7 @@
     "data": "Datos",
     "phoneOff": "Activa el acceso primero.",
     "showQr": "Mostrar código QR",
-    "jev": "Jev",
+    "jev": "Modelo rápido (Jev)",
     "jevText": "Un modelo rápido de TypeSafe que elige quién responde, mantiene la memoria ordenada y permite que los agentes vean la pantalla. Opcional, con tu propia clave.",
     "reachFailed": "El acceso desde tus dispositivos no se activó: {{reason}}.",
     "backup": "Hacer una copia ahora",
@@ -552,8 +553,7 @@
     "revealFiles": "Mostrar en Archivos",
     "start": "Iniciarlo",
     "stop": "Detener",
-    "restart": "Reiniciar",
-    "stopHere": "Dejar de ejecutarlo aquí",
+    "restart": "Reiniciar LazyAgents",
     "stopHereTitle": "¿Detener LazyAgents en esta {{device}}?",
     "stopHereBody": "Se detiene ahora y ya no se inicia con la app. Sus datos quedan en {{path}}.",
     "stopHereConfirm": "Detenerlo",
@@ -573,7 +573,6 @@
     "help": "Ayuda",
     "gotIt": "Entendido",
     "notHere": "No se está ejecutando aquí. Sus datos siguen en {{path}}.",
-    "startHere": "Iniciarlo aquí",
     "stoppedBanner": "LazyAgents se detuvo en esta {{device}}",
     "stoppedBody": "Nadie puede usarlo hasta que se inicie de nuevo.",
     "failingBanner": "LazyAgents no inicia en esta {{device}}",
@@ -633,7 +632,7 @@
     "body": "{{host}} lo pidió. Los agentes tendrán comandos, navegador y herramientas de código. Carpetas, luego en Configuración.",
     "allow": "Permitir",
     "notNow": "Ahora no",
-    "offerOnlyIf": "Solo si quieres que esta {{device}} también haga trabajo de los agentes. Con Ahora no sigues usando {{org}} aquí como siempre.",
+    "offerOnlyIf": "Opcional. Puedes usar {{org}} aquí sin esto.",
     "canDo": "Lo que los agentes pueden hacer aquí",
     "linkTitle": "¿Conectar esta {{device}} a {{org}}?",
     "connectTitle": "¿Conectar esta {{device}}?",
@@ -828,7 +827,6 @@
   },
   "notch": {
     "label": "Agentes en el notch",
-    "here": "En esta {{device}}",
     "needs": "{{agent}} te necesita",
     "inBrowser": "{{agent}} en el navegador",
     "done": "{{agent}} terminó",
@@ -858,6 +856,7 @@
       "saved": "Nombre guardado",
       "orgs": "Espacios de trabajo",
       "agents_one": "{{count}} agente puede usarla",
+      "agents_many": "{{count}} agentes pueden usarla",
       "agents_other": "{{count}} agentes pueden usarla",
       "noAgents": "Todavía ningún agente la usa",
       "leave": "Salir",
@@ -884,8 +883,7 @@
       "compatTryCard": "Probar de nuevo la tarjeta gráfica",
       "compatOwn": "Ahora lo decide WEBKIT_DISABLE_DMABUF_RENDERER. Para elegir aquí, sal de la app y ábrela sin esa variable.",
       "reopenTitle": "¿Volver a abrir LazyAgents?",
-      "reopenBody": "Los agentes no pueden usar esta computadora hasta que la app se abra de nuevo. Lo que ya está en marcha termina antes.",
-      "agents_many": "{{count}} agentes pueden usarla"
+      "reopenBody": "Los agentes no pueden usar esta computadora hasta que la app se abra de nuevo. Lo que ya está en marcha termina antes."
     },
     "thisMac": {
       "agents": "Agentes",
@@ -900,7 +898,6 @@
       "edit": "Editar",
       "pickTitle": "Quién puede usar esta {{device}}",
       "search": "Buscar personas",
-      "noMatch": "No hay coincidencias",
       "ownerAlways": "Siempre puedes usarla, como propietario.",
       "save": "Guardar",
       "saved": "Guardado",
@@ -912,6 +909,7 @@
       "wider": "Solo yo significa tú y los agentes que trabajan para ti. Los agentes de otras personas se ejecutan aquí como {{user}} y pueden leer tus archivos.",
       "phoneWho": "{{who}} puede usarlo",
       "signedOut": "Inicia sesión en {{server}} en la app para ver quién puede usar esta {{device}}.",
+      "phonesSignedOut": "Inicia sesión en {{server}} en la app para ver los teléfonos en esta {{device}}.",
       "unreachable": "No se pudo conectar con {{server}}. Revisa la conexión y vuelve a intentarlo.",
       "placeHere": "En esta {{device}}",
       "more": "Más para {{org}}",
@@ -968,7 +966,8 @@
       "failedTitle": "La cuenta no se agregó",
       "failedExpired": "Se acabó el tiempo para iniciar sesión. Inténtalo de nuevo.",
       "failedLogin": "El inicio de sesión no terminó. Inténtalo de nuevo.",
-      "failedError": "No se pudo iniciar sesión ahora. Inténtalo de nuevo."
+      "failedError": "No se pudo iniciar sesión ahora. Inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar las cuentas."
     },
     "updates": {
       "title": "Actualizaciones",
@@ -983,6 +982,8 @@
       "downloading": "Descargando…",
       "installing": "Instalando…",
       "installFailed": "No se pudo actualizar sola. Descárgala e instálala a mano.",
+      "autoInstallAway": "Instalar actualizaciones solo, cuando nadie esté usando la computadora",
+      "autoInstallAwayDesc": "La app se cierra y se vuelve a abrir sola, nunca durante el trabajo de un agente ni una llamada.",
       "autoInstall": "Instalar actualizaciones solo, de noche",
       "autoInstallDesc": "El servidor y los agentes se reinician durante un minuto. Si la versión nueva no arranca, vuelve sola a la anterior.",
       "download": "Descargar la versión {{version}}",
@@ -1070,6 +1071,7 @@
       "brainMaxDesc": "Cuántas quedan abiertas en cada espacio de trabajo. Más responden más rápido, pero usan más memoria.",
       "brainIdle": "Cerrar una conversación inactiva después de",
       "mixed": "No es igual en todos: {{values}}. Un cambio aquí se aplica a todos.",
+      "loadFailed": "No se pudieron cargar estos límites.",
       "folder": "Carpeta de los agentes",
       "folderDesc": "Una carpeta por espacio de trabajo, con una carpeta para cada agente."
     }
@@ -1085,10 +1087,9 @@
       "app": "Configuración de la app",
       "search": "Buscar ajustes",
       "clearSearch": "Borrar búsqueda",
-      "noResults": "No se encontraron ajustes",
       "needs_one": "{{count}} cosa te necesita",
-      "needs_other": "{{count}} cosas te necesitan",
-      "needs_many": "{{count}} cosas te necesitan"
+      "needs_many": "{{count}} cosas te necesitan",
+      "needs_other": "{{count}} cosas te necesitan"
     },
     "away": {
       "title": "Sin conexión con {{name}}.",
@@ -1108,17 +1109,16 @@
       "optional": "Ajustes opcionales",
       "active": "Ajustes activados",
       "turnOn": "Activar",
-      "turnOnAgain": "Activar de nuevo",
       "permissions": "Permisos de macOS",
       "permissionsOff": "Aún desactivado: {{names}}.",
       "launchAtLogin": "Se abre al encender la {{device}}",
-      "reach": "Acceso desde cualquier lugar",
+      "reach": "Acceso desde otros dispositivos",
       "reachDown": "Tailscale no está conectado en esta {{device}}.",
       "reachApprove": "Tailscale espera que se active HTTPS en tu red.",
       "reachAddress": "Tu dirección no lleva aquí ahora.",
       "checkAgain": "Comprobar de nuevo",
       "backup": "Copia de seguridad cada noche",
-      "autoUpdate": "Se actualiza sola de noche",
+      "autoUpdate": "Se actualiza sola",
       "updateRequired": "Esta versión no puede seguir funcionando.",
       "awake": "No se suspende mientras los agentes trabajan",
       "powerRestart": "Arranca sola tras un corte de luz"
@@ -1136,7 +1136,7 @@
       "backupsOff": "Las copias nocturnas están desactivadas",
       "headLocal": "En ejecución, solo en esta {{device}}",
       "headStuck": "En ejecución, pero nadie de fuera puede entrar",
-      "localLine": "Nadie de fuera puede entrar todavía. Activa el acceso para usarlo en tu teléfono, en otra computadora y con tu equipo.",
+      "localLine": "Activa el acceso para usarlo en tu teléfono, en otra computadora y con tu equipo.",
       "wayTailscaleLine": "Con Tailscale, con candado: solo entran los dispositivos de tu red.",
       "wayAddressLine": "Con tu propia dirección.",
       "failingLine": "Inícialo de nuevo. Si se sigue deteniendo, los registros dicen por qué.",
@@ -1216,9 +1216,9 @@
     "progress": "Configuración del iPhone"
   },
   "cover": {
-    "retry": "Reintentar",
-    "offline": "Sin conexión a internet · reintentando…",
-    "unreachable": "No logramos conectar con {{host}} · reintentando…",
+    "offline": "Sin conexión a internet",
+    "unreachable": "No logramos conectar con {{host}}",
+    "trying": "Reintentando…",
     "starting": "Iniciando LazyAgents en esta {{device}}…",
     "migrating": "Actualizando LazyAgents en esta {{device}}…",
     "stopped": "LazyAgents se detuvo en esta {{device}}",
@@ -1226,9 +1226,10 @@
     "start": "Iniciarlo",
     "copy": "Copiar detalles",
     "copied": "Copiado",
+    "retry": "Reintentar",
     "openTailscale": "Abrir Tailscale",
     "otherServer": "Usar otro servidor",
-    "stuck": "La página no se abrió.",
+    "stuck": "La página no se abrió",
     "notAppTitle": "{{host}} no responde como LazyAgents",
     "showAnyway": "Mostrarla igualmente",
     "copyFailed": "No se pudo copiar",
@@ -1242,13 +1243,11 @@
     "privateMissing": "Tailscale todavía no está en esta {{device}}.",
     "privateTray": "Tailscale está desactivado en esta {{device}}. Actívalo desde su icono en la barra de tareas.",
     "privateElsewhere": "Tailscale está desactivado en esta {{device}}. Actívalo.",
-    "useOther": "Usar otro espacio de trabajo",
     "getTailscale": "Descargar Tailscale"
   },
   "menu": {
     "about": "Acerca de LazyAgents",
     "updates": "Buscar actualizaciones",
-    "prefs": "Preferencias de la app",
     "orgSettings": "Configuración del espacio de trabajo",
     "services": "Servicios",
     "hide": "Ocultar LazyAgents",
@@ -1258,7 +1257,7 @@
     "servers": "Servidores",
     "file": "Archivo",
     "newChannel": "Nuevo canal",
-    "newAgent": "Nuevo agente",
+    "newAgent": "Crear agente",
     "search": "Buscar o preguntar",
     "print": "Imprimir",
     "closeWindow": "Cerrar ventana",
@@ -1291,6 +1290,7 @@
     "requests": "Solicitudes de acceso",
     "bringAllToFront": "Traer todo al frente",
     "help": "Ayuda",
-    "downloaded": "Descarga completa"
+    "downloaded": "Descarga completa",
+    "downloadFailed": "La descarga falló"
   }
 }

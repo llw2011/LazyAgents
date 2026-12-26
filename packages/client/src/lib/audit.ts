@@ -5,7 +5,7 @@ import { approvalTitle, isBranchPush } from "./approval-words";
 import { billingHoldOf } from "./billing";
 import { formatInt, formatShortDate, lowerFirst } from "./format";
 import { COMPUTERS_ROW } from "./roles";
-import { stepLabel, toolWhy } from "./work";
+import { stepLabel, toolWhy, toolWords } from "./work";
 
 /*
  * Configurações › Auditoria in words, for the web and the phone alike: the shortcuts on top, a row's sentence
@@ -70,6 +70,12 @@ export function auditPhrase(t: TFunction, row: AuditRow, locale?: string): strin
   if (row.action === TOOL_CALL) {
     const kind = auditStr(row.details.kind);
     const connector = auditStr(row.details.connector);
+    // Refused or failed, nothing was done: never "Used…" or "Created…".
+    if (notThrough(row)) {
+      if (connector) return t("audit.call.tried", { app: connector });
+      if (kind === "computer") return t("audit.call.triedComputer");
+      return t("audit.call.triedTool", { tool: toolWords(t, row.target.id ?? "", locale) });
+    }
     if (connector) return t(kind === "read" ? "audit.call.consulted" : "audit.call.used", { app: connector });
     if (kind === "computer") return t("audit.call.computer");
     // The chat's words for our own tools ("Criou uma tarefa"); its guesses from a name's prefix ("Leu o
@@ -95,7 +101,7 @@ export function auditPhrase(t: TFunction, row: AuditRow, locale?: string): strin
   }
   const [area = "", rest = ""] = row.action.split(".");
   if (area === "coding") {
-    const what = (["destination_changed", "started", "sent", "stopped"] as const).find((s) => s === rest);
+    const what = (["destination_changed", "started", "sent", "stopped", "merged"] as const).find((s) => s === rest);
     if (what) return t(`coding.audit.${what}`);
   }
   if (area === "approval") {

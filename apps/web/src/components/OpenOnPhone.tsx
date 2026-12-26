@@ -5,7 +5,6 @@ import { connectLink, isLoopback, isTailnet, serverHost, signInLink } from "@age
 import {
   Alert,
   Button,
-  Chip,
   Dialog,
   DialogBody,
   PixelSpinner,
@@ -28,10 +27,10 @@ import { usePhoneStores } from "@/lib/phone-apps";
 /** A new code this long before the one on screen expires, so a scan never meets an expired one. */
 const RENEW_BEFORE_MS = 20_000;
 
-/** Tailscale's app in each phone store. */
+/** Tailscale's app: the App Store, and Tailscale's own page for Android (no Google Play link in LazyAgents). */
 const TAILSCALE_STORES = {
   appStore: "https://apps.apple.com/app/tailscale/id1470499037",
-  googlePlay: "https://play.google.com/store/apps/details?id=com.tailscale.ipn",
+  android: "https://tailscale.com/download/android",
 } as const;
 
 type DeviceTab = "phone" | "computer";
@@ -174,14 +173,14 @@ function PhoneCode({ data, validFor }: { data: PhoneSignIn | undefined; validFor
       {validFor}
       <ol className="machine-pair__steps small">
         <li>
-          {/* Where this server offers no iPhone app yet, the App Store stays there, disabled, with "Soon". */}
+          {/* Where this server offers no iPhone app yet, the App Store stays there, disabled, with "Coming soon". */}
           <span className="phone-code__step">
             <span>{t("openOnPhone.stepApp")}</span>
             <span className="row">
               {!stores.some((s) => s.mark === "apple") && (
                 <Button size="sm" disabled>
                   {t("openOnPhone.appStore")}
-                  <Chip icon="lock">{t("common.soon")}</Chip>
+                  <span className="small muted">{t("common.soon")}</span>
                 </Button>
               )}
               {stores.map((s) => (
@@ -204,8 +203,8 @@ function PhoneCode({ data, validFor }: { data: PhoneSignIn | undefined; validFor
                 {t("openOnPhone.appStore")}
               </a>
               {" · "}
-              <a className="ac-link" href={TAILSCALE_STORES.googlePlay} target="_blank" rel="noreferrer">
-                {t("openOnPhone.googlePlay")}
+              <a className="ac-link" href={TAILSCALE_STORES.android} target="_blank" rel="noreferrer">
+                {t("openOnPhone.android")}
               </a>
             </span>
           </li>

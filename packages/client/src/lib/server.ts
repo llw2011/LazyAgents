@@ -21,6 +21,7 @@ export const helpUrl = (slug: string, locale: string, section?: string, server?:
 /** The app API contract these apps speak; a server serves its `minApi` up to its `api` (`GET /api/instance`). */
 export const APP_API = 1;
 
+
 /**
  * `address` without the slashes it ends with, read from the end. Not by `/\/+$/`: a person types the address, and
  * that pattern reads each run of slashes that doesn't end it again from each of its slashes, quadratic in its length.

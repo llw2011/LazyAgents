@@ -12,11 +12,14 @@ export function LogoMark({
   part,
   sky,
   eyes = true,
+  // `fill`: upstream's body-fills-the-box switch; this mark's tile fills its box already, so it changes nothing.
+  fill: _fill = false,
 }: {
   size: number;
   part?: "tile" | "face" | "dream";
   sky?: SkyPair;
   eyes?: boolean;
+  fill?: boolean;
 }) {
   const id = `logo-${useId().replace(/[^\w-]/g, "")}`;
   const a = MARK.antenna;

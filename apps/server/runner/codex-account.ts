@@ -1,6 +1,7 @@
 import { homedir } from "node:os";
 import { type CursorModelInfo, parseCursorModels } from "@agenteschat/adapters/machine-protocol";
 import { CodexAppClient, codexAtLeast } from "./brain-codex-app";
+import { CODEX_NO_PLUGINS } from "./codex-plugins";
 import { type CodexSignIn, codexAccountOf } from "./codex-sign-in";
 import { codexLaunch } from "./codex-windows";
 import { envValue } from "./executors";
@@ -30,7 +31,7 @@ export async function readCodexAccount(opts: {
   if (!codexAtLeast(opts.version)) return null;
   const env = { ...process.env, ...opts.env };
   const platform = opts.platform ?? process.platform;
-  const launch = codexLaunch(["app-server"], {
+  const launch = codexLaunch(["app-server", ...CODEX_NO_PLUGINS], {
     bin: opts.bin,
     platform,
     pathList: envValue(env, "PATH", platform) ?? "",

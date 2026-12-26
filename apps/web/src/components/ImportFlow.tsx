@@ -31,11 +31,21 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useApi } from "@/api/context";
 import { failedOffline } from "@/chat/offline";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import type { ConnectStart } from "@/components/devices/ConnectDialog";
 import { HelpLink } from "@/components/HelpLink";
 import {
   type ImportFocus,
@@ -46,6 +56,7 @@ import {
 } from "@/components/ImportSheet";
 import { arrivals } from "@/components/lodi-cursor/arrivals";
 import { useOrg } from "@/components/org-context";
+import { SectorChip } from "@/components/SectorSelect";
 import {
   type AgentFile,
   type ImportFile,
@@ -87,12 +98,15 @@ import {
   picksOf,
   todoLine,
 } from "@/lib/import-flow";
+import { lazyDialog } from "@/lib/lazy-dialog";
 import { useLeaveGuard } from "@/lib/leave-guard";
 import { hasFiles } from "@/lib/obsidian";
 import { useTheme } from "@/lib/theme";
 import { useToast } from "@/lib/toast";
 import { saveExport } from "@/lib/workspace-export";
 import "./import-flow.css";
+
+const ConnectDialog = lazyDialog(() => import("@/components/devices/ConnectDialog").then((m) => m.ConnectDialog));
 
 const KIND_ICON: Record<ImportItemKind, IconName> = {
   agent: "agent",
@@ -741,7 +755,16 @@ export function Preview({ flow, orgId, level }: { flow: ImportFlowState; orgId: 
         {IMPORT_KINDS.map((kind) => {
           const rows = items.filter((i) => i.kind === kind).sort((a, b) => RANK[a.action] - RANK[b.action]);
           return rows.length > 0 ? (
-            <Group key={kind} kind={kind} rows={rows} flow={flow} blocked={blocked} index={index} level={sub} />
+            <Group
+              key={kind}
+              kind={kind}
+              rows={rows}
+              flow={flow}
+              blocked={blocked}
+              index={index}
+              orgId={orgId}
+              level={sub}
+            />
           ) : null;
         })}
         <FilesGroup flow={flow} index={index} level={sub} />
@@ -819,6 +842,7 @@ function Group({
   flow,
   blocked,
   index,
+  orgId,
   level,
 }: {
   kind: ImportItemKind;
@@ -826,6 +850,7 @@ function Group({
   flow: ImportFlowState;
   blocked: Map<string, ImportSkipReason>;
   index: Index;
+  orgId: string;
   level: 3 | 4;
 }) {
   const { t } = useTranslation();
@@ -860,6 +885,7 @@ function Group({
             flow={flow}
             reason={item.action === "skip" ? item.reason : blocked.get(itemId(item))}
             index={index}
+            orgId={orgId}
           />
         ))}
       </ul>
@@ -987,6 +1013,7 @@ function Row({
   flow,
   reason,
   index,
+  orgId,
 }: {
   rowId: string;
   item: ImportItemResult;
@@ -994,6 +1021,7 @@ function Row({
   /** Why it won't come: the plan's skip, or something it needs that was unchecked. */
   reason: ImportSkipReason | undefined;
   index: Index;
+  orgId: string;
 }) {
   const { t } = useTranslation();
   const id = itemId(item);
@@ -1107,16 +1135,18 @@ function Row({
       ) : (
         <span className="imp-row__text ac-actrow__text">{text}</span>
       )}
-      {status && (
+      {status ? (
         <Chip id={`${rowId}-status`} icon={status.icon} tone={status.tone} className="imp-row__chip ac-tail">
           {t(`onboarding.import.status.${status.key}`)}
         </Chip>
+      ) : (
+        item.department && <SectorChip orgId={orgId} name={item.department} className="imp-row__chip ac-tail" />
       )}
     </li>
   );
 }
 
-/** Where a to-do is done: Conectores, the team, the Drive or the computers. A secret has no page: the agent asks for it in the chat. */
+/** Where a to-do is done: Conectores, the team, the Drive, or the dialog that connects a computer. A secret has no page: the agent asks for it in the chat. */
 function TodoLink({ kind, orgId }: { kind: BundleTodo["kind"]; orgId: string }) {
   const { t } = useTranslation();
   if (kind === "secret") return null;
@@ -1142,17 +1172,7 @@ function TodoLink({ kind, orgId }: { kind: BundleTodo["kind"]; orgId: string }) 
       </Link>
     );
   }
-  if (kind === "computer") {
-    return (
-      <Link
-        to="/org/$orgId/settings/$section"
-        params={{ orgId, section: "computers" }}
-        className="ac-link imp-todo__link"
-      >
-        {label}
-      </Link>
-    );
-  }
+  if (kind === "computer") return <ConnectComputerTodo label={label} />;
   return (
     <Link
       to="/org/$orgId/settings/$section"
@@ -1161,6 +1181,25 @@ function TodoLink({ kind, orgId }: { kind: BundleTodo["kind"]; orgId: string }) 
     >
       {label}
     </Link>
+  );
+}
+
+/** Connects a computer over the report, which stays under it; nothing for who may not connect one. */
+function ConnectComputerTodo({ label }: { label: string }) {
+  const { org } = useOrg();
+  const [start, setStart] = useState<ConnectStart | null>(null);
+  if (!can(org, "pair_computers")) return null;
+  return (
+    <>
+      <Button variant="link" className="imp-todo__link" onClick={() => setStart({ step: "choose" })}>
+        {label}
+      </Button>
+      {start && (
+        <Suspense fallback={null}>
+          <ConnectDialog start={start} onClose={() => setStart(null)} />
+        </Suspense>
+      )}
+    </>
   );
 }
 

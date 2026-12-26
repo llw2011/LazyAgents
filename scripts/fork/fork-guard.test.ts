@@ -134,6 +134,26 @@ as_root
     expect(load).toContain("write(app, &file)");
   });
 
+  test("no Google Play link in the apps: LazyAgents' Android app is its own APK", () => {
+    const found = Bun.spawnSync(
+      [
+        "git",
+        "grep",
+        "-l",
+        "-I",
+        "-E",
+        "play\\.google\\.com|market://",
+        "--",
+        "apps",
+        "packages",
+        ":!**/test/**",
+        ":!**/*.test.*",
+      ],
+      { cwd: ROOT },
+    );
+    expect(found.stdout.toString().trim()).toBe("");
+  });
+
   test("the removed modules stay removed", () => {
     for (const file of [
       "packages/engine/src/telemetry.ts",

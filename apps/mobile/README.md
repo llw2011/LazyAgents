@@ -46,6 +46,20 @@ One time, in GitHub → Settings → Secrets and variables → Actions:
 
 A preview APK installs over an earlier one only when both were signed with the same key.
 
+### A call's ring without a server
+
+The preview app (never production's, whose build leaves the code out) rings the phone from a link, by the same way in as
+Firebase's push. Open it in the phone's browser, or `adb shell am start -a android.intent.action.VIEW -d '<link>'`:
+
+- `agentesring://start?after=8`: a ring in 8 seconds, time to lock the phone or leave the app. Also `name`,
+  `workspace`, `kind=agent`, `seconds` (how long it rings), and `org` and `call` (the ids of a call going on, which
+  Answer then joins and Decline refuses; made-up ones otherwise).
+- `agentesring://over?after=3`: that ring was answered elsewhere.
+- `agentesring://miss?after=3`: that ring was missed.
+
+**Android build** with `screens` (an emulator run's number) and `rings` in `tours` walks them on the emulator, the phone
+in use and locked, and keeps a picture of each moment (`.github/scripts/android-rings.sh`).
+
 ## iOS on GitHub Actions
 
 Run **iOS build** (Actions → Run workflow): production only, sent to TestFlight (or, with "Send to TestFlight" off,
@@ -140,7 +154,7 @@ Why the API URL must equal the public URL: React Native's WebSocket adds an `Ori
 one the server considers its own.
 
 People can point the app at their own server ("Servidor: agentes.chat · Trocar" on sign-in, a QR code from the web
-app's "Abrir no celular", or an `agenteschat://connect?server=…` link). The app checks `GET /api/instance` first and,
+app's "Abrir no celular", or an `lazyagents://connect?server=…` link). The app checks `GET /api/instance` first and,
 for the same reason, uses the address the server gives there (its `PUBLIC_URL`); when that address doesn't answer from
 the phone, the server is refused with that host in the message. Switching signs out of the previous server. Pushes from
 a self-hosted server reach the app from the stores, on Android and on the iPhone, through agentes.chat's push relay
@@ -152,7 +166,7 @@ that signs it (`src/lib/push.ts`). The server sends with an APNs auth key of the
 `APNS_KEY_ID`, `APNS_TEAM_ID`, and the bundle ids in `APNS_APP_IDS`); the bundle id needs the Push Notifications
 capability, and a build made by your own team is pushed by your own server's key.
 
-Server side (not in this folder): Better Auth's Expo plugin trusts `agenteschat://`; Sign in with Apple needs
+Server side (not in this folder): Better Auth's Expo plugin trusts `lazyagents://`; Sign in with Apple needs
 `APPLE_CLIENT_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, and the native iOS button sends an ID
 token whose audience is the bundle id `chat.agentes.app` (the server's Apple provider must accept it).
 
@@ -188,7 +202,7 @@ describes the data and access checks.
 
 - `app/_layout.tsx`: providers + the session gate (signed out → `app/(auth)`, signed in with an organization →
   `app/(app)`). `app/(auth)`: sign in and sign up (forgot password in place), your server and the QR scanner.
-  `app/connect.tsx`: the `agenteschat://connect` confirmation, in either state. The current server: `src/lib/server.ts`.
+  `app/connect.tsx`: the `lazyagents://connect` confirmation, in either state. The current server: `src/lib/server.ts`.
 - `src/providers`: theme, i18n (`@agenteschat/i18n` + `src/i18n/keys.*.ts` under `mobile.*`), React Query, API
   (`useApi()` from `@agenteschat/client`), session (`useSession`), organization (`useOrg`), realtime
   (`useRealtime` → `{ connection, status }`), push (`usePush().ask()`), fonts.

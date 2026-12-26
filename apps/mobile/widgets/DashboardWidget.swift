@@ -326,7 +326,7 @@ private struct CardView: View {
       .padding(.top, inset)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .privacySensitive()
-      .widgetURL(URL(string: "agenteschat://home-widget/\(card.key)"))
+      .widgetURL(URL(string: "lazyagents://home-widget/\(card.key)"))
     } else {
       VStack(alignment: .leading, spacing: 8) {
         Text(verbatim: "agentes.chat").font(.headline)
@@ -334,7 +334,7 @@ private struct CardView: View {
       }
       .padding(inset)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-      .widgetURL(URL(string: "agenteschat://dashboards"))
+      .widgetURL(URL(string: "lazyagents://dashboards"))
     }
   }
 
@@ -503,7 +503,7 @@ private struct CardView: View {
   /// A custom widget's main button, where the system gives a widget more than one place to tap (ADR 0324 §7): the app
   /// opens the address its card keeps, else the widget.
   @ViewBuilder private func press(_ card: Card) -> some View {
-    if !small, let main = card.button, let url = URL(string: "agenteschat://home-widget/\(card.key)?press=button") {
+    if !small, let main = card.button, let url = URL(string: "lazyagents://home-widget/\(card.key)?press=button") {
       let fill = tones.map { hexColor($0.go) } ?? Color.primary
       let words = tones.map { hexColor($0.goInk) } ?? Color(uiColor: .systemBackground)
       Link(destination: url) {

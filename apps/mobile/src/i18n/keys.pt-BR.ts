@@ -25,6 +25,18 @@ export const mobilePtBR = {
     base: "Esta versão adiciona atualizações assinadas e a busca manual.",
     first: "Primeira atualização: o estado da atualização e as notas estão disponíveis aqui.",
     recovered: "O app usou uma versão salva após um problema na atualização.",
+    progress: "Baixando {{percent}}% ({{done}} de {{total}} MB)",
+    progressPlain: "Baixando {{percent}}%",
+    slow: "A conexão está lenta. O download continua, pode sair desta tela.",
+    readyNamed: "{{revision}} foi baixada e verificada. Reinicie quando quiser.",
+    failedReason: "A atualização não terminou: {{reason}}. Nada mudou, a versão atual continua funcionando.",
+    switching: "Mudando para a nova versão…",
+    switched: "Agora em {{revision}}",
+    rolledBackTitle: "A atualização foi desfeita",
+    rolledBack:
+      "{{revision}} não conseguiu abrir, então o app voltou à versão anterior. Nada se perdeu. Toque para fechar.",
+    atomic:
+      "Ao reiniciar, a nova versão substitui esta de uma vez. Se ela não abrir, o app volta sozinho para esta versão.",
   },
   common: {
     back: "Voltar",
@@ -48,7 +60,7 @@ export const mobilePtBR = {
     social: {
       failed: "Não deu para entrar agora. Tente de novo.",
       /** The browser's sign-in closed without a session (cancelled, or refused there). */
-      unfinished: "O login não terminou. Tente de novo ou use seu email.",
+      unfinished: "O login não terminou. Tente de novo ou use seu e-mail.",
       scanLead:
         "Num computador em que você já entrou, clique no seu nome e escolha Abrir em outro dispositivo\u00a0›\u00a0Celular.",
     },
@@ -208,9 +220,5 @@ export const mobilePtBR = {
   },
   search: {
     placeholder: "Buscar",
-  },
-  picker: {
-    /** A picker's search found none of its options. */
-    none: "Nada com “{{text}}”.",
   },
 } satisfies LocaleStrings;

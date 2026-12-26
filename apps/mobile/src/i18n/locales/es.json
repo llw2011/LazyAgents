@@ -164,9 +164,6 @@
   "search": {
     "placeholder": "Buscar"
   },
-  "picker": {
-    "none": "Nada coincide con “{{text}}”."
-  },
   "updates": {
     "appVersion": "Versión de la app",
     "revision": "Actualización de la app",
@@ -184,6 +181,16 @@
     "disabled": "Las actualizaciones no están activadas en esta versión.",
     "base": "Esta versión añade actualizaciones firmadas y la búsqueda manual.",
     "first": "Primera actualización: aquí puedes ver el estado y las notas de la actualización.",
-    "recovered": "La app se recuperó con una versión guardada tras un problema de actualización."
+    "recovered": "La app se recuperó con una versión guardada tras un problema de actualización.",
+    "progress": "Descargando {{percent}} % ({{done}} de {{total}} MB)",
+    "progressPlain": "Descargando {{percent}} %",
+    "slow": "La conexión es lenta. La descarga sigue, puedes salir de esta pantalla.",
+    "readyNamed": "{{revision}} está descargada y verificada. Reinicia cuando quieras.",
+    "failedReason": "La actualización no terminó: {{reason}}. No cambió nada, tu versión actual sigue funcionando.",
+    "switching": "Cambiando a la nueva versión…",
+    "switched": "Ahora en {{revision}}",
+    "rolledBackTitle": "Se deshizo la actualización",
+    "rolledBack": "{{revision}} no pudo abrirse, así que la app volvió a la versión anterior. No se perdió nada. Toca para cerrar.",
+    "atomic": "Al reiniciar, la nueva versión sustituye a esta de una vez. Si no puede abrirse, la app vuelve sola a esta versión."
   }
 }

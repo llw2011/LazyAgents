@@ -65,7 +65,7 @@ import { BROWSER_WM_CLASS } from "./desktop-look";
 import type { DesktopSessions } from "./desktop-session";
 import { egressProxyChromeArgs } from "./egress-relay";
 import { RunnerError } from "./errors";
-import { processStartedAt } from "./exec";
+import { behindPerson, processStartedAt } from "./exec";
 import {
   type Box,
   HUMAN,
@@ -655,8 +655,18 @@ export const CHROME_ARGS = [
   "--enable-unsafe-swiftshader",
   "--hide-crash-restore-bubble",
 ];
-/** `--screen-info`: without it a headless page's `screen` is 800x600, smaller than its own window. */
-const HEADLESS_ARGS = ["--headless=new", "--window-size=1280,800", "--screen-info={1280x800}"];
+/**
+ * `--screen-info`: without it a headless page's `screen` is 800x600, smaller than its own window. `--mute-audio`: a
+ * headless Chrome still plays its pages' sound on the computer's speakers, and people watch it in pictures only.
+ */
+const HEADLESS_ARGS = ["--headless=new", "--window-size=1280,800", "--screen-info={1280x800}", "--mute-audio"];
+/**
+ * Windows: a Chrome started elevated (a runner running as an administrator, as a scheduled task does) starts itself
+ * again unelevated through Explorer and the first process exits 0 (measured 2026-12-08, Chrome 158): the runner saw
+ * "Chrome closed while starting" while the second one kept the profile. `--do-not-de-elevate` keeps it the process the
+ * runner started. (Lost once in an upstream merge: chrome-windows.test.ts guards it.)
+ */
+const WINDOWS_ARGS = ["--do-not-de-elevate"];
 /**
  * On the agent's desktop: maximized; X11 even when the runner itself runs in a
  * Wayland session. A headed Chrome shows a bar about the automation flag above
@@ -733,6 +743,7 @@ export function chromeLaunchArgs(
     ...CHROME_ARGS,
     ...(headed ? HEADED_ARGS : HEADLESS_ARGS),
     ...secretStoreArgs(platform),
+    ...(platform === "win32" ? WINDOWS_ARGS : []),
     `--remote-debugging-port=${debuggingPort}`,
     `--user-data-dir=${profile}`,
     ...(ua ? [`--user-agent=${ua}`] : []),
@@ -802,6 +813,9 @@ const OLD_START_PAGE_ID = "mbgkclemiokgppkieijlfaoehgdjlhbl";
  * - Downloads go to `downloads` (the agent's `downloads` folder) without
  *   asking where: the runner attaches to this Chrome, so agent-browser's own
  *   `--download-path` doesn't reach it, and Chrome's default is the home's.
+ * - Chrome's offer to translate a page is off: its bubble would cover part of
+ *   the page for people watching the agent's screen. The setting does it, and
+ *   `--disable-features=Translate` doesn't (Chrome 159).
  * - Its last exit reads as clean, so a Chrome the runner had to stop never
  *   starts with Chrome's "Restore pages?" bubble.
  * - Its languages (`intl.accept_languages`, what sites read to pick theirs)
@@ -820,6 +834,7 @@ export function prepareProfile(profile: string, downloads?: string, lang?: strin
     const ntp = isRecord(prefs.NewTabPage) ? prefs.NewTabPage : {};
     const profilePrefs = isRecord(prefs.profile) ? prefs.profile : {};
     const autofill = isRecord(prefs.autofill) ? prefs.autofill : {};
+    const translate = isRecord(prefs.translate) ? prefs.translate : {};
     const next: Record<string, unknown> = {
       ...prefs,
       browser: { ...browser, custom_chrome_frame: true },
@@ -835,6 +850,7 @@ export function prepareProfile(profile: string, downloads?: string, lang?: strin
         exited_cleanly: true,
       },
       autofill: { ...autofill, profile_enabled: false, credit_card_enabled: false },
+      translate: { ...translate, enabled: false },
     };
     if (lang) {
       const intl = isRecord(prefs.intl) ? prefs.intl : {};
@@ -868,9 +884,14 @@ export function acceptLanguages(lang: string) {
  * Before every start: the tabs Chrome saved go (`--restore-last-session` would open them again beside the page it
  * starts on, more of them at each restart), so the agent's browser starts on one page, or on the tabs the runner kept
  * for a computer that restarted or moved (`reopenedTabs`), never on Chrome's own pile. Its cookies stay.
+ * Chrome 159 also writes them in `Sessions_Encrypted`, and opens them from there when `Sessions` is gone.
  */
-export function forgetTabs(profile: string) {
-  return rm(path.join(profile, "Default", "Sessions"), { recursive: true, force: true }).catch(() => undefined);
+export async function forgetTabs(profile: string) {
+  await Promise.all(
+    ["Sessions", "Sessions_Encrypted"].map((folder) =>
+      rm(path.join(profile, "Default", folder), { recursive: true, force: true }).catch(() => undefined),
+    ),
+  );
 }
 
 /** A process asked to stop, then killed when it is still there half a second later. */
@@ -1014,6 +1035,7 @@ export async function launchChrome(
   }
   await rm(portFile, { force: true });
   const child = start(exe, args, { stdio: ["ignore", "ignore", "pipe"], windowsHide: true, ...(env ? { env } : {}) });
+  behindPerson(child);
   let output = "";
   let started = false;
   // Read for as long as Chrome runs, since a full pipe would stall it; only what it says while starting is kept.
@@ -2363,6 +2385,10 @@ export class BrowserManager {
     if (this.infoTimer || !this.opts.infoChanged) return;
     this.infoTimer = setInterval(() => this.noticeInfo(), SWEEP_MS);
     (this.infoTimer as { unref?: () => void }).unref?.();
+  }
+
+  installingChrome() {
+    return this.installer?.installing === true;
   }
 
   /** No Google Chrome on the computer: installed now from Google, unless that failed a moment ago. */

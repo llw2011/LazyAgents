@@ -64,7 +64,8 @@ Public commits group reviewed snapshots. Private history and local reports stay 
 
 Each of these is either a choice the user makes or a third party the feature needs:
 
-- **Help links** for shared features still open `agentes.chat/docs` when clicked. Installation links open this
+- **Help links** for shared features still open `agentes.chat/docs` when clicked on the web and desktop; the phone
+  reads the help pages it ships (Você › Help center). Installation links open this
   fork's guide, available locally even without GitHub. `SELF_HOSTING.md`
   is the one source: every server draws it at `/docs/self-hosting` (public, no sign-in; `apps/server/src/guide.ts`,
   drawn by `packages/ui/src/guide-html.ts`; the file is bundled into the native server and the image like
@@ -133,6 +134,23 @@ merge it yourself. The script prints the conflict strategy: keep this fork's sid
 logo, the `lazyagents` scheme and folders), the updater and OTA files, and the removed relays; take upstream's side
 for features, then run the rename again on any new user-facing "agentes.chat" text (not on the identifiers listed
 below).
+
+#### The record of the fork (rules since 2026-12-25)
+
+What's new on the phone opens with "Fork from upstream": how LazyAgents differs, the upstream features it leaves out
+and why, and every upstream commit not merged yet, grouped by what the next sync does with it, with why and the first
+upstream release that has it. It comes from `scripts/fork/upstream.json`, kept by hand, and `scripts/fork/whats-new.ts`,
+which writes `apps/mobile/src/features/me/fork-changes.json`.
+
+1. Before every sync and every release: `git fetch upstream main` and `bun scripts/fork/whats-new.ts`. It names each
+   upstream commit with no reason yet. Review it and add it to `reviewed` with a reason from `reasons` (a `plan`:
+   merge, change, apk or never, and why in Chinese and English), adding a reason or a `note` where needed. `rules`
+   give a reason by subject (upstream's version bumps, its own CI).
+2. At a sync: set `synced` to the upstream commit merged (sha, tag or label, date), add what the merge removes to
+   `dropped`, and drop the merged commits from `reviewed`.
+3. Add each new fork-only behaviour to `differences`.
+4. Run `bun scripts/fork/whats-new.ts` again and commit the result. `bun test scripts/fork` fails when the app's copy,
+   `synced` or a reason is missing.
 
 #### The words (rules since 2026-11-24)
 

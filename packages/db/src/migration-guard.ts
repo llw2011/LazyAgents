@@ -91,14 +91,21 @@ export const RETIRED_FORK_MIGRATIONS = [
     tag: "0470_codex_account_models",
     hash: "ee9a9827eabb079a009d7a172aa8a78d868ec5b3ad533a8a25ce5bfaf64d6e99",
     createdAt: 1797480000000,
-    redoneBy: "0526_codex_account_models",
+    redoneBy: "0540_codex_account_models",
   },
   // 0.0.1-beta.22: the same column as `0517`, a number upstream then gave to `run_foreign_key_indexes`.
   {
     tag: "0517_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798014406786,
-    redoneBy: "0526_codex_account_models",
+    redoneBy: "0540_codex_account_models",
+  },
+  // 0.0.1-beta.23: the same column as `0517`, numbered `0526`, a number upstream then gave to `agent_mail` (desktop-v0.9.27).
+  {
+    tag: "0526_codex_account_models",
+    hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
+    createdAt: 1798047395144,
+    redoneBy: "0540_codex_account_models",
   },
 ] as const;
 

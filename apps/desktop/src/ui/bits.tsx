@@ -20,6 +20,7 @@ import { hasLightInk } from "@agenteschat/ui/org-logo";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHost, useSnapshot } from "../app";
+import { useFailed } from "./Toast";
 
 /**
  * A command to copy, with Copy turning into Copied. `inline`: a short one inside a line of text, with an icon
@@ -90,11 +91,12 @@ export function HelpLink({
 }) {
   const { i18n } = useTranslation();
   const host = useHost();
+  const failed = useFailed();
   return (
     <button
       type="button"
       className="ac-link ac-link--muted dk-link"
-      onClick={() => void host.openExternal(helpUrl(slug, i18n.language, section, server)).catch(() => {})}
+      onClick={() => void host.openExternal(helpUrl(slug, i18n.language, section, server)).catch(failed)}
     >
       {children}
     </button>

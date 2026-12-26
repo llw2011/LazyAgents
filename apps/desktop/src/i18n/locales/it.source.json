@@ -1,1 +1,35 @@
-{}
+{
+  "tray.appTooOldTitle": {
+    "value": "Update this app to use {{host}}"
+  },
+  "tray.serverTooOldTitle": {
+    "value": "{{host}} needs an update"
+  },
+  "here.otherApp": {
+    "value": "{{folder}} has data from another app. Use it in LazyAgents, or start with a new database."
+  },
+  "here.keepData": {
+    "value": "Use this data"
+  },
+  "prefs.thisMac.phonesSignedOut": {
+    "value": "Sign in to {{server}} in the app to see the phones on this {{device}}."
+  },
+  "prefs.accounts.loadFailed": {
+    "value": "Couldn't load the accounts."
+  },
+  "prefs.updates.autoInstallAway": {
+    "value": "Install updates by itself, when nobody is using the computer"
+  },
+  "prefs.updates.autoInstallAwayDesc": {
+    "value": "The app closes and reopens by itself, never during an agent's work or a call."
+  },
+  "prefs.advanced.loadFailed": {
+    "value": "Couldn't load these limits."
+  },
+  "cover.trying": {
+    "value": "Trying again…"
+  },
+  "menu.downloadFailed": {
+    "value": "Download failed"
+  }
+}

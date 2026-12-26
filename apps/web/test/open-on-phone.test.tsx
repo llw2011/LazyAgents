@@ -16,8 +16,8 @@ afterEach(() => {
 });
 
 const click = (el: Element) => act(async () => fireEvent.click(el));
-/** On this fork: Google Play, and the App Store still to come. */
-const APP_STEP_OWN_SERVER = "Instale o app agentes no celular.App StoreEm breveGoogle Play";
+/** On this fork: no store link (the Android app is its own APK), and the App Store still to come. */
+const APP_STEP_OWN_SERVER = "Instale o app LazyAgents no celular.App StoreEm breve";
 
 /** Configurações › Sua conta → Abrir em outro dispositivo (its Celular tab first). */
 async function openPhoneDialog(state: ReturnType<typeof seedState>) {
@@ -34,7 +34,7 @@ describe("Abrir no celular", () => {
     const dialog = await openPhoneDialog(state);
     expect(state.calls.filter((c) => c.method === "account.phoneSignIn")).toHaveLength(1);
 
-    const qr = within(dialog).getByRole("img", { name: "QR code para entrar no app agentes" });
+    const qr = within(dialog).getByRole("img", { name: "QR code para entrar no app LazyAgents" });
     const expected = encode(connectLink("https://agents.example.org", { token: "tok-1" }), { ecc: "M", border: 2 });
     expect(qr.getAttribute("viewBox")).toBe(`0 0 ${expected.size} ${expected.size}`);
     const modules = qr.querySelector("path")?.getAttribute("d")?.match(/M/g)?.length;
@@ -46,13 +46,9 @@ describe("Abrir no celular", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual([APP_STEP_OWN_SERVER, "Aponte a câmera do celular para o código."]);
-    // Google Play is available; the App Store is marked as coming soon.
+    // No Google Play link; the App Store is marked as coming soon.
     const app = within(dialog).getAllByRole("listitem")[0] as HTMLElement;
-    expect(
-      within(app)
-        .getAllByRole("link")
-        .map((a) => [a.textContent, a.getAttribute("href")]),
-    ).toEqual([["Google Play", "https://play.google.com/store/apps/details?id=chat.agentes.app"]]);
+    expect(within(app).queryAllByRole("link")).toEqual([]);
     expect((within(app).getByRole("button", { name: /App Store/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(dialog.textContent).toContain("Quem escanear este código entra na sua conta.");
   });
@@ -67,21 +63,19 @@ describe("Abrir no celular", () => {
         .map((li) => li.textContent),
     ).toEqual([
       APP_STEP_OWN_SERVER,
-      "Instale o Tailscale no celular e entre com a mesma conta do Tailscale deste servidor. App Store · Google Play",
+      "Instale o Tailscale no celular e entre com a mesma conta do Tailscale deste servidor. App Store · Android",
       "Aponte a câmera do celular para o código.",
     ]);
-    // No iPhone beta outside agentes.chat's own servers: the App Store disabled, Google Play a link.
+    // No iPhone beta: the App Store disabled; no Google Play link, Tailscale for Android from its own page.
     const [app, tailscale] = within(dialog).getAllByRole("listitem") as [HTMLElement, HTMLElement];
     expect(
       within(app)
         .getAllByRole("button")
         .map((b) => [b.textContent, (b as HTMLButtonElement).disabled]),
     ).toEqual([["App StoreEm breve", true]]);
-    expect(within(app).getByRole("link", { name: "Google Play" }).getAttribute("href")).toBe(
-      "https://play.google.com/store/apps/details?id=chat.agentes.app",
-    );
-    expect(within(tailscale).getByRole("link", { name: "Google Play" }).getAttribute("href")).toBe(
-      "https://play.google.com/store/apps/details?id=com.tailscale.ipn",
+    expect(within(app).queryAllByRole("link")).toEqual([]);
+    expect(within(tailscale).getByRole("link", { name: "Android" }).getAttribute("href")).toBe(
+      "https://tailscale.com/download/android",
     );
   });
 
@@ -92,15 +86,15 @@ describe("Abrir no celular", () => {
     await showIn(dialog.app.services, "nl");
     const app = within(dialog).getAllByRole("listitem")[0] as HTMLElement;
     expect(
-      [...within(app).getAllByRole("button"), ...within(app).getAllByRole("link")].map((b) => b.textContent),
-    ).toEqual(["App StoreBinnenkort", "Google Play"]);
+      [...within(app).getAllByRole("button"), ...within(app).queryAllByRole("link")].map((b) => b.textContent),
+    ).toEqual(["App StoreBinnenkort"]);
   });
 
   test("a server only its own computer answers at: how to turn on access, never a QR code that opens nothing", async () => {
     const state = seedState();
     state.phoneServer = "http://127.0.0.1:4310";
     const dialog = await openPhoneDialog(state);
-    expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app agentes" })).toBeNull();
+    expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app LazyAgents" })).toBeNull();
     expect(dialog.textContent).toContain("o celular não chega a ele");
     expect(dialog.textContent).toContain("Acessar pelo celular e pela equipe");
     expect(within(dialog).queryByRole("button", { name: "Abrir Servidor neste Mac" })).toBeNull();
@@ -137,7 +131,7 @@ describe("Abrir no celular", () => {
     await settle(4);
     // Its own sign-in: trading the phone's QR code leaves this one standing.
     expect(state.calls.filter((c) => c.method === "account.phoneSignIn")).toHaveLength(2);
-    expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app agentes" })).toBeNull();
+    expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app LazyAgents" })).toBeNull();
     expect(dialog.textContent).toContain("ABCD-EFGH");
     expect(dialog.textContent).toMatch(/Vale por [23]:\d\d/);
     expect(

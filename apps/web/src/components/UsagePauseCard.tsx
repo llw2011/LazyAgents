@@ -4,6 +4,8 @@ import { ownsAgentAs } from "@agenteschat/client/lib/agent-owner";
 import { managesAgent } from "@agenteschat/client/lib/audience";
 import { errorText } from "@agenteschat/client/lib/errors";
 import { clockAt } from "@agenteschat/client/lib/format";
+import { planOfKind } from "@agenteschat/client/lib/no-ai";
+import { isRightHand } from "@agenteschat/client/lib/right-hand";
 import {
   answerAnywayOpen,
   mayAnswerAnyway,
@@ -21,10 +23,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ButtonHTMLAttributes, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { brainLinkFor, useAgentBrainOpener } from "@/components/agent-brain-opener";
+import { useConnectAi } from "@/components/connect-ai-context";
 import { useOrg } from "@/components/org-context";
 import { RequestDone, RequestOpen } from "@/components/RequestCard";
+import { useStopRoutine } from "@/components/StopRoutineDialog";
 import { SeeUsageQueue, UsageQueueDialog } from "@/components/UsageQueue";
+import { useWhoThinks } from "@/components/who-thinks-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useToast } from "@/lib/toast";
 
@@ -81,33 +85,40 @@ export function DontRunButton({
   may,
   count = 1,
   state,
+  routine,
 }: {
   runId: string | null;
   may: boolean;
   count?: number;
   /** A card that locks its other buttons on it keeps the state itself. */
   state?: ReturnType<typeof useDontRun>;
+  /** The run is this routine's: it asks first, as every stop of one does. */
+  routine?: { title: string | null; agentId: string };
 }) {
   const { t } = useTranslation();
   const own = useDontRun(runId);
   const dontRun = state ?? own;
+  const { askStop, dialog } = useStopRoutine();
   if (!runId) return null;
   return (
-    <TextAction
-      pending={dontRun.pending}
-      disabled={!may}
-      title={t(may ? "usageCard.dontRunHint" : "usageCard.dontRunForbidden")}
-      onClick={dontRun.run}
-    >
-      {count > 1 ? t("usageCard.dontRunThese", { count }) : t("usageCard.dontRun")}
-    </TextAction>
+    <>
+      <TextAction
+        pending={dontRun.pending}
+        disabled={!may}
+        title={t(may ? "usageCard.dontRunHint" : "usageCard.dontRunForbidden")}
+        onClick={routine ? () => askStop({ ...routine, atLimit: true, onStop: dontRun.run }) : dontRun.run}
+      >
+        {count > 1 ? t("usageCard.dontRunThese", { count }) : t("usageCard.dontRun")}
+      </TextAction>
+      {dialog}
+    </>
   );
 }
 
 /**
  * Under an agent's "I'll answer when the plan resets", one waiting pill: the waiting square and who waits until when
  * ("Ada volta às 9:00"), everything else behind its ⋯: the way out for whoever may take it (`usageWaitFix`: another
- * account of its AI, another model, a higher budget), "Ver fila" and "Não rodar". When the plan was last read shows on
+ * account of its AI or another AI it has, another model, a higher budget), "Ver fila" and "Não rodar". When the plan was last read shows on
  * hover.
  */
 export function UsageWaitCancel({ message, wait }: { message: Message; wait: UsageWait }) {
@@ -125,9 +136,8 @@ export function UsageWaitCancel({ message, wait }: { message: Message; wait: Usa
   const now = useNow(60_000);
   const queue = useUsageQueue(org.id, agentId, planLimitNote(message.meta));
   const [queueOpen, setQueueOpen] = useState(false);
-  // At a plan's limit, one more account of its AI, signed in from its "Who thinks" opened in place.
-  const brain = agent?.brain;
-  const openBrain = useAgentBrainOpener();
+  const connect = useConnectAi();
+  const thinks = useWhoThinks();
   const navigate = useNavigate();
   const sentence = usageWaitTitle(
     t,
@@ -137,27 +147,24 @@ export function UsageWaitCancel({ message, wait }: { message: Message; wait: Usa
     agent?.name ?? t("channel.unknownAgent"),
     new Date(now),
   );
+  // At a plan's limit, one more AI for it, on that plan's sign-in when it is Claude's or ChatGPT's.
+  const brain = agent?.brain;
+  const plan = !brain?.provider && (brain?.kind === "claude_code" || brain?.kind === "codex") ? brain.kind : null;
+  const addAi = connect && agent && !isRightHand(agent);
   const onFix = !fix
     ? null
     : fix === "addAccount"
-      ? openBrain(
-          agentId || undefined,
-          brainLinkFor(
-            brain?.provider
-              ? undefined
-              : brain?.kind === "claude_code"
-                ? "claude"
-                : brain?.kind === "codex"
-                  ? "chatgpt"
-                  : undefined,
-          ),
-        )
-      : () =>
-          void navigate({
-            to: "/org/$orgId/agents/$agentId",
-            params: { orgId: org.id, agentId },
-            search: { tab: "settings", sec: fix === "raiseBudget" ? "budget" : "brain" },
-          });
+      ? addAi
+        ? () => connect.open({ account: true, agentIds: [agentId], ...(plan ? { start: planOfKind(plan) } : {}) })
+        : null
+      : fix === "changeModel"
+        ? () => thinks?.open(agentId)
+        : () =>
+            void navigate({
+              to: "/org/$orgId/agents/$agentId",
+              params: { orgId: org.id, agentId },
+              search: { tab: "settings", sec: "budget" },
+            });
   return (
     <>
       <RequestOpen
@@ -168,6 +175,9 @@ export function UsageWaitCancel({ message, wait }: { message: Message; wait: Usa
         menu={
           <>
             {fix && onFix && <MenuItem onSelect={onFix}>{t(`usageCard.${fix}`)}</MenuItem>}
+            {fix === "addAccount" && thinks && (
+              <MenuItem onSelect={() => thinks.open(agentId)}>{t("usageCard.chooseBrain")}</MenuItem>
+            )}
             {agentId && <MenuItem onSelect={() => setQueueOpen(true)}>{t("queue.see")}</MenuItem>}
             {may && wait.runId && (
               <MenuItem disabled={dontRun.pending} onSelect={() => void dontRun.run()}>

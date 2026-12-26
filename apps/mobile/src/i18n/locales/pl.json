@@ -166,9 +166,6 @@
   "search": {
     "placeholder": "Szukaj"
   },
-  "picker": {
-    "none": "Nic nie pasuje do „{{text}}”."
-  },
   "updates": {
     "appVersion": "Wersja aplikacji",
     "revision": "Aktualizacja aplikacji",
@@ -186,6 +183,16 @@
     "disabled": "Aktualizacje nie są włączone w tej wersji.",
     "base": "Ta wersja dodaje podpisane aktualizacje i ręczne sprawdzanie.",
     "first": "Pierwsza aktualizacja: tutaj można sprawdzić jej stan i opis zmian.",
-    "recovered": "Po problemie z aktualizacją aplikacja użyła zapisanej wersji."
+    "recovered": "Po problemie z aktualizacją aplikacja użyła zapisanej wersji.",
+    "progress": "Pobieranie {{percent}}% ({{done}} z {{total}} MB)",
+    "progressPlain": "Pobieranie {{percent}}%",
+    "slow": "Połączenie jest wolne. Pobieranie trwa, możesz opuścić tę stronę.",
+    "readyNamed": "{{revision}} jest pobrana i sprawdzona. Uruchom ponownie, kiedy chcesz.",
+    "failedReason": "Aktualizacja się nie zakończyła: {{reason}}. Nic się nie zmieniło, obecna wersja działa dalej.",
+    "switching": "Przełączanie na nową wersję…",
+    "switched": "Teraz {{revision}}",
+    "rolledBackTitle": "Aktualizacja została cofnięta",
+    "rolledBack": "Nie udało się uruchomić {{revision}}, więc aplikacja wróciła do poprzedniej wersji. Nic nie zginęło. Dotknij, aby zamknąć.",
+    "atomic": "Przy ponownym uruchomieniu nowa wersja zastępuje tę w jednym kroku. Jeśli się nie uruchomi, aplikacja sama wróci do tej wersji."
   }
 }

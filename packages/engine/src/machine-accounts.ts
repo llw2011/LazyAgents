@@ -95,7 +95,7 @@ import {
 
 export * from "./ai-accounts/name";
 
-import { accountDisplayName, defaultAccountLabel, isDefaultAccountLabel } from "./ai-accounts/name";
+import { accountDisplayName, defaultAccountLabel, isNamedAccount } from "./ai-accounts/name";
 import { accountPersonOf, accountServesSql, loginPermissions, managesAccount } from "./ai-accounts/serves";
 import { type AudienceFields, audienceOf } from "./audience";
 import { recordAudit } from "./audit";
@@ -164,7 +164,7 @@ export interface MachineAccountView {
   /** Codex: null means no fresh listing for this login. The computer's own list belongs to another sign-in. */
   codexModelIds?: string[] | null;
   label: string;
-  /** Its owner gave it its name (`isDefaultAccountLabel`): else the apps show it by its email. */
+  /** Its owner gave it its name (`isNamedAccount`): else the apps show it by its email. */
   named: boolean;
   /** Its owner's eyes only. */
   email: string | null;
@@ -353,7 +353,7 @@ function accountView(
       ? { codexModelIds: row.status === "active" ? (parseCodexListing(row.codexModels)?.ids ?? null) : null }
       : {}),
     label: row.label,
-    named: !isDefaultAccountLabel(kindOf(row), row.label, row.provider),
+    named: isNamedAccount(row),
     email: mine ? row.email : null,
     plan: row.plan,
     status: statusOf(row.status),
@@ -1031,6 +1031,7 @@ async function settleAccount(
         keyHint,
         ...state,
         label,
+        named: sibling?.named ?? false,
         ...(sibling ? loginPermissions(sibling) : {}),
         shared,
         ...usage,
@@ -1220,6 +1221,7 @@ export async function syncMachineAccounts(
           .values({
             ...candidate,
             label: same?.label ?? defaultAccountLabel(a.kind, await takenLabels(tx, orgId, owner, a.id), provider),
+            named: same?.named ?? false,
             ...(same ? loginPermissions(same) : {}),
             email: a.email ?? null,
             plan: a.plan ?? null,
@@ -2539,11 +2541,11 @@ export async function renameMachineAccount(
     throw new ForbiddenError("Only whoever manages this account can rename it", "account.not_owner");
   }
   const logins = await sameLogins(deps.db, account);
-  const renamed = logins.filter((r) => r.label !== label);
+  const renamed = logins.filter((r) => r.label !== label || !r.named);
   if (renamed.length === 0) return accountViewOf(deps.db, orgId, account, userId);
   await deps.db
     .update(machineAccounts)
-    .set({ label, updatedAt: new Date() })
+    .set({ label, named: true, updatedAt: new Date() })
     .where(
       and(
         eq(machineAccounts.orgId, orgId),
@@ -2563,7 +2565,7 @@ export async function renameMachineAccount(
     });
   }
   await publishAccountsChanged(deps.pubsub, orgId, machine.id);
-  return accountViewOf(deps.db, orgId, { ...account, label }, userId);
+  return accountViewOf(deps.db, orgId, { ...account, label, named: true }, userId);
 }
 
 /**

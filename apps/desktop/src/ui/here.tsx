@@ -11,7 +11,7 @@ import { useHost } from "../app";
 import { addressWords, REASON_TEXT, type ReachStage, type ServeProblem, tailscaleFrom } from "../control/local-server";
 import type { ServerKind } from "../control/server";
 import { CommandCopy, MenuRow } from "./bits";
-import { useToast } from "./Toast";
+import { useFailed, useToast } from "./Toast";
 import { TAILSCALE_MARK } from "./tailscale-mark";
 
 /** Connecting Tailscale where it has no app or icon of its own to open (Linux, a Mac with only its command line). */
@@ -61,6 +61,7 @@ const STAGE_TEXT: Record<ReachStage["stage"], string> = {
 export function ReachProgress({ stage }: { stage: ReachStage }) {
   const { t } = useTranslation();
   const host = useHost();
+  const failed = useFailed();
   const waits = stage.stage === "approve";
   return (
     <span className="dk-reach-stage" aria-live="polite">
@@ -70,10 +71,10 @@ export function ReachProgress({ stage }: { stage: ReachStage }) {
       </span>
       {waits && (
         <span className="dk-reach-stage__acts">
-          <Button size="sm" variant="primary" onClick={() => void host.openTailscale("https").catch(() => {})}>
+          <Button size="sm" variant="primary" onClick={() => void host.openTailscale("https").catch(failed)}>
             {t("desktop.here.approveOpen")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => void host.stopLocalReach().catch(() => {})}>
+          <Button size="sm" variant="ghost" onClick={() => void host.stopLocalReach().catch(failed)}>
             {t("desktop.here.approveStop")}
           </Button>
         </span>
@@ -100,6 +101,7 @@ export function ReachProblem({
 }) {
   const { t } = useTranslation();
   const host = useHost();
+  const failed = useFailed();
   const address = problem.reason === "address" ? addressWords(problem.why, problem.status, port) : null;
   const reason = t(REASON_TEXT[problem.reason]);
   const connectFrom =
@@ -130,7 +132,7 @@ export function ReachProblem({
             <button
               type="button"
               className="ac-link dk-link"
-              onClick={() => void host.openTailscale("app").catch(() => {})}
+              onClick={() => void host.openTailscale("app").catch(failed)}
             >
               {t("desktop.here.openTailscale")}
             </button>
@@ -142,7 +144,7 @@ export function ReachProblem({
             <button
               type="button"
               className="ac-link dk-link"
-              onClick={() => void host.openTailscale("https").catch(() => {})}
+              onClick={() => void host.openTailscale("https").catch(failed)}
             >
               {t("desktop.here.turnOn")}
             </button>
@@ -168,16 +170,10 @@ export function ReachProblem({
 
 /**
  * Copies what the app knows about the server here (versions, its state, the setup's steps, the end of its log): a
- * button, a link on the line of the problem it describes, a row of the popover's own menu (`menu`) or an item of the
+ * link on the line of the problem it describes, a row of the popover's own menu (`menu`) or an item of the
  * kit's ⋯ menu (`item`).
  */
-export function CopyDetails({
-  as = "button",
-  size = "sm",
-}: {
-  as?: "button" | "link" | "menu" | "item";
-  size?: "sm" | "md";
-}) {
+export function CopyDetails({ as }: { as: "link" | "menu" | "item" }) {
   const { t } = useTranslation();
   const host = useHost();
   const toast = useToast();
@@ -199,14 +195,10 @@ export function CopyDetails({
         {t("desktop.here.copyDetails")}
       </MenuRow>
     );
-  return as === "link" ? (
+  return (
     <button type="button" className="ac-link dk-link" onClick={copy}>
       {t("desktop.here.copyDetails")}
     </button>
-  ) : (
-    <Button size={size} icon="copy" onClick={copy}>
-      {t("desktop.here.copyDetails")}
-    </Button>
   );
 }
 
@@ -217,6 +209,7 @@ export function HereHelp() {
   const { t } = useTranslation();
   const host = useHost();
   const toast = useToast();
+  const failed = useFailed();
   const copy = () =>
     void host
       .localDiagnostics()
@@ -234,7 +227,7 @@ export function HereHelp() {
               variant="link"
               wrap
               className="dk-link"
-              onClick={() => void host.openExternal(ISSUES_URL).catch(() => {})}
+              onClick={() => void host.openExternal(ISSUES_URL).catch(failed)}
             />
           ),
         }}

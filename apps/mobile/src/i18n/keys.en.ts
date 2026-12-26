@@ -21,6 +21,18 @@ export const mobileEn = {
     base: "This version adds signed app updates and a manual update check.",
     first: "First app update: the update status and release notes are now available here.",
     recovered: "The app recovered using a saved version after an update problem.",
+    progress: "Downloading {{percent}}% ({{done}} of {{total}} MB)",
+    progressPlain: "Downloading {{percent}}%",
+    slow: "The connection is slow. Still downloading, you can leave this page.",
+    readyNamed: "{{revision}} is downloaded and verified. Restart when you are ready.",
+    failedReason: "The update did not finish: {{reason}}. Nothing changed, your current version keeps working.",
+    switching: "Switching to the new version…",
+    switched: "Now on {{revision}}",
+    rolledBackTitle: "The update was rolled back",
+    rolledBack:
+      "{{revision}} could not start, so the app went back to the version before. Nothing was lost. Tap to dismiss.",
+    atomic:
+      "At the restart the new version replaces this one in one step. If it can't start, the app goes back to this version by itself.",
   },
   common: {
     back: "Back",
@@ -206,10 +218,6 @@ export const mobileEn = {
   },
   search: {
     placeholder: "Search",
-  },
-  picker: {
-    /** A picker's search found none of its options. */
-    none: "Nothing matches “{{text}}”.",
   },
 };
 
