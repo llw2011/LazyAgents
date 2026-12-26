@@ -1218,7 +1218,6 @@ pub fn run() {
             }
             // Every server's workspaces, for the site's menu and Preferences (ADR 0154).
             workspaces::start(&handle);
-            main_window::stop_from_notices(&handle);
             deep_link::setup(&handle);
             // The main window is made BEFORE sidecar runners and background loops start so the site begins loading on
             // frame 0: shown when opened by hand, hidden when started at login (the popover, the tray).
