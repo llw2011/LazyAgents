@@ -11,75 +11,103 @@ import {
   releaseHeading,
 } from "@agenteschat/client/lib/local-help";
 import { type HelpBlock, helpDocument, helpInline, isHelpSlug } from "@agenteschat/i18n/help";
-import { Logo } from "@agenteschat/ui";
-import { Link, notFound } from "@tanstack/react-router";
-import { Fragment, type ReactNode } from "react";
+import { Button, Logo } from "@agenteschat/ui";
+import { Link, notFound, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createContext, Fragment, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { useDocumentTitle } from "@/lib/desktop";
+import { type HelpPlace, placeHref } from "@/lib/help-dialog";
 import "./help.css";
 
 /**
- * The Help center and What's new, read in the app (`/help`, `/help/<page>`, `/whats-new`, `/whats-new/<part>`): public
- * pages, so a link from the desktop app or a shared one opens them signed out. They hold the help pages the app ships
- * (`packages/i18n/src/help`) and this fork's own changes (`packages/client/src/lib/fork-changes.json`): no site opens.
- * The phone's twin is `apps/mobile/src/features/me/HelpPages.tsx`.
+ * The Help center and What's new, read in the app. One body per place (`HelpPlaceBody`), in two frames: the dialog
+ * over the page the person is on (`HelpDialogHost`), and the public pages `/help`, `/help/<page>`, `/whats-new` and
+ * `/whats-new/<part>` (a link from the desktop app, an agent or an email lands there, signed out too). They hold the
+ * help pages the app ships (`packages/i18n/src/help`) and this fork's own changes
+ * (`packages/client/src/lib/fork-changes.json`): no site opens. The phone's twin is
+ * `apps/mobile/src/features/me/HelpPages.tsx`.
  */
-function Frame({ title, back, children }: { title: string; back?: ReactNode; children: ReactNode }) {
-  const { t } = useTranslation();
-  useDocumentTitle(`${title} · LazyAgents`);
-  return (
-    <div className="help">
-      <header className="help__bar">
-        <Link to="/" aria-label={t("legal.home")}>
-          <Logo size={24} />
-        </Link>
-        {back}
-      </header>
-      <main className="page page--narrow">
-        <h1 className="page-title">{title}</h1>
+
+/** Inside the dialog: a link to another place moves the dialog there. Outside it, a link is the router's. */
+const GoTo = createContext<((place: HelpPlace) => void) | null>(null);
+export const HelpGoTo = GoTo.Provider;
+
+function PlaceLink({ to, className, children }: { to: HelpPlace; className?: string; children: ReactNode }) {
+  const go = useContext(GoTo);
+  if (go)
+    return (
+      <a
+        href={placeHref(to)}
+        className={className}
+        onClick={(e) => {
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          go(to);
+        }}
+      >
         {children}
-      </main>
-    </div>
-  );
+      </a>
+    );
+  switch (to.kind) {
+    case "index":
+      return (
+        <Link to="/help" className={className}>
+          {children}
+        </Link>
+      );
+    case "doc":
+      return (
+        <Link to="/help/$slug" params={{ slug: to.slug }} hash={to.section} className={className}>
+          {children}
+        </Link>
+      );
+    case "news":
+      return (
+        <Link to="/whats-new" className={className}>
+          {children}
+        </Link>
+      );
+    case "part":
+      return (
+        <Link to="/whats-new/$part" params={{ part: to.part }} className={className}>
+          {children}
+        </Link>
+      );
+  }
 }
 
-const BackToCenter = () => {
-  const { t } = useTranslation();
-  return (
-    <Link to="/help" className="help__back">
-      {t("help.center")}
-    </Link>
-  );
+const PART_LABEL: Record<ForkPart, keyof ForkChanges["fork"]["labels"]> = {
+  differences: "differences",
+  dropped: "dropped",
+  "not-merged": "notMerged",
 };
 
-const BackToNews = () => {
-  const { t } = useTranslation();
-  return (
-    <Link to="/whats-new" className="help__back">
-      {t("help.whatsNew")}
-    </Link>
-  );
-};
+/** What a place is called: the dialog's title and the page's heading. */
+export function usePlaceTitle(place: HelpPlace, changes: ForkChanges = FORK_CHANGES): string {
+  const { t, i18n } = useTranslation();
+  if (place.kind === "index") return t("help.center");
+  if (place.kind === "news") return t("help.whatsNew");
+  if (place.kind === "doc") return helpDocument(place.slug, i18n.language).title;
+  return forkWords(changes.fork.labels[PART_LABEL[place.part]], i18n.language);
+}
 
 /** Help center: the help pages the app ships, in the app's language (English where a page has no translation). */
-export function HelpIndexPage() {
-  const { t, i18n } = useTranslation();
+function IndexBody() {
+  const { i18n } = useTranslation();
   return (
-    <Frame title={t("help.center")}>
-      <ul className="help__list">
-        {LOCAL_HELP_PAGES.map((slug) => {
-          const doc = helpDocument(slug, i18n.language);
-          return (
-            <li key={slug}>
-              <Link to="/help/$slug" params={{ slug }} className="help__item">
-                <span className="help__item-title">{doc.title}</span>
-                <span className="help__item-sub">{doc.summary}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </Frame>
+    <ul className="help__list">
+      {LOCAL_HELP_PAGES.map((slug) => {
+        const doc = helpDocument(slug, i18n.language);
+        return (
+          <li key={slug}>
+            <PlaceLink to={{ kind: "doc", slug }} className="help__item">
+              <span className="help__item-title">{doc.title}</span>
+              <span className="help__item-sub">{doc.summary}</span>
+            </PlaceLink>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -95,9 +123,9 @@ function Inline({ line }: { line: string }) {
           const to = helpLinkTarget(part.href);
           if (to.kind === "page")
             return (
-              <Link key={key} to="/help/$slug" params={{ slug: to.slug }} hash={to.section} className="ac-link">
+              <PlaceLink key={key} to={{ kind: "doc", slug: to.slug, section: to.section }} className="ac-link">
                 {part.text}
-              </Link>
+              </PlaceLink>
             );
           if (to.kind === "web")
             return (
@@ -137,12 +165,12 @@ function Block({ block }: { block: HelpBlock }) {
 }
 
 /** A help page, read in the app. */
-export function HelpDocPage({ slug }: { slug: string }) {
+function DocBody({ slug }: { slug: string }) {
   const { i18n } = useTranslation();
   if (!isHelpSlug(slug)) throw notFound();
   const doc = helpDocument(slug, i18n.language);
   return (
-    <Frame title={doc.title} back={<BackToCenter />}>
+    <>
       <p className="page-sub">
         <Inline line={doc.summary} />
       </p>
@@ -156,23 +184,17 @@ export function HelpDocPage({ slug }: { slug: string }) {
           </Fragment>
         ))}
       </article>
-    </Frame>
+    </>
   );
 }
-
-const PART_LABEL: Record<ForkPart, keyof ForkChanges["fork"]["labels"]> = {
-  differences: "differences",
-  dropped: "dropped",
-  "not-merged": "notMerged",
-};
 
 /**
  * What's new: first how this fork parts from upstream (`scripts/fork/upstream.json`), then its own releases, newest
  * first, and the changes each brought, from its history (`scripts/fork/whats-new.ts`). Chinese where the app is
  * Chinese, English in every other language (the fork's own words have no more).
  */
-export function WhatsNewPage({ changes = FORK_CHANGES }: { changes?: ForkChanges }) {
-  const { t, i18n } = useTranslation();
+function NewsBody({ changes }: { changes: ForkChanges }) {
+  const { i18n } = useTranslation();
   const fork = changes.fork;
   const say = (w: { zh: string; en: string }) => forkWords(w, i18n.language);
   const count: Record<ForkPart, number> = {
@@ -181,16 +203,16 @@ export function WhatsNewPage({ changes = FORK_CHANGES }: { changes?: ForkChanges
     "not-merged": fork.notMerged.length,
   };
   return (
-    <Frame title={t("help.whatsNew")} back={<BackToCenter />}>
+    <>
       <section className="help__group">
         <h2>{say(fork.labels.section)}</h2>
         <ul className="help__list">
           {FORK_PARTS.map((part) => (
             <li key={part}>
-              <Link to="/whats-new/$part" params={{ part }} className="help__item">
+              <PlaceLink to={{ kind: "part", part }} className="help__item">
                 <span className="help__item-title">{say(fork.labels[PART_LABEL[part]])}</span>
                 <span className="help__item-sub">{count[part]}</span>
-              </Link>
+              </PlaceLink>
             </li>
           ))}
         </ul>
@@ -212,37 +234,34 @@ export function WhatsNewPage({ changes = FORK_CHANGES }: { changes?: ForkChanges
           {release.note ? <p className="help__meta">{release.note}</p> : null}
         </section>
       ))}
-    </Frame>
+    </>
   );
 }
 
 /** One part of "Fork from upstream": how it differs, what it leaves out and why, or the commits not merged. */
-export function ForkPartPage({ part, changes = FORK_CHANGES }: { part: string; changes?: ForkChanges }) {
+function PartBody({ part, changes }: { part: string; changes: ForkChanges }) {
   const { i18n } = useTranslation();
   const fork = changes.fork;
   const say = (w: { zh: string; en: string }) => forkWords(w, i18n.language);
   if (!isForkPart(part)) throw notFound();
-  const title = say(fork.labels[PART_LABEL[part]]);
   if (part === "differences" || part === "dropped") {
     const rows =
       part === "differences"
         ? fork.differences.map((d) => ({ key: d.title.en, head: say(d.title), text: say(d.text) }))
         : fork.dropped.map((d) => ({ key: d.what.en, head: say(d.what), text: say(d.why) }));
     return (
-      <Frame title={title} back={<BackToNews />}>
-        <article className="md help__doc">
-          {rows.map((row) => (
-            <Fragment key={row.key}>
-              <h2>{row.head}</h2>
-              <p>{row.text}</p>
-            </Fragment>
-          ))}
-        </article>
-      </Frame>
+      <article className="md help__doc">
+        {rows.map((row) => (
+          <Fragment key={row.key}>
+            <h2>{row.head}</h2>
+            <p>{row.text}</p>
+          </Fragment>
+        ))}
+      </article>
     );
   }
   return (
-    <Frame title={title} back={<BackToNews />}>
+    <>
       <p className="page-sub">{say(fork.labels.notMergedNote)}</p>
       <p className="help__meta">
         {`${say(fork.labels.synced)}: ${fork.synced.label} (${fork.synced.sha})`}
@@ -266,6 +285,72 @@ export function ForkPartPage({ part, changes = FORK_CHANGES }: { part: string; c
           </ul>
         </section>
       ))}
-    </Frame>
+    </>
   );
+}
+
+/** What a place shows, under its title: the one body both frames draw. */
+export function HelpPlaceBody({ place, changes = FORK_CHANGES }: { place: HelpPlace; changes?: ForkChanges }) {
+  switch (place.kind) {
+    case "index":
+      return <IndexBody />;
+    case "doc":
+      return <DocBody slug={place.slug} />;
+    case "news":
+      return <NewsBody changes={changes} />;
+    case "part":
+      return <PartBody part={place.part} changes={changes} />;
+  }
+}
+
+/** The page's frame: Back and the logo on top, then one reading column. */
+function Frame({ place, changes, back }: { place: HelpPlace; changes?: ForkChanges; back?: HelpPlace }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const canGoBack = useCanGoBack();
+  const title = usePlaceTitle(place, changes);
+  useDocumentTitle(`${title} · LazyAgents`);
+  return (
+    <div className="help">
+      <header className="help__bar">
+        <span className="help__bar-start">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => (canGoBack ? router.history.back() : void router.navigate({ to: "/" }))}
+          >
+            {t("common.back")}
+          </Button>
+          <Link to="/" aria-label={t("legal.home")}>
+            <Logo size={24} />
+          </Link>
+        </span>
+        {back && (
+          <PlaceLink to={back} className="help__back">
+            {back.kind === "index" ? t("help.center") : t("help.whatsNew")}
+          </PlaceLink>
+        )}
+      </header>
+      <main className="page page--narrow">
+        <h1 className="page-title">{title}</h1>
+        <HelpPlaceBody place={place} changes={changes} />
+      </main>
+    </div>
+  );
+}
+
+export const HelpIndexPage = () => <Frame place={{ kind: "index" }} />;
+
+export function HelpDocPage({ slug }: { slug: string }) {
+  if (!isHelpSlug(slug)) throw notFound();
+  return <Frame place={{ kind: "doc", slug }} back={{ kind: "index" }} />;
+}
+
+export const WhatsNewPage = ({ changes = FORK_CHANGES }: { changes?: ForkChanges }) => (
+  <Frame place={{ kind: "news" }} changes={changes} back={{ kind: "index" }} />
+);
+
+export function ForkPartPage({ part, changes = FORK_CHANGES }: { part: string; changes?: ForkChanges }) {
+  if (!isForkPart(part)) throw notFound();
+  return <Frame place={{ kind: "part", part }} changes={changes} back={{ kind: "news" }} />;
 }

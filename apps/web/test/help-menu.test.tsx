@@ -75,7 +75,7 @@ describe("Help in a team's workspace", () => {
     expect(itemsOf(await openHelp())).toEqual(["Central de ajuda", "Novidades"]);
   });
 
-  test("Central de ajuda and Novidades open this app's own pages, never a site", async () => {
+  test("Central de ajuda and Novidades open the Help dialog over the page, never a site", async () => {
     const open: unknown[][] = [];
     const real = window.open;
     restoreOpen = () => {
@@ -85,17 +85,15 @@ describe("Help in a team's workspace", () => {
       open.push(args);
       return null;
     }) as typeof window.open;
-    const { router } = await go();
-    await act(async () =>
-      fireEvent.click(within(await openHelp()).getByRole("menuitem", { name: "Central de ajuda" })),
-    );
-    await settle(4);
-    expect(router.state.location.pathname).toBe("/help");
-    cleanup();
-    const next = await go();
-    await act(async () => fireEvent.click(within(await openHelp()).getByRole("menuitem", { name: "Novidades" })));
-    await settle(4);
-    expect(next.router.state.location.pathname).toBe("/whats-new");
+    for (const name of ["Central de ajuda", "Novidades"]) {
+      const { router } = await go();
+      const path = router.state.location.pathname;
+      await act(async () => fireEvent.click(within(await openHelp()).getByRole("menuitem", { name })));
+      await settle(4);
+      expect(router.state.location.pathname).toBe(path);
+      expect(screen().getByRole("dialog", { name })).toBeTruthy();
+      cleanup();
+    }
     expect(open).toEqual([]);
   });
 

@@ -24,7 +24,7 @@ export function LogoMark({
   const id = `logo-${useId().replace(/[^\w-]/g, "")}`;
   const a = MARK.antenna;
   return (
-    <Svg width={size} height={size} viewBox="0 0 1024 1024" accessibilityElementsHidden importantForAccessibility="no">
+    <Svg width={size} height={size} viewBox="0 0 1024 1024" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Defs>
         <LinearGradient id={`${id}-tile`} x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor={sky?.[0] ?? MARK_COLORS.tileTop} />

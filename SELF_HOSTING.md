@@ -809,7 +809,8 @@ nothing to configure: Settings → Apps de IA shows the address and the steps fo
 - **Proxies**: the compose file's Caddy needs nothing more (answers are JSON, never streamed) and caps `/mcp`
   bodies at 16 MB (the server takes files only from a signed-in connection). With nginx, add the `location ~ ^/mcp/?$` block shown above. Behind Cloudflare, never challenge
   `/mcp`, `/.well-known/oauth-protected-resource*`, `/.well-known/oauth-authorization-server`,
-  `/.well-known/openid-configuration` and `/api/oauth/*` (a WAF skip rule: no Bot Fight Mode, no managed
+  `/.well-known/openid-configuration`, `/api/app-files` (files an app sends from a computer, up to 95 MB) and
+  `/api/oauth/*` (a WAF skip rule: no Bot Fight Mode, no managed
   challenge, no rate limits there). On the free plan, which can't skip Bot Fight Mode per path, allow Claude's
   connector addresses (`160.79.104.0/21`) and ChatGPT's published ones with an IP Access rule.
 
@@ -1300,12 +1301,18 @@ from the checkout and does not fetch a replacement or run the upstream npm packa
 their base images and dependencies. The optional prerequisite installer downloads the pinned Bun and, after
 confirmation, Docker prerequisites. The instance itself downloads nothing from LazyAgents.
 
-**Help pages.** Installation and workspace-computer links open this fork's `SELF_HOSTING.md` on GitHub,
-which requires repository access. Other help links open the public upstream docs at
-`https://agentes.chat/docs`, in the reader's language (`/pt/docs`, `/zh/docs`, `/fr/docs`…), the same pages for
-every server. They open in a new tab with no referrer and carry only the page, the language and the section, never
-your server's address. An old link to `/help/<page>` on your server answers 301 to that page on the docs site
-(`?lang=`, else the browser's language, else English), and the browser keeps the `#section`.
+**Model prices.** Every hour the instance reads two public price lists, models.dev's
+(`https://models.dev/api.json`) and LiteLLM's (on `raw.githubusercontent.com`), with no key and nothing about your
+server but its IP. A model newer than your version then runs on the server's own keys once two of the lists (these two
+and OpenRouter's) give it exactly the same prices, and its usage is recorded at those prices; the agreed prices are kept
+in the database, so every replica and restart uses them. When a list later gives another price and no two agree, the
+model is refused on the server's keys again until two do. A list that is down changes nothing: a model no two lists
+priced is refused on the server's keys, as without the lists. `MODEL_FEEDS=off` stops the reads: only the models your
+version knows run on the server's keys.
+
+**Help pages.** The app's help links and What's new open this server's own pages (`/help/<page>`, `/whats-new`),
+read in the app; the installation and workspace-computer links open this server's own guide (`/docs/self-hosting`).
+No help link goes to another site.
 
 An agents' computer, this server's own included, downloads Bun from GitHub when it is set up, and, on
 Linux, the packages agents' screens need from the system's own package sources; a Linux server set up
@@ -1322,7 +1329,7 @@ party only when you turn that service on:
 | OpenRouter | An organization's key | What the other model providers receive, passed on by OpenRouter to the model's own provider (the organization's OpenRouter privacy settings decide which may keep it). While a workspace has an OpenRouter key, the server also reads OpenRouter's public model list, with no key: about once an hour, and up to once a minute while agents' runs ask for a model the list lacks. |
 | OpenCode | Always on | Nothing of yours: the server reads OpenCode Go's public model list, with no key, at boot and about once an hour, so that plan's model picker stays current. If the list is out of reach, the picker uses the list built into this version. |
 | Coding CLIs' vendors | On by default (`CLI_RELEASES`). `CLI_RELEASES=off` in `.env` stops every one of these reads | Nothing of yours: about once an hour, even with no computer connected, the server reads each coding CLI's newest release the way its own installer does, with no key, so connected computers get new versions without a server update (ADR 0327): `api.github.com` (Codex, OpenCode), `downloads.claude.ai` (Claude Code), `cursor.com` and `downloads.cursor.com` (Cursor), `x.ai` (Grok Build), Google's `run.app` manifest service and `storage.googleapis.com` (the Antigravity CLI), and `static.devin.ai` (the Devin CLI). Cursor and Grok Build publish no hash, so for each new version of either the server downloads every build twice, 30 minutes apart, and compares them. Each vendor sees this server's IP address. |
-| TypeSafe Jev | `TYPESAFE_API_KEY`, or the key the owner adds in **Settings → AI and usage** (the variable wins). Either way it is your own key, so TypeSafe bills your account; with an OpenRouter key (`sk-or-…`) the same requests go through OpenRouter, which passes them on to TypeSafe and bills your OpenRouter account. | To pick which agent answers a message nobody @mentioned: the channel's name and topic, the message (up to 4,000 characters), recent messages (up to 800 each), and the name, role, description and tools of the channel's agents. To pick an agent's model or the tools it loads: its name, role and instructions (up to 1,500 characters), the message (up to 2,000) and recent messages (up to 400 each). Also the messages and memory items it is asked to judge (a request to stop, a hand-off, a permission change, whether to archive a memory), a long run's task and latest words with the tool calls and the start of the results it may set aside, a mission's commands it is asked to rate with the mission's goal and current step, the names and descriptions of a connector's tools, and, when a message meets no AI connected, that message (up to 4,000 characters), to tell whether it asks to connect one. For a person who talks to several workspaces from an outside chat, that message (up to 2,000 characters), the post it replied to (up to 1,000) and, per workspace, its name, the start of its context, its agents' names and roles, its channels' names and its people's first names, to tell which workspace the message is about (only Jev reads this: without it, the message stays in the workspace the person talks to). On agents' computers, what is on the screen it is asked to look at: the page's address, its text and a screenshot. Without it, a small model on one of the organization's API keys picks and judges instead, each person's own plan picks for their own messages on a server that had a workspace before 2026-11-18, and simple rules do the rest. Some memory and tool decisions go back to what they did before Jev, nothing guesses what to connect, and nothing is read from images. |
+| TypeSafe Jev | `TYPESAFE_API_KEY`, or the key the owner adds in **Settings → AI and usage** (the variable wins). Either way it is your own key, so TypeSafe bills your account; with an OpenRouter key (`sk-or-…`) the same requests go through OpenRouter, which passes them on to TypeSafe and bills your OpenRouter account. | To pick which agent answers a message nobody @mentioned: the channel's name and topic, the message (up to 4,000 characters), recent messages (up to 800 each), and the name, role, description and tools of the channel's agents. To pick an agent's model or the tools it loads: its name, role and instructions (up to 1,500 characters), the message (up to 2,000) and recent messages (up to 400 each). Also the messages and memory items it is asked to judge (a request to stop, a hand-off, a permission change, whether to archive a memory), a long run's task and latest words with the tool calls and the start of the results it may set aside, a mission's commands it is asked to rate with the mission's goal and current step, the names and descriptions of a connector's tools, and, when a message meets no AI connected, that message (up to 4,000 characters), to tell whether it asks to connect one. When an agent is about to publish a post or make a public link (only with `ASKED_MEANS_APPROVED` on; it is off by default), to tell whether the person had asked for it: what they typed for it, everything they typed in that conversation in the day before (to anyone, in any of its threads) and what they wrote after it in any conversation that agent takes part in, or in the comments of those files; the agent's messages and questions their words answer; the names of the files they attached; and the post's words and files, or the file's name with those of up to 10 other files called much the same. That is up to 8,000 characters of what was said, and as many again for each part of what they wrote after; past that, or in a confidential thread, nothing is sent and the card opens. With `ASKED_MEASURE` on (off by default), the same of the person's words, but not what they wrote after, with the action an approval card shows and up to 10 other cards of that request for the same app, all with their parameters (up to 8,000 characters more), to count which cards they had already asked for; nothing where any of it carries a credential. For a person who talks to several workspaces from an outside chat, that message (up to 2,000 characters), the post it replied to (up to 1,000) and, per workspace, its name, the start of its context, its agents' names and roles, its channels' names and its people's first names, to tell which workspace the message is about (only Jev reads this: without it, the message stays in the workspace the person talks to). On agents' computers, what is on the screen it is asked to look at: the page's address, its text and a screenshot. Without it, a small model on one of the organization's API keys picks and judges instead, each person's own plan picks for their own messages on a server that had a workspace before 2026-11-18, and simple rules do the rest. Some memory and tool decisions go back to what they did before Jev, nothing guesses what to connect, and nothing is read from images. |
 | Voyage AI, DeepInfra, OpenAI or another embeddings server | `EMBEDDINGS_PROVIDER=voyage` with `VOYAGE_API_KEY`, or `EMBEDDINGS_PROVIDER=openai` with `EMBEDDINGS_URL` | The text of what `EMBEDDINGS_KINDS` lists (memory items by default) as it is indexed, up to 8,000 characters each, and search queries. With `EMBEDDINGS_FALLBACK_URL`, some search queries also go to that second server. The `embeddings` profile keeps them on this machine. Without one, search is full-text only. |
 | Web search for agents | Always on: DuckDuckGo's HTML page with no key, unless `BRAVE_SEARCH_API_KEY` (Brave Search) or `SEARXNG_URL` (your own SearXNG) is set; an agent with a browser on its computer searches there instead (Google, then Bing or DuckDuckGo) | The words an agent searches for (`web_search`). `web_fetch` opens the public pages an agent asks for, from this server: never an internal or private address. |
 | Websites' icons | Always on | Each website whose icon the apps show beside a link, a login or a browser: by its registrable domain alone (`example.com`, never the page), once and then about once a day while people look at it, its own front page and icon files, from this server. Only for a site a person typed or saved, one an agent's search found or its browser opened, or a well-known one (a list built in). For a well-known site that turns the server away, DuckDuckGo's icon service (`icons.duckduckgo.com`) gets its domain instead. The apps load the icons from this server only. Offline, the apps show the site's letter. |
@@ -1889,19 +1896,38 @@ every workspace its computer (`MACHINE_PROVISIONING=external`), since the server
 token then; on Linux without root or systemd; inside the image; and on a machine already connected as
 a computer, whose connection stays as it is.
 
-**What the agents need there.** On Linux the setup then checks what the agents use on that machine:
-their browser (Google Chrome, or Chromium on ARM, where Google makes none), the packages for their
-screens (Xtigervnc and XFCE), Claude Code and Codex. It says what's there and asks about each one missing,
-yes by default (`--requirements all`, `none` or a list such as `browser,claude` answers for all; without
-a terminal, yes). System mode's installer brings the browser and the screens itself, so only Claude Code
-and Codex are asked about there. It installs them as root with the computers' installer
-(`curl -fsSL http://127.0.0.1:3000/api/machines/install.sh | sh -s -- --requirements browser,desktop,claude,codex`,
-which also works by hand): Chromium from Debian's apt, or Ubuntu's snap where apt has none; Claude Code
-with Anthropic's installer, copied to `/usr/local/bin`; Codex's whole package from the latest release
-of OpenAI's `codex` on GitHub, in `/usr/local/lib/codex`, linked from `/usr/local/bin`. Running the
-setup again installs nothing that's there; Claude Code and Codex update themselves where they can, or
-with that command. A Codex an earlier setup installed as its lone binary can't run code mode (its
-agents fail on a missing `codex-code-mode-host`): `--requirements codex` installs it again, whole.
+**What the agents need there.** On a Linux server, the setup lists the missing programs. Press Enter
+once to install them all, choose them individually or skip the optional programs. Without a terminal
+it takes the defaults. Use `--requirements all`, `--requirements none` or a comma-separated list such as
+`--requirements desktop,tools` to answer in advance.
+
+| Group | What the setup prepares |
+| --- | --- |
+| `browser` | Google Chrome stable from Google's apt repository (x86_64 and arm64). |
+| `desktop` | TigerVNC (the Xvnc server is called `Xtigervnc`), XFCE, the file manager and terminal. The runner starts a screen when needed. |
+| `claude` | Claude Code from Anthropic's installer, copied to `/usr/local/bin`. |
+| `codex` | The latest Codex release from OpenAI's GitHub, including its helpers, in `/usr/local/lib/codex` and linked from `/usr/local/bin`. |
+| `tools` | Git, ripgrep (`rg`), Python 3 and Node.js (`node`) from apt, when agents can run commands. |
+| `desktop-use` | The extra packages for agents to read and control apps, when commands are on and each agent has its own user. The permissions above still apply. |
+
+In system mode the service installer brings the browser and screens with it, even when you skip the
+optional programs. In simple mode the setup offers the browser and screens too. People can watch and
+take control, but agents sharing one Linux user can't drive desktop apps themselves. On a Mac the
+setup offers just the two coding CLIs.
+
+The setup checks the programs again after installation. If anything is missing, the result keeps
+the chat address and names the groups to retry. Run the setup again as root in the same directory.
+It can repair an incomplete screen, a Claude Code or Codex that doesn't start, or an older Codex that
+lacks `codex-code-mode-host`, without restarting a healthy, up-to-date runner. If a simple-mode runner
+fell back to Node.js, choosing `desktop` also retries Bun and restarts the service. Screens and terminals
+need Bun 1.3.5 or newer.
+If you started the containers yourself, use `--computer yes` to set up the host.
+To install just the programs on an existing computer, you can also run its installer
+directly (replace 3000 with `HOST_PORT` if you changed it).
+
+```sh
+curl -fsSL http://127.0.0.1:3000/api/machines/install.sh | sudo sh -s -- --requirements browser,desktop,claude,codex,tools
+```
 
 By hand on Linux (a server set up before, say): set a token in `.env` and give the same one to the
 agents' computer, as root, in the folder with `.env` (3000 is the app's port, `HOST_PORT` if you
@@ -2047,6 +2073,10 @@ docker compose up -d
 ```
 
 Rebuild enabled backup and speech images from the same checkout too. Setup never downloads a compose file.
+
+If the server is also your agents' computer, run the setup again afterwards, in the same directory: the
+containers don't hold the program that runs the agents (`agentes-runner`), and the setup updates it to the
+new version.
 
 Keep your settings in `.env` and never edit `docker-compose.yml`, so replacing it loses nothing.
 Anything a variable can't set goes in a `docker-compose.override.yml` beside it, which Compose merges
@@ -2201,15 +2231,16 @@ A restart drops no request when a proxy with an active health check and a retry 
 holds new requests for the next process; then it stops taking requests, lets runs in progress finish
 or hands them to the next process, and closes every open connection asking it to come back at a moment
 of its own (the apps after 1 to 3 seconds and more, the computers spread over 30 seconds). Each process
-takes at most `MACHINE_HELLOS_AT_ONCE` computers' reconnects at once and asks the rest to try again a
-few seconds later. `/api/health` is the readiness check (whether to send requests); `/api/health/live`
+takes `MACHINE_HELLOS_AT_ONCE` computers' reconnects at once and the rest wait in line, up to 20
+seconds. `/api/health` is the readiness check (whether to send requests); `/api/health/live`
 answers 200 whenever the process answers at all, database down or draining included, for a supervisor
 that restarts a stuck process.
 
 With two app processes or more behind such a proxy, restart them one at a time and set
 `SHUTDOWN_HANDOVER_MS` (5000 is enough for a few hundred computers) on all of them: a process that stops
 then closes its computers' links one by one over that time, and each is back on another process in about
-a second, its turns and commands still running. The proxy must send every new WebSocket to the first
+a second, its turns and commands still running. People's open apps move the same way, over
+`SHUTDOWN_RUN_DRAIN_MS`. The proxy must send every new WebSocket to the first
 healthy process (Caddy: `lb_policy first`), since an agent's live browser, desktop or terminal only shows
 on the process that holds its computer's link: one opened on another process asks for the link, at most
 once a minute for one computer and never while someone watches it there. Leave it at 0 with a single

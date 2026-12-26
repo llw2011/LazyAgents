@@ -55,6 +55,25 @@ removes the old one's container.
 8. **The end:** the address, the link that opens the LazyAgents phone or desktop app on it with its QR code
    (for an https address), and what to do next.
 
+## Preparing a Linux server
+
+Run the setup **on the server**, as root, in the directory with your `.env`. Running just the Docker
+containers leaves the host alone. If you previously declined to use this server for agents, pass
+`--computer yes` to turn it on.
+
+The setup checks for a browser (`browser`), TigerVNC and XFCE (`desktop`), Claude Code (`claude`) and
+Codex (`codex`). With commands enabled it also offers Git, ripgrep, Python 3 and Node.js (`tools`).
+When each agent has its own Linux user, `desktop-use` adds the packages for reading and controlling
+apps. The agent still needs permission to do that. In simple mode people can watch and control a
+screen, and agents share the Linux user.
+
+Use `--requirements all`, `--requirements none` or a comma-separated list such as
+`--requirements desktop,tools`. A new system-mode computer always includes its browser and screen.
+The setup checks again after installation. If a program is missing, it keeps the chat address in the
+result, exits with code 1 and lists the groups to retry in `missingRequirements` with `--json`.
+Run it again in the same directory to repair the missing programs. A Claude Code or Codex that is there
+but doesn't start (`--version` fails, or takes over 10 seconds) counts as missing.
+
 ## For scripts and AI agents
 
 Every answer is a flag or an `AGENTES_SETUP_<OPTION>` variable (`--tailscale-key` is

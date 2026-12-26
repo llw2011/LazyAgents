@@ -5,7 +5,8 @@ setupDom();
 
 import type { ForkChanges } from "@agenteschat/client/lib/local-help";
 import { helpDocument } from "@agenteschat/i18n/help";
-import { act, cleanup, fireEvent } from "@testing-library/react";
+import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { openHelp } from "@/lib/help-dialog";
 import { ForkPartPage, WhatsNewPage } from "@/pages/HelpPages";
 import { createFakeApi, ORG_ID, seedState } from "./fake-api";
 import { renderApp, renderPage, screen, settle } from "./render";
@@ -76,37 +77,126 @@ const CHANGES: ForkChanges = {
 
 const signedOut = () => createFakeApi(seedState({ me: null }));
 
-describe("the Help menu reads in the app", () => {
-  test("Help center and What's new open this app's pages and never a site", async () => {
+/** The Help menu's item `name`, chosen from the keyboard. */
+async function chooseHelp(name: string) {
+  const help = screen().getByRole("button", { name: "Ajuda" });
+  help.focus();
+  await act(async () => {
+    fireEvent.keyDown(help, { key: "Enter" });
+    fireEvent.keyUp(help, { key: "Enter" });
+  });
+  await settle(2);
+  const item = screen().getByRole("menuitem", { name });
+  item.focus();
+  await act(async () => {
+    fireEvent.keyDown(item, { key: "Enter" });
+    fireEvent.keyUp(item, { key: "Enter" });
+  });
+  await settle(6);
+}
+const here = `/org/${ORG_ID}/home`;
+const closeDialog = async () => {
+  await act(async () => fireEvent.click(within(screen().getByRole("dialog")).getByRole("button", { name: "Fechar" })));
+  await settle(6);
+};
+
+describe("the Help menu opens the Help dialog over the page", () => {
+  test("Help center and What's new open a dialog, never a site and never another page; closing leaves the page as it was", async () => {
     const open = spyOn(window, "open").mockImplementation(() => null);
     try {
-      for (const [name, path] of [
-        ["Central de ajuda", "/help"],
-        ["Novidades", "/whats-new"],
-      ] as const) {
+      for (const name of ["Central de ajuda", "Novidades"]) {
         const { router } = await renderApp(`/org/${ORG_ID}`, { api: createFakeApi(seedState()) });
         await settle(6);
-        const help = screen().getByRole("button", { name: "Ajuda" });
-        help.focus();
-        await act(async () => {
-          fireEvent.keyDown(help, { key: "Enter" });
-          fireEvent.keyUp(help, { key: "Enter" });
-        });
-        await settle(2);
-        const item = screen().getByRole("menuitem", { name });
-        item.focus();
-        await act(async () => {
-          fireEvent.keyDown(item, { key: "Enter" });
-          fireEvent.keyUp(item, { key: "Enter" });
-        });
-        await settle(6);
-        expect(router.state.location.pathname).toBe(path);
+        const page = screen().getByRole("main");
+        await chooseHelp(name);
+        expect(router.state.location.pathname).toBe(here);
+        expect(screen().getByRole("dialog", { name })).toBeTruthy();
+        expect(page.isConnected).toBe(true);
+        await closeDialog();
+        expect(screen().queryByRole("dialog")).toBeNull();
+        expect(router.state.location.pathname).toBe(here);
+        expect(page.isConnected).toBe(true);
         cleanup();
       }
       expect(open).not.toHaveBeenCalled();
     } finally {
       open.mockRestore();
     }
+  });
+
+  test("a page opens inside the dialog, a link to another page moves within it, and Back returns to the list", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}`, { api: createFakeApi(seedState()) });
+    await settle(6);
+    await chooseHelp("Central de ajuda");
+    const dialog = () => screen().getByRole("dialog");
+    expect(within(dialog()).queryByRole("button", { name: "Voltar" })).toBeNull();
+    const memory = helpDocument("memory", "pt-BR");
+    await act(async () => fireEvent.click(within(dialog()).getByRole("link", { name: new RegExp(memory.title) })));
+    await settle(2);
+    expect(screen().getByRole("dialog", { name: memory.title })).toBeTruthy();
+    expect(router.state.location.pathname).toBe(here);
+    // A link to another page of the Help center stays in the dialog.
+    const inner = [...dialog().querySelectorAll<HTMLAnchorElement>(".help__doc a")].find((a) =>
+      /^\/help\/[^/]+$/.test(a.getAttribute("href")?.split("#")[0] ?? ""),
+    );
+    if (inner) {
+      const slug = inner.getAttribute("href")?.split("#")[0]?.slice("/help/".length) ?? "";
+      await act(async () => fireEvent.click(inner));
+      await settle(2);
+      expect(screen().getByRole("dialog", { name: helpDocument(slug as "memory", "pt-BR").title })).toBeTruthy();
+      expect(router.state.location.pathname).toBe(here);
+    }
+    await act(async () => fireEvent.click(within(dialog()).getByRole("button", { name: "Voltar" })));
+    await settle(2);
+    expect(screen().getByRole("dialog", { name: "Central de ajuda" })).toBeTruthy();
+    expect(within(dialog()).queryByRole("button", { name: "Voltar" })).toBeNull();
+  });
+
+  test("a part of Fork from upstream opens inside What's new, with Back", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}`, { api: createFakeApi(seedState()) });
+    await settle(6);
+    await chooseHelp("Novidades");
+    const dialog = () => screen().getByRole("dialog");
+    const part = dialog().querySelector<HTMLAnchorElement>('a[href="/whats-new/not-merged"]');
+    expect(part).toBeTruthy();
+    await act(async () => fireEvent.click(part as HTMLAnchorElement));
+    await settle(2);
+    expect(dialog().getAttribute("aria-labelledby")).toBeTruthy();
+    expect(screen().queryByRole("dialog", { name: "Novidades" })).toBeNull();
+    expect(router.state.location.pathname).toBe(here);
+    await act(async () => fireEvent.click(within(dialog()).getByRole("button", { name: "Voltar" })));
+    await settle(2);
+    expect(screen().getByRole("dialog", { name: "Novidades" })).toBeTruthy();
+  });
+
+  test("Esc closes it and the page stays; a help link opens the dialog at its page", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}`, { api: createFakeApi(seedState()) });
+    await settle(6);
+    const memory = helpDocument("memory", "pt-BR");
+    await act(async () => openHelp({ kind: "doc", slug: "memory" }));
+    await settle(4);
+    expect(screen().getByRole("dialog", { name: memory.title })).toBeTruthy();
+    await act(async () => fireEvent.keyDown(screen().getByRole("dialog"), { key: "Escape" }));
+    await settle(6);
+    expect(screen().queryByRole("dialog")).toBeNull();
+    expect(router.state.location.pathname).toBe(here);
+  });
+});
+
+describe("the standalone pages", () => {
+  test("have a Back: the page before in the app, else the app's home", async () => {
+    const { router } = await renderApp(`/org/${ORG_ID}`, { api: createFakeApi(seedState()) });
+    await settle(6);
+    await act(async () => router.navigate({ to: "/help" }));
+    await settle(4);
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: "Voltar" })));
+    await settle(6);
+    expect(router.state.location.pathname).toBe(here);
+    cleanup();
+    const out = await renderApp("/help/memory", { api: signedOut() });
+    await act(async () => fireEvent.click(screen().getByRole("button", { name: "Voltar" })));
+    await settle(6);
+    expect(out.router.state.location.pathname).not.toBe("/help/memory");
   });
 });
 

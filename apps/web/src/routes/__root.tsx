@@ -5,6 +5,7 @@ import type { RouterContext } from "@/app/router-context";
 import { DesktopDragStrip } from "@/components/DesktopDragStrip";
 import { ContextMenuHost } from "@/components/DesktopMenus";
 import { ErrorScreen, NotFoundScreen } from "@/components/ErrorScreen";
+import { HelpDialogHost } from "@/components/HelpDialog";
 import { AccountDeletingScreen } from "@/components/Standing";
 import { useBackCloses } from "@/hooks/useBackCloses";
 import { switchAccount } from "@/lib/accounts";
@@ -64,6 +65,7 @@ function Root() {
     <>
       {inDesktopApp() && !inWorkspace && <DesktopDragStrip />}
       <ContextMenuHost />
+      <HelpDialogHost />
       {deletion ? <AccountDeletingScreen dueAt={deletion.dueAt} /> : <Outlet />}
     </>
   );

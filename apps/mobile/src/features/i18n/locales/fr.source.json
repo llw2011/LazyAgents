@@ -8119,12 +8119,6 @@
   "phoneCall.unmute": {
     "value": "Unmute"
   },
-  "phoneCall.cameraOn": {
-    "value": "Camera"
-  },
-  "phoneCall.cameraOff": {
-    "value": "Stop camera"
-  },
   "phoneCall.microphone": {
     "value": "Microphone"
   },
@@ -8247,9 +8241,6 @@
   },
   "phoneCall.endedOther": {
     "value": "Everyone left the call."
-  },
-  "phoneCall.movedTitle": {
-    "value": "On another device"
   },
   "phoneCall.movedText": {
     "value": "You joined this call on another device."

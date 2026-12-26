@@ -12,7 +12,7 @@ import {
 } from "@agenteschat/client";
 import { brandLook } from "@agenteschat/client/lib/brand-look";
 import { connectedItems } from "@agenteschat/client/lib/connected";
-import { isServerUrl } from "@agenteschat/client/lib/custom-tools";
+import { isServerUrl, ownServerUrl } from "@agenteschat/client/lib/custom-tools";
 import { knownErrorText, oauthReturnText } from "@agenteschat/client/lib/errors";
 import {
   appAccountsText,
@@ -336,11 +336,11 @@ describe("connectors gallery", () => {
     });
     const pt = await translator("pt-BR");
     expect(knownErrorText(pt, closed)).toBe(
-      "HeyGen ainda não deixa serviços como o agentes.chat entrarem, então não dá para conectar aqui.",
+      "HeyGen ainda não deixa serviços como o LazyAgents entrarem, então não dá para conectar aqui.",
     );
     const en = await translator("en");
     expect(knownErrorText(en, closed)).toBe(
-      "HeyGen doesn't let services like agentes.chat sign in yet, so it can't be connected here.",
+      "HeyGen doesn't let services like LazyAgents sign in yet, so it can't be connected here.",
     );
     expect(oauthReturnText(en, "connector.wrong_issuer")).toBe(
       "That sign-in came back from a different server than the one it started at, so it was stopped. Connect again.",
@@ -361,24 +361,24 @@ describe("connectors gallery", () => {
   test("a server whose OAuth only lets in apps it approved says so; one with no sign-in just asks for a key", async () => {
     const pt = await translator("pt-BR");
     expect(needsKeyText(pt, { status: "needs_key", reason: "not_approved" }, "Asana")).toBe(
-      "Asana só deixa entrar apps que aprovou, e o agentes.chat ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.",
+      "Asana só deixa entrar apps que aprovou, e o LazyAgents ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.",
     );
     expect(needsKeyText(pt, { status: "needs_key" }, "Asana")).toBe("Esse servidor pede uma chave.");
     const en = await translator("en");
     expect(needsKeyText(en, { status: "needs_key", reason: "not_approved" }, "Asana")).toBe(
-      "Asana only lets apps it approved sign in, and agentes.chat isn't approved yet. If it gives you an API key, you can connect with that.",
+      "Asana only lets apps it approved sign in, and LazyAgents isn't approved yet. If it gives you an API key, you can connect with that.",
     );
     // The server's own words under ours: which one refused and why.
     const said = { status: "needs_key", reason: "not_approved", detail: "invalid_redirect_uri: not allowed" } as const;
     expect(needsKeyText(pt, said, "Asana")).toBe(
-      "Asana só deixa entrar apps que aprovou, e o agentes.chat ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.\nO servidor respondeu: invalid_redirect_uri: not allowed",
+      "Asana só deixa entrar apps que aprovou, e o LazyAgents ainda não foi aprovado. Se ele te der uma chave de API, dá para conectar com ela.\nO servidor respondeu: invalid_redirect_uri: not allowed",
     );
     expect(needsKeyText(en, said, "Asana").split("\n")[1]).toBe(
       "The server answered: invalid_redirect_uri: not allowed",
     );
     // Who may give the workspace its own OAuth app is pointed there, the server's words still under ours.
     expect(needsKeyText(en, said, "Meta Ads", false, true)).toBe(
-      "Meta Ads only lets in apps it approved, and agentes.chat isn't one yet. You can connect it with your own app there.\nThe server answered: invalid_redirect_uri: not allowed",
+      "Meta Ads only lets in apps it approved, and LazyAgents isn't one yet. You can connect it with your own app there.\nThe server answered: invalid_redirect_uri: not allowed",
     );
   });
 
@@ -397,6 +397,30 @@ describe("connectors gallery", () => {
     expect(connectHow(def("sentry", { oauthConfigured: false }))).toBe("key");
     expect(connectHow(def("drive", { auth: ["oauth"] }))).toBe("signIn");
     expect(connectHow(def("linear", { kind: "remote_mcp" }))).toBe("signIn");
+  });
+
+  test("Executor on the phone: found as a gateway, its plain lines, one click or an address of one's own", async () => {
+    const pt = await translator("pt-BR");
+    const executor = def("executor", {
+      label: "Executor",
+      kind: "remote_mcp",
+      category: "dev",
+      description: "Your MCP servers and APIs in Executor, through one connection.",
+      serverUrl: "https://mcp.executor.sh/mcp",
+      auth: ["oauth", "api_key"],
+      address: "optional",
+    });
+    expect(ids(searchStore(pt, existsIn(pt), rows([def("github"), executor]), "gateway"))).toEqual(["executor"]);
+    const tr = pt as unknown as (k: string) => string;
+    const exists = (k: string) => tr(k) !== k;
+    expect(capabilityLines(tr, exists, executor, () => "", "risky")).toEqual([
+      { text: "Achar e ler as ferramentas dos seus apps lá", asks: false },
+      { text: "Chamar essas ferramentas e rodar código com elas", asks: false },
+      { text: "Por padrão, rodar ferramentas e código pede sua aprovação", asks: true, said: true },
+    ]);
+    expect(connectHow(executor)).toBe("signIn");
+    expect(ownServerUrl(executor.serverUrl, "https://executor.example.com")).toBe("https://executor.example.com/mcp");
+    expect(tr("connectFlow.ownAddress.label")).toBe("Seu próprio endereço");
   });
 
   test("what agents could do: our plain lines when we have them (ask last), else the scopes", () => {
@@ -741,33 +765,33 @@ describe("GitHub through the agentes.chat app (ADR 0156), as the web shows it", 
           ? {
               reach: ["Todos os repositórios", "Repositórios escolhidos", "Suspenso no GitHub"],
               remove:
-                "O app agentes.chat é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
-              last: "O app agentes.chat é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele. É a última, então os agentes ficam sem GitHub até alguém instalar o app ou conectar uma conta.",
+                "O app LazyAgents é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele.",
+              last: "O app LazyAgents é desinstalado de acme no GitHub, e os agentes deixam de usar os repositórios dessa conta por ele. É a última, então os agentes ficam sem GitHub até alguém instalar o app ou conectar uma conta.",
               removed: [
                 "App removido de acme e desinstalado no GitHub.",
                 "App removido daqui, mas o GitHub não confirmou a desinstalação de acme. Desinstale lá.",
               ],
-              row: ["Pelo app agentes.chat em acme", "Pelo app agentes.chat em org-0, org-1 e mais 10"],
-              appAlone: "O app agentes.chat também é desinstalado de acme no GitHub.",
-              account: "Os agentes continuam no GitHub pelo app agentes.chat em acme e octo-labs.",
+              row: ["Pelo app LazyAgents em acme", "Pelo app LazyAgents em org-0, org-1 e mais 10"],
+              appAlone: "O app LazyAgents também é desinstalado de acme no GitHub.",
+              account: "Os agentes continuam no GitHub pelo app LazyAgents em acme e octo-labs.",
               none: null,
               other: null,
             }
           : {
               reach: ["All repositories", "Selected repositories", "Suspended on GitHub"],
               remove:
-                "The agentes.chat app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it.",
-              last: "The agentes.chat app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it. It's the last one, so agents lose GitHub until someone installs the app or connects an account.",
+                "The LazyAgents app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it.",
+              last: "The LazyAgents app is uninstalled from acme on GitHub, and agents stop using that account's repositories through it. It's the last one, so agents lose GitHub until someone installs the app or connects an account.",
               removed: [
                 "App removed from acme and uninstalled on GitHub.",
                 "App removed here, but GitHub didn't confirm the uninstall from acme. Uninstall it there.",
               ],
               row: [
-                "Through the agentes.chat app on acme",
-                "Through the agentes.chat app on org-0, org-1, and 10 more",
+                "Through the LazyAgents app on acme",
+                "Through the LazyAgents app on org-0, org-1, and 10 more",
               ],
-              appAlone: "The agentes.chat app is also uninstalled from acme on GitHub.",
-              account: "Agents stay on GitHub through the agentes.chat app on acme and octo-labs.",
+              appAlone: "The LazyAgents app is also uninstalled from acme on GitHub.",
+              account: "Agents stay on GitHub through the LazyAgents app on acme and octo-labs.",
               none: null,
               other: null,
             },

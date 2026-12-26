@@ -24,19 +24,19 @@ import { createInterface } from "node:readline";
 import {
   appOnThisMachine,
   askableRequirements,
+  checkJevKey,
+  checkRequirements,
   COMPOSE_FILES,
   COMPUTER_PROBLEMS,
   COMPUTER_WAIT_S,
-  type ComputerPlan,
-  checkJevKey,
-  checkRequirements,
   computerFiles,
   computerOffer,
+  type ComputerPlan,
   computerUpToDate,
   connectedConfig,
+  decideComputer,
   DEFAULT_EMAIL_API_URL,
   DEFAULT_HOSTNAME,
-  decideComputer,
   diagnoseAppLogs,
   diagnoseCompose,
   diagnoseDocker,
@@ -44,67 +44,72 @@ import {
   dockerProblems,
   domainProblem,
   type EmailChoice,
-  ENV_HEADER,
   emailFromProblem,
+  ENV_HEADER,
   envName,
   envValue,
+  failedRequirements,
   GUIDE,
   HOST_LAUNCHD_LABEL,
   HOST_SERVICE,
   HOST_TOKEN_FILE,
   hostState,
+  hostUsesNode,
   httpUrlProblem,
   IMAGE,
-  ISSUES_URL,
   installedCommands,
+  installSteps,
+  ISSUES_URL,
   isTailnetUrl,
   type JevChoice,
   jevStep,
   lastLine,
-  MIN_COMPOSE,
   memoryEntries,
+  MIN_COMPOSE,
+  missingRequirements,
   type Network,
   networkOf,
   normalizeDomain,
   type Options,
   outputLine,
-  PROBLEMS,
-  type Problem,
   parseOptions,
   plainStep,
   planSteps,
   privateStart,
+  type Problem,
+  PROBLEMS,
   qrCode,
-  REQUIREMENTS,
+  readTailscaleStatus,
   type Requirement,
   type RequirementCheck,
-  readTailscaleStatus,
+  REQUIREMENTS,
   requirementsCommand,
   resolveChoice,
+  secretEntries,
+  senderAt,
+  senderFor,
+  sentence,
   SIMPLE_HOME,
   SIMPLE_MODE_WHY,
   SIMPLE_RUNNER_HOME,
   SIMPLE_TOKEN_FILE,
   SIMPLE_USER,
-  SYSTEM_RUNNER_HOME,
-  secretEntries,
-  senderAt,
-  senderFor,
-  sentence,
   smtpUrlProblem,
   sshTarget,
   stopCommand,
-  type ThisMachine,
-  TS,
-  TYPESAFE_KEYS,
+  SYSTEM_RUNNER_HOME,
   tailscaleKeyEntries,
   tailscaleKeyProblem,
   theEnd,
+  type ThisMachine,
+  TS,
+  TYPESAFE_KEYS,
   upsertEnv,
   versionAtLeast,
   wayIn,
   withNetworkProfile,
 } from "./lib";
+import { NO_TERMINAL, REQUIREMENTS_INCOMPLETE } from "./programs";
 import { createTerm, type ListStyle, type Spinner } from "./term";
 
 const HELP = `LazyAgents setup: a self-hosted LazyAgents with Docker, in the current directory.
@@ -950,6 +955,7 @@ function requirementsHere(computer: OnComputer, needsBun = false) {
         return false;
       }
     },
+    opens: (file) => succeeds(file, ["--version"]),
     linkTarget(file) {
       try {
         return readlinkSync(file);
@@ -1452,11 +1458,38 @@ async function prepareSimpleUser(): Promise<number> {
   return uid;
 }
 
-async function setUpComputer(
-  ui: Ui,
-  computer: Extract<ComputerPlan, { state: "on" }>,
-  requirements: Requirement[] = [],
-) {
+/** A partial install leaves the runner free to connect. Its programs are checked again before declaring success. */
+async function installMissing(ui: Ui, computer: OnComputer, script: string, missing: RequirementCheck[]) {
+  ui.wait("Installing the agents' programs", "A few minutes the first time.");
+  const { packages, requirements } = installSteps(script, missing);
+  if (packages.length) {
+    // An older server can still prepare a new VPS. Only package names from the setup's own lists reach apt.
+    const apt = ["DEBIAN_FRONTEND=noninteractive", "apt-get", "-qq", "-o", "DPkg::Lock::Timeout=600"];
+    await streamed(ui, "env", [...apt, "update"]);
+    const run = await streamed(ui, "env", [
+      ...apt,
+      "install",
+      "-y",
+      "--no-remove",
+      "--no-install-recommends",
+      ...packages,
+    ]);
+    if (run.code !== 0) showTail(ui, run.output);
+  }
+  if (!requirements.length) return [];
+  const run = await streamed(ui, "sh", ["-s", "--", "--requirements", requirements.join(",")], script);
+  if (run.code === 0) return [];
+  showTail(ui, run.output);
+  if (run.code === REQUIREMENTS_INCOMPLETE) return failedRequirements(run.output, requirements);
+  throw new SetupError({
+    check: "computer.requirements",
+    error: `Installing what the agents need failed: ${lastLine(run.output)}`,
+    fix: `Fix what the output above says, then run the setup again (or ${requirementsCommand(computer.install, requirements)}): LazyAgents itself is up.`,
+  });
+}
+
+/** Install and wait for the first sync, or just fill in missing programs while a current runner keeps working. */
+async function setUpComputer(ui: Ui, computer: OnComputer, requirements: Requirement[]) {
   const what = computer.mac ? "this Mac" : "this machine";
   const files = computerFiles(computer.mac, homedir(), RUNNER_HOME, computer.simple);
   // Its unit's journal on Linux (the user unit's in simple mode), its log file on a Mac: since a time or an offset,
@@ -1488,21 +1521,9 @@ async function setUpComputer(
       });
     }
   };
-  // What the agents need, first: as root on Linux, whatever mode they run in; for this user on a Mac.
-  if (requirements.length) {
-    ui.wait(`Installing for the agents: ${requirements.join(", ")}`, "A few minutes the first time.");
-    const run = await streamed(ui, "sh", ["-s", "--", "--requirements", requirements.join(",")], await installer());
-    if (run.code !== 0) {
-      showTail(ui, run.output);
-      throw new SetupError({
-        check: "computer.requirements",
-        error: `Installing what the agents need failed: ${lastLine(run.output)}`,
-        fix: `Fix what the output above says, then run the setup again (or ${requirementsCommand(computer.install, requirements)}): LazyAgents itself is up.`,
-      });
-    }
-    ui.ok(`Installed for the agents: ${requirements.join(", ")}`);
-  }
-  if (computer.kept) {
+  let current = false;
+  const repairRuntime = computer.simple && requirements.includes("desktop") && hostUsesNode(readOrNull(files.service));
+  if (computer.kept && !repairRuntime) {
     ui.wait(`Checking ${what} as your agents' computer`);
     const served = await fetch(`${computer.install.server}/runner/agentes-runner.mjs`, {
       signal: AbortSignal.timeout(30_000),
@@ -1515,10 +1536,44 @@ async function setUpComputer(
         ? succeeds("systemctl", ["--user", "-M", `${SIMPLE_USER}@`, "is-active", "--quiet", HOST_SERVICE])
         : succeeds("systemctl", ["is-active", "--quiet", HOST_SERVICE]);
     const state = hostState(await log(null));
-    if (computerUpToDate({ kept: true, running, state, installed: readOrNull(files.bundle), served })) {
-      ui.ok(`Agents' computer: ${what}`);
-      return;
+    current = computerUpToDate({ kept: true, running, state, installed: readOrNull(files.bundle), served });
+  }
+  const missing = askableRequirements(requirementsHere(computer), current).filter((c) => requirements.includes(c.id));
+  const failed = missing.length ? await installMissing(ui, computer, await installer(), missing) : [];
+  const verify = (output = "") => {
+    const needsBun = computer.simple && (output.includes(NO_TERMINAL) || hostUsesNode(readOrNull(files.service)));
+    const checks = requirementsHere(computer, needsBun);
+    const pending = missingRequirements(checks, requirements, !current);
+    const incomplete = [...new Set([...failed, ...pending.map((c) => c.id)])];
+    if (needsBun && !incomplete.includes("desktop"))
+      ui.warn(
+        "Screens and terminals need Bun 1.3.5 or newer. Run the setup with --computer yes --requirements desktop to retry.",
+      );
+    const ready = checks.filter((c) => c.present && !incomplete.includes(c.id));
+    if (ready.length) ui.ok(`Verified for the agents: ${ready.map(programName).join(", ")}`);
+    if (incomplete.length) {
+      const names = checks
+        .filter((c) => incomplete.includes(c.id))
+        .map((c) => (c.packages?.length ? c.packages.join(", ") : programName(c)));
+      const retryBun = needsBun && incomplete.includes("desktop");
+      // The installer replaces one that doesn't start; an older server's leaves it there, and so would the next run.
+      const broken = checks.flatMap((c) => (c.broken && incomplete.includes(c.id) ? [c.broken] : []));
+      const again = `the setup again in this folder with --requirements ${incomplete.join(",")}.`;
+      throw new SetupError({
+        check: "computer.requirements",
+        missingRequirements: incomplete,
+        error: `Still missing for the agents: ${names.join(", ")}.`,
+        fix: retryBun
+          ? `LazyAgents is up. Make Bun 1.3.5 or newer available to ${SIMPLE_USER}, then run the setup here with --computer yes --requirements ${incomplete.join(",")}.`
+          : broken.length
+            ? `LazyAgents is up. Delete what doesn't start (rm ${broken.join(" ")}), then run ${again}`
+            : `LazyAgents is up. Run ${again}`,
+      });
     }
+  };
+  if (current) {
+    ui.ok(`Agents' computer: ${what}`);
+    return verify();
   }
   ui.wait(
     `Setting up ${what} for your agents`,
@@ -1571,13 +1626,13 @@ async function setUpComputer(
     const state = hostState(await log(since));
     if (state === "on") {
       ui.ok(`Agents' computer: ${what}${computer.simple ? ` (simple mode, as ${SIMPLE_USER})` : ""}`);
-      return;
+      return verify(run.output);
     }
     if (state === "off" || state === "refused" || state === "no_token") throw new SetupError(COMPUTER_PROBLEMS[state]);
     if (Date.now() > deadline) {
       const where = files.log ?? `journalctl ${unit.join(" ")}`;
       ui.warn(`Agents' computer: set up, but it hasn't answered LazyAgents yet. It keeps trying. Its log: ${where}`);
-      return;
+      return verify(run.output);
     }
     await sleep(2000);
   }

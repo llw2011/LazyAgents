@@ -100,10 +100,10 @@ export const mobileEn = {
       backTo: "Back to {{host}}",
       /** The quiet line under the sign-in: where it goes (the Cloud or a server), and the way to another. */
       footCloud: "Signing in to LazyAgents Cloud",
-      footChange: "Change",
-      footChoose: "Server and language",
-      footServer: "Another server",
       footLanguage: "Language",
+      footServer: "Another server",
+      footChoose: "Server and language",
+      footChange: "Change",
       footOn: "Signing in on {{host}}",
       /** The first screen's bar button: where the sign-in goes (agentes.chat, or a server's address), its menu the others. */
       menuCloud: "agentes.chat",
@@ -115,6 +115,12 @@ export const mobileEn = {
       menuGetSub: "On your computer or on a server",
       now: "Now on {{host}}",
       invalid: "Check the address, something like agentes.example.com.",
+      /** A plain http address: the store app reaches servers over https only. */
+      needsHttps:
+        "The app only connects over https, and {{host}} is plain http. Turn on HTTPS on the server (the setup does it with Tailscale), then type the https:// address it shows or scan its QR code.",
+      /** A typed address on the local network that no https answered. */
+      localNoHttps:
+        "We can't reach {{host}} over https. The app only connects over https: turn on HTTPS on the server (the setup does it with Tailscale), then use the https:// address it shows.",
       unreachable: "We can't reach {{host}}. Check the address and your connection, and try again.",
       unreachableTailscale:
         "We can't reach {{host}}. It's on Tailscale: open the Tailscale app, connect and try again. Connected already? The computer it runs on may be asleep, or its app closed.",
@@ -151,6 +157,9 @@ export const mobileEn = {
       /** Under the camera: the address, for whoever has no code to scan. */
       typeAddress: "Type the address",
       notOurs: "This QR code isn't from a LazyAgents server.",
+      /** The code of a server set up without HTTPS. */
+      needsHttps:
+        "This code opens {{host}} over plain http. The app only connects over https: turn on HTTPS on the server and scan its new code.",
       cameraTitle: "Use the camera",
       cameraText: "It's only used to read the QR code.",
       allow: "Allow camera",

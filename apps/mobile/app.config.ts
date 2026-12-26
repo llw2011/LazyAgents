@@ -64,6 +64,7 @@ export const APP_LINK_PATTERNS = [
   "/org/*/members",
   "/org/*/settings",
   "/org/*/settings/account",
+  "/org/*/settings/appearance",
   "/org/*/settings/notifications",
   "/org/*/settings/links",
   "/org/*/settings/apps",
@@ -112,7 +113,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: variant === "production" ? "LazyAgents" : `LazyAgents ${variant}`,
     slug: "lazyagents",
     scheme: "lazyagents",
-    version: "0.1.10",
+    version: "0.1.11",
     // Upright everywhere (the plugin below); only the agent's screen, in control, lies down (`useSideways`).
     orientation: "default",
     // The icon the app ships with (ADR 0179): the agent leaning in, Espiando, on the night sky (packages/client's

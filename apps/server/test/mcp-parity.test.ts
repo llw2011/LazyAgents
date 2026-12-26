@@ -456,7 +456,7 @@ const APP_ONLY: Record<string, string> = {
   "PUT /api/app/tts-config": "voice settings, a person's choice",
   "DELETE /api/app/tts-config": "voice settings, a person's choice",
   "PUT /voice-reply-model": "voice settings, a person's choice",
-  // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with file_upload.
+  // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with upload_file.
   "POST /uploads": "bytes from a device, in parts",
   "POST /uploads/:uploadId/links": "bytes from a device, in parts",
   "PUT /uploads/:uploadId/parts/:number": "bytes from a device, in parts",

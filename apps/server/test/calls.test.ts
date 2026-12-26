@@ -175,7 +175,8 @@ test("a call in a voice channel: start, the live list, an agent in, the transcri
     voiceId: string | null;
     callLook: string;
   };
-  expect(agentPage).toMatchObject({ voiceId: "v1", callLook: "calm" });
+  // The fork keeps no voice the service picked: an agent without its own choice follows the workspace default.
+  expect(agentPage).toMatchObject({ voiceId: null, callLook: "calm" });
   const changed = await owner(`/api/app/organizations/${orgId}/agents/${agentId}`, {
     method: "PATCH",
     json: { voiceId: "v2", callLook: "expressive" },
@@ -279,7 +280,17 @@ test("an sfu call's media steps: open with the device's offer, bounded SDP, and 
   expect(await (await media(owner, camera)).json()).toEqual({ op: "agent_camera" });
   expect(voice.mediaSteps.at(-1)).toMatchObject({ op: "agent_camera" });
   expect((await media(owner, { ...camera, agentId: "not-an-id" })).status).toBe(400);
-  const gone = await media(owner, { op: "state", sessionId: "lost", mic: true, camera: false, screen: false });
+  const elsewhere = await media(owner, { ...state, sessionId: "of-another-device" });
+  expect(elsewhere.status).toBe(409);
+  expect(await errorCode(elsewhere)).toBe("call.media_replaced");
+  // The voice service restarted, and knows nothing of the session.
+  await voice.media(orgId, started.call.id, {
+    identity: Object.keys(down.marks)[0] ?? "",
+    name: "Ana",
+    publish: { audio: true, video: true, screen: true },
+    request: { op: "close" },
+  });
+  const gone = await media(owner, state);
   expect(gone.status).toBe(409);
   expect(await errorCode(gone)).toBe("call.media_gone");
   const stranger = browser(server);

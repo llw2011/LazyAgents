@@ -1518,6 +1518,8 @@ export const en = {
       systemFilesHelp:
         "Dependencies, caches and folders like node_modules and .git. We only read what belongs to the agents.",
       never: "Keys, passwords and chat history never come along.",
+      /** Under the preview, when it makes new agents. */
+      private: "New agents answer only you until you share each one on its page.",
       go_one: "Import {{count}} item",
       go_other: "Import {{count}} items",
       nothingNew: "All of this is already here.",
@@ -4859,6 +4861,9 @@ export const en = {
     risky: {
       title: "Only what is risky",
       text: "Asks before sending, paying or deleting for good.",
+      /** With `askedMeansApproved` on (`approvalsLevelText`). */
+      textAsked:
+        "Asks before sending, paying or deleting for good. Posts and public links you asked for go out without asking again.",
       when: "Only what is risky",
     },
     never: {
@@ -4987,6 +4992,12 @@ export const en = {
       broken: "{{name}} stopped working, so your agents' email waits",
       givenUp: "The records of {{name}} were gone for 30 days, so your agents left it",
     },
+    /**
+     * The notification to who decides for the agent: how many conversations by email with people outside have no answer
+     * because of whom it answers. It stays true once that is changed, so it says no reason.
+     */
+    unansweredNotice_one: "{{name}} has {{count}} unanswered email conversation from outside",
+    unansweredNotice_other: "{{name}} has {{count}} unanswered email conversations from outside",
     /** Its state in a word or two, on the agent's overview, where its address stands while it works. */
     state: { off: "Off", creating: "Setting up", failed: "Not ready yet" },
     /** Why an email got no answer. */
@@ -5000,6 +5011,8 @@ export const en = {
       archived: "{{name}} was archived",
       workspace: "{{name}}'s work was paused",
       audience: "{{name}} only talks to some people",
+      /** Its AI plan answers only its owner, or some people. */
+      plan: "{{name}}'s AI plan only answers some people",
       limit: "Too many emails from outside that day",
       sending: "Sending was paused",
       undeliverable: "Answers to this address keep coming back",
@@ -5084,6 +5097,8 @@ export const en = {
       why: "Why?",
       changePlan: "Change the AI plan",
       workspacePaused: "{{name}}'s work is paused, so it can't answer email.",
+      /** After "{{name}} only replies to Ana." (`audience.notice`): when somebody outside the workspace gets an answer. */
+      wroteFirst: "People outside get an answer only when {{name}} wrote to them first.",
     },
     /** How the workspace's email fares. {{rate}}, {{limit}}: percentages, as "4.3%". */
     health: {
@@ -5118,7 +5133,8 @@ export const en = {
           "Writes to anyone without asking. When a stranger's email starts the work, it still asks you before an answer that uses something from inside the workspace, and before anything else it does.",
         always: "Asks you before every email.",
       },
-      strangers: "Answers to strangers can use what is in {{name}}'s instructions and {{org}}'s description.",
+      strangers:
+        "Answers to strangers can use {{name}}'s instructions and {{org}}'s description. {{name}} can also look things up in the wiki, tasks, shared files, team memory and public channels it can read. Then a person approves the answer before it leaves.",
       done: "Done",
     },
     /** After the agent's @ changed. */
@@ -5578,6 +5594,8 @@ export const en = {
     routine: {
       created: "Created the routine <b>{{name}}</b> · {{schedule}}",
       created_bare: "Created the routine <b>{{name}}</b>",
+      /** One action (a post) set for its time. {{when}}: "today 18:30", "tomorrow 09:00", "Fri 15 Jan, 10:00". */
+      created_scheduled: "Scheduled for {{when}}: <b>{{name}}</b>",
       /** Under a created routine's receipt: the connected-app actions its runs do without asking (tool names). */
       ownActions: "Does on its own, without asking: {{actions}}",
       updated: "Changed {{fields}} of the routine <b>{{name}}</b>",
@@ -7258,6 +7276,8 @@ export const en = {
       trashNamed: "Move {{target}} to the trash",
       trashFolderNamed: "Move the folder {{target}} to the trash",
       restoreNamed: "Restore {{target}} from the trash",
+      /** A post waiting for its yes. Also said after "Ada wants to …". */
+      postInstagram: "Post to Instagram",
       vault_make_password: "Make a password",
       /** A plan ask (`answer_with_plan`): the agent's plan doesn't answer `person` yet; `owner`: the plan's owner. */
       answer_with_plan: "Answer {{person}} with {{owner}}'s plan",
@@ -10100,7 +10120,7 @@ export const en = {
       find: "Find people and agents",
     },
     agentsOnlyYou: "Your agents answer only you.",
-    agentsOnlyYouHint: "On a plan, you can let each one answer other people on its page.",
+    agentsOnlyYouHint: "You can let each one answer other people on its page.",
     filters: "Filter people",
     rolesOf: "{{name}}'s roles",
     moreOf: "More for {{name}}",
@@ -17608,6 +17628,11 @@ export const en = {
       firecrawl: { "1": "Scrape, crawl and search websites" },
       apify: { "1": "Run Actors and get their data" },
       context7: { "1": "Look up current library docs" },
+      executor: {
+        "1": "Find and read the tools of your apps there",
+        "2": "Call those tools and run code with them",
+        ask: "By default, running tools and code asks for your approval",
+      },
       digitalocean: { "1": "See and change Droplets, apps and databases", ask: "Each action asks for your approval" },
       render: { "1": "See services, deploys and logs" },
       otter: { "1": "Search and read transcripts and summaries" },
@@ -17806,6 +17831,7 @@ export const en = {
       firecrawl: "Web scraping, crawling and search.",
       apify: "Scrapers and automations (Actors), and their data.",
       context7: "Current documentation and code examples of libraries.",
+      executor: "Your MCP servers and APIs, through one connection.",
       digitalocean: "Droplets, apps, databases and more.",
       render: "Services, deploys, logs and metrics.",
       otter: "Meeting transcripts and summaries.",
@@ -19139,6 +19165,11 @@ export const en = {
       /** Added to a mailbox routine's instructions: the mailbox it was made for. */
       mailboxOnly: "Only the mailbox {{address}}.",
     },
+    /** A one-click server's address of one's own (`ownServerUrl`), under the connect form's advanced settings. */
+    ownAddress: {
+      label: "Your own address",
+      help: "Only for {{name}} you host yourself, or your organization's address there. Left blank, it signs in at {{name}} itself.",
+    },
     git: {
       token: "Access token",
       address: "Address",
@@ -19864,6 +19895,8 @@ export const en = {
       dmFixed: "A direct conversation can't be changed like a channel.",
       /** Editing or deleting a message that can't be: a voice message, an answer on a card, a line the app wrote. */
       messageFixed: "This message can't be changed.",
+      /** Deleting an agent's message while something on it isn't settled: an approval, a question, work under way. */
+      messageWaiting: "Something on this message is still open. Delete it once that's settled.",
       /** Limiting a public channel to roles: only a private one is. */
       rolesPrivate: "Only a private channel can be limited to roles. Make it private first.",
       rolesUnknown: "One of those roles isn't in the workspace anymore.",
@@ -22691,6 +22724,12 @@ export const en = {
         /** The words of every message, in every look, smallest step first. */
         textSize: "Text size",
         textSizeHelp: "Of messages, in every conversation and on all your devices",
+        width: "Conversation width",
+        widthHelp: "On wide screens, centers messages and the message box, on the web and in the desktop app",
+        width_full: "Full width",
+        width_narrow: "Narrow",
+        width_medium: "Medium",
+        width_wide: "Wide",
         fullMessages: "Show full messages",
         fullMessagesHelp: "Show long messages without “See more”, in every conversation and on all your devices",
         dockRequests: "Requests above the message box",
@@ -24926,7 +24965,7 @@ export const en = {
     list_issue_columns: { label: "List board columns", description: "Shows each column, its order and its stage." },
     request_public_link: {
       label: "Request a public link",
-      description: "Asks you to confirm a public link to a single Drive file.",
+      description: "Makes a public link to a single Drive file.",
     },
     list_issues: {
       label: "View tasks",

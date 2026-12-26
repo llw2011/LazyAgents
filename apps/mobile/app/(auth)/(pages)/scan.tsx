@@ -1,4 +1,4 @@
-import { checkServer, parseConnectLink, serverHost } from "@agenteschat/client/lib/server";
+import { checkServer, parseConnectLink, refusedHttpHost, serverHost } from "@agenteschat/client/lib/server";
 import { skyHourOf, workspaceInk } from "@agenteschat/ui/sky/workspace";
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from "expo-camera";
 import { type NativeStackNavigationOptions, Stack } from "expo-router";
@@ -57,6 +57,8 @@ export default function Scan() {
   const reduced = useReducedMotion();
   const [permission, requestPermission, readPermission] = useCameraPermissions();
   const [notOurs, setNotOurs] = useState(false);
+  // A code of a server set up without HTTPS: its host, for the line that says the app needs https.
+  const [httpHost, setHttpHost] = useState<string | null>(null);
   const [read, setRead] = useState<{ server: string; token?: string } | null>(null);
   const done = useRef(false);
   const lock = useSharedValue(1);
@@ -119,7 +121,10 @@ export default function Scan() {
         onBarcodeScanned={({ data }: BarcodeScanningResult) => {
           if (done.current) return;
           const link = parseConnectLink(data, { allowHttp: ALLOW_HTTP });
-          if (!link) return setNotOurs(true);
+          if (!link) {
+            setHttpHost(refusedHttpHost(data, { allowHttp: ALLOW_HTTP }));
+            return setNotOurs(true);
+          }
           done.current = true;
           // The read is the moment: the corners lock on and take the server's color, with one success tap on that
           // frame; nothing more until the confirmation.
@@ -172,7 +177,11 @@ export default function Scan() {
         >
           <Glass style={styles.hintGlass}>
             <Text variant="subhead" tone={notOurs ? "danger" : undefined} style={styles.hintText}>
-              {notOurs ? t("mobile.auth.scan.notOurs") : t("mobile.auth.scan.hint")}
+              {httpHost
+                ? t("mobile.auth.scan.needsHttps", { host: httpHost })
+                : notOurs
+                  ? t("mobile.auth.scan.notOurs")
+                  : t("mobile.auth.scan.hint")}
             </Text>
           </Glass>
           {/* The camera comes first (a team's computer shows the code); the address stays one tap away, on the

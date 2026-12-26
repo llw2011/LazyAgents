@@ -3,10 +3,11 @@ import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { HelpLink } from "@/components/HelpLink";
 import { createI18n } from "@/i18n";
+import { closeHelp, helpOpen } from "@/lib/help-dialog";
 import { LegalPage } from "@/pages/LegalPage";
 import { createFakeApi, seedState } from "./fake-api";
 import { renderPage, settle } from "./render";
@@ -25,7 +26,7 @@ describe("links read as ours, never the browser's blue", () => {
     }
   });
 
-  test("a link to a help page is a help line's link, to this server's own page in a new tab with no referrer", () => {
+  test("a link to a help page is a help line's link: a click opens it in the Help dialog, its address stays for a new tab", () => {
     for (const lng of ["en", "pt-BR"] as const) {
       render(
         <I18nextProvider i18n={createI18n(lng)}>
@@ -36,10 +37,26 @@ describe("links read as ours, never the browser's blue", () => {
       );
       const a = document.querySelector("a");
       expect(a?.className).toBe("ac-link ac-link--muted");
-      expect(a?.getAttribute("target")).toBe("_blank");
-      expect(a?.getAttribute("rel")).toBe("noopener noreferrer");
       expect(a?.getAttribute("href")).toBe(`${window.location.origin}/help/computers#folders`);
+      expect(a?.getAttribute("target")).toBeNull();
+      act(() => {
+        fireEvent.click(a as Element);
+      });
+      expect(helpOpen()?.place).toEqual({ kind: "doc", slug: "computers", section: "folders" });
+      closeHelp();
       cleanup();
     }
+  });
+
+  test("a link to the fork's guide opens its page in a new tab with no referrer", () => {
+    render(
+      <I18nextProvider i18n={createI18n("en")}>
+        <HelpLink slug="workspace-computer">The computer</HelpLink>
+      </I18nextProvider>,
+    );
+    const a = document.querySelector("a");
+    expect(a?.getAttribute("target")).toBe("_blank");
+    expect(a?.getAttribute("rel")).toBe("noopener noreferrer");
+    cleanup();
   });
 });

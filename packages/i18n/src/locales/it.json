@@ -1447,6 +1447,7 @@
       "systemFiles_other": "{{count}} file di sistema esclusi",
       "systemFilesHelp": "Dipendenze, cache e cartelle come node_modules e .git. Leggiamo solo ciò che appartiene agli agenti.",
       "never": "Chiavi, password e cronologia delle chat non vengono mai portate.",
+      "private": "I nuovi agenti rispondono solo a te finché non condividi ognuno dalla sua pagina.",
       "go_one": "Importa {{count}} elemento",
       "go_many": "Importa {{count}} elementi",
       "go_other": "Importa {{count}} elementi",
@@ -4353,6 +4354,7 @@
     "risky": {
       "title": "Solo ciò che è rischioso",
       "text": "Chiede prima di inviare, pagare o eliminare definitivamente.",
+      "textAsked": "Chiede prima di inviare, pagare o eliminare definitivamente. I post e i link pubblici che hai chiesto escono senza richiedere conferma.",
       "when": "Solo ciò che è rischioso"
     },
     "never": {
@@ -4452,6 +4454,9 @@
       "broken": "{{name}} non funziona più, quindi le email dei tuoi agenti aspettano",
       "givenUp": "I record di {{name}} sono mancati per 30 giorni, quindi i tuoi agenti lo hanno lasciato"
     },
+    "unansweredNotice_one": "{{name}} ha {{count}} conversazione email dall'esterno senza risposta",
+    "unansweredNotice_many": "{{name}} ha {{count}} conversazioni email dall'esterno senza risposta",
+    "unansweredNotice_other": "{{name}} ha {{count}} conversazioni email dall'esterno senza risposta",
     "state": {
       "off": "Disattivata",
       "creating": "In preparazione",
@@ -4466,6 +4471,7 @@
       "archived": "{{name}} era in archivio",
       "workspace": "Il lavoro di {{name}} era in pausa",
       "audience": "{{name}} parla solo con alcune persone",
+      "plan": "Il piano di IA di {{name}} risponde solo ad alcune persone",
       "limit": "Troppe email da fuori quel giorno",
       "sending": "L'invio era in pausa",
       "undeliverable": "Le risposte a questo indirizzo tornano sempre indietro",
@@ -4532,7 +4538,8 @@
       "outsideWhy": "Il piano di IA che usa risponde solo ad alcune persone.",
       "why": "Perché?",
       "changePlan": "Cambia il piano di IA",
-      "workspacePaused": "Il lavoro di {{name}} è in pausa, quindi le email restano senza risposta."
+      "workspacePaused": "Il lavoro di {{name}} è in pausa, quindi le email restano senza risposta.",
+      "wroteFirst": "Le persone esterne ricevono risposta solo se prima ha scritto loro {{name}}."
     },
     "health": {
       "bouncing": "Molte email di {{org}} tornano indietro.",
@@ -4558,7 +4565,7 @@
         "never": "Scrive a chiunque senza chiedere. Quando è l'email di uno sconosciuto ad avviare il lavoro, ti chiede comunque prima di una risposta che usa qualcosa di interno allo spazio di lavoro, e prima di qualsiasi altra cosa.",
         "always": "Ti chiede prima di ogni email."
       },
-      "strangers": "Le risposte agli sconosciuti possono usare ciò che c'è nelle istruzioni di {{name}} e nella descrizione di {{org}}.",
+      "strangers": "Le risposte agli sconosciuti possono usare le istruzioni di {{name}} e la descrizione di {{org}}. {{name}} può anche consultare il wiki, le attività, i file condivisi, la memoria del team e i canali pubblici che può leggere. In quel caso una persona approva la risposta prima che parta.",
       "done": "Fatto"
     },
     "addressStays": "L'indirizzo email di {{name}} resta {{address}}.",
@@ -4966,6 +4973,7 @@
     "routine": {
       "created": "Ho creato la routine <b>{{name}}</b> · {{schedule}}",
       "created_bare": "Ho creato la routine <b>{{name}}</b>",
+      "created_scheduled": "Programmato per {{when}}: <b>{{name}}</b>",
       "ownActions": "Fa da sola, senza chiedere: {{actions}}",
       "updated": "Ho cambiato {{fields}} della routine <b>{{name}}</b>",
       "updated_paused": "Ho messo in pausa la routine <b>{{name}}</b>",
@@ -6492,6 +6500,7 @@
       "trashNamed": "Sposta {{target}} nel cestino",
       "trashFolderNamed": "Sposta la cartella {{target}} nel cestino",
       "restoreNamed": "Ripristina {{target}} dal cestino",
+      "postInstagram": "Pubblicare su Instagram",
       "vault_make_password": "Crea una password",
       "answer_with_plan": "Rispondere a {{person}} con il piano di {{owner}}",
       "answer_with_plan_routine": "Eseguire la routine «{{routine}}» per {{person}} con il piano di {{owner}}",
@@ -9134,7 +9143,7 @@
       "find": "Cerca persone e agenti"
     },
     "agentsOnlyYou": "I tuoi agenti rispondono solo a te.",
-    "agentsOnlyYouHint": "Con un piano, puoi far rispondere ognuno anche ad altre persone dalla sua pagina.",
+    "agentsOnlyYouHint": "Puoi far rispondere ognuno anche ad altre persone dalla sua pagina.",
     "filters": "Filtra persone",
     "rolesOf": "Ruoli di {{name}}",
     "moreOf": "Altro per {{name}}",
@@ -16689,6 +16698,11 @@
       "context7": {
         "1": "Consultare la documentazione aggiornata delle librerie"
       },
+      "executor": {
+        "1": "Trovare e leggere gli strumenti delle tue app lì",
+        "2": "Chiamare quegli strumenti ed eseguire codice con loro",
+        "ask": "Di norma eseguire strumenti e codice chiede la tua approvazione"
+      },
       "digitalocean": {
         "1": "Vedere e modificare Droplet, app e database",
         "ask": "Ogni azione chiede la tua approvazione"
@@ -16923,6 +16937,7 @@
       "firecrawl": "Scraping, crawling e ricerca sul web.",
       "apify": "Scraper e automazioni (Actors), e i loro dati.",
       "context7": "Documentazione aggiornata ed esempi di codice delle librerie.",
+      "executor": "I tuoi server MCP e le tue API, in un'unica connessione.",
       "digitalocean": "Droplet, app, database e altro.",
       "render": "Servizi, deploy, log e metriche.",
       "otter": "Trascrizioni e riepiloghi delle riunioni.",
@@ -18200,6 +18215,10 @@
       "notCreated": "Non è stato possibile creare la routine. Puoi crearla in Routine.",
       "mailboxOnly": "Solo la casella {{address}}."
     },
+    "ownAddress": {
+      "label": "Il tuo indirizzo",
+      "help": "Solo per {{name}} sul tuo server, o l'indirizzo della tua organizzazione lì. Vuoto, accedi direttamente a {{name}}."
+    },
     "git": {
       "token": "Token di accesso",
       "address": "Indirizzo",
@@ -18963,6 +18982,7 @@
       "generalStays": "Tutti restano in #general.",
       "dmFixed": "Una conversazione diretta non si modifica come un canale.",
       "messageFixed": "Questo messaggio non si può modificare.",
+      "messageWaiting": "In questo messaggio c'è ancora qualcosa in sospeso. Eliminalo quando sarà risolto.",
       "rolesPrivate": "Solo un canale privato può essere limitato a dei ruoli. Rendilo privato prima.",
       "rolesUnknown": "Uno di quei ruoli non è più nel workspace.",
       "rolesMax": "Un canale può essere limitato al massimo a {{max}} ruoli.",
@@ -21442,6 +21462,12 @@
         "openLatest": "Messaggio più recente",
         "textSize": "Dimensione del testo",
         "textSizeHelp": "Dei messaggi, in tutte le conversazioni e su tutti i tuoi dispositivi",
+        "width": "Larghezza della conversazione",
+        "widthHelp": "Sugli schermi larghi, centra i messaggi e il campo del messaggio, sul web e nell’app desktop",
+        "width_full": "Larghezza intera",
+        "width_narrow": "Stretta",
+        "width_medium": "Media",
+        "width_wide": "Larga",
         "fullMessages": "Mostra i messaggi completi",
         "fullMessagesHelp": "Mostra i messaggi lunghi senza “Mostra altro”, in tutte le conversazioni e su tutti i tuoi dispositivi",
         "dockRequests": "Richieste sopra il campo del messaggio",
@@ -23394,7 +23420,7 @@
     },
     "request_public_link": {
       "label": "Richiedi un link pubblico",
-      "description": "Ti chiede di confermare un link pubblico a un solo file di Drive."
+      "description": "Crea un link pubblico a un solo file di Drive."
     },
     "list_issues": {
       "label": "Vedi attività",

@@ -297,6 +297,11 @@ export type EmailTemplate =
    */
   | { kind: "waitlist_confirm"; locale: EmailLocale; url: string; email?: string }
   /**
+   * The receipt of an application to the partner program (`joinPartnerWaitlist`). It carries nothing the person typed:
+   * anyone can type any address into a public form. `url`: the server's own address, for the pictures.
+   */
+  | { kind: "partner_waitlist"; locale: EmailLocale; url: string }
+  /**
    * Early access (ADR 0078): `email` may now create an account and workspaces, through `url` (the sign-up page
    * with the address filled in and the link's token), for `days` days.
    */
@@ -654,6 +659,14 @@ function withoutQuery(url: string): string {
   return url;
 }
 
+/** Emails to people who may have no account yet: the app's support chat is behind a sign-in, so an address comes first. */
+const BEFORE_AN_ACCOUNT: ReadonlySet<EmailTemplate["kind"]> = new Set([
+  "partner_waitlist",
+  "waitlist_confirm",
+  "early_access",
+  "invitation",
+]);
+
 /**
  * One email's content: our words in the subject, preheader, headline and buttons; what people typed or
  * agents wrote only in the body, made inert. `sender`: the self-hosted server's host, or null on LazyAgents.
@@ -662,16 +675,14 @@ function docOf(t: EmailTemplate, sender: string | null, help?: EmailHelp): Email
   const lang = emailLocale(t.locale);
   const w = wordsFor(lang);
   // Not where the body already says whom to write to (`support`), nor on an invite to an event, which may go outside.
+  const inApp = help?.chat ? (help.replies ? w.help.replyOrApp : w.help.app) : null;
+  const write = help?.email ? w.help.write(help.email) : null;
   const reach =
-    !help || "support" in t || t.kind === "calendar_invite"
+    "support" in t || t.kind === "calendar_invite"
       ? null
-      : help.chat
-        ? help.replies
-          ? w.help.replyOrApp
-          : w.help.app
-        : help.email
-          ? w.help.write(help.email)
-          : null;
+      : BEFORE_AN_ACCOUNT.has(t.kind)
+        ? (write ?? inApp)
+        : (inApp ?? write);
   const doc = (
     subject: string,
     preheader: string,
@@ -810,6 +821,10 @@ function docOf(t: EmailTemplate, sender: string | null, help?: EmailHelp): Email
         ],
         c.why,
       );
+    }
+    case "partner_waitlist": {
+      const c = w.partnerWaitlist;
+      return doc(c.subject, c.preheader, c.headline, [{ p: c.body }, { p: c.next }], c.why, { crew: ONBOARDING_CREW });
     }
     case "early_access": {
       const c = w.earlyAccess;

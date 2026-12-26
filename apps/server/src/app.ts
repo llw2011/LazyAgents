@@ -1,6 +1,7 @@
 import { StorageError } from "@agenteschat/adapters";
 import { BROWSER_EXTENSION_FILE, BROWSER_EXTENSION_PATH } from "@agenteschat/client/lib/browser-extension";
 import { supportChatOf } from "@agenteschat/config";
+import { queryTrace } from "@agenteschat/db";
 import { hostLook, MisconfiguredError, normalizeHost, ValidationError } from "@agenteschat/engine";
 import { GUIDE_PATH } from "@agenteschat/i18n/guide";
 import type { AgentesModule, Edition, ModuleContext } from "@agenteschat/modules";
@@ -18,7 +19,7 @@ import { errorPages, isPageRequest } from "./http/error-page";
 import { apiError, domainErrorResponse, routeOf, validationHook } from "./http/errors";
 import { isLoopbackHost } from "./http/native-hosts";
 import { pathOf } from "./http/path-ids";
-import { busyResponse } from "./load-shed";
+import { busyResponse, readsInLine } from "./load-shed";
 import { createLogger, type Logger, loggedPath } from "./logger";
 import { ownHosts } from "./operator/hosts";
 import { timeRoutes } from "./route-times";
@@ -136,6 +137,8 @@ export interface AppOptions {
   draining?: () => boolean;
   /** Why this process is overloaded now (`watchLoad`), or null: the apps' reads (and `/api/health?load=1`) answer 503. */
   overloaded?: () => string | null;
+  /** The apps' reads worked on at once (`readsInLine`), about the database pool's size; absent: no line. */
+  readsAtOnce?: number;
   /** Needed when modules register routes. */
   moduleContext?: ModuleContext;
   /** Database, auth and adapters. Without them only system routes are mounted (some tests). */
@@ -455,7 +458,12 @@ export function createApp(options: AppOptions) {
     await next();
     const h = c.res.headers;
     if (!h.has("x-frame-options")) h.set("x-frame-options", "DENY");
-    if (!h.has("content-security-policy")) h.set("content-security-policy", csp);
+    // What the API answers with is data: opened in a browser, nothing in it runs. Its few pages bring a policy.
+    if (!h.has("content-security-policy"))
+      h.set(
+        "content-security-policy",
+        c.req.path.startsWith("/api/") ? `script-src 'none'; form-action 'none'; ${csp}` : csp,
+      );
     if (!h.has("x-content-type-options")) h.set("x-content-type-options", "nosniff");
     // Never on a loopback address: a native server's own window opens it over http there (ADR 0265 §5).
     if (httpsPublicUrl && !h.has("strict-transport-security") && !isLoopbackHost(c.req.header("host"))) {
@@ -479,6 +487,26 @@ export function createApp(options: AppOptions) {
       const read = c.req.method === "GET" && !isPageRequest(c.req.raw.headers, "GET");
       const why = read ? overloaded() : null;
       return why && why !== "sockets" ? busyResponse() : next();
+    });
+  }
+  if (options.readsAtOnce) {
+    const inLine = readsInLine(options.readsAtOnce);
+    app.use("/api/app/*", async (c, next) => {
+      if (c.req.method !== "GET" || isPageRequest(c.req.raw.headers, "GET")) return next();
+      let late = true;
+      const trace = queryTrace.getStore();
+      // Whose read it is, before the session is looked up: a browser's cookies, an app's key.
+      const who = c.req.header("cookie") ?? c.req.header("authorization") ?? "";
+      const answer = await inLine(
+        who,
+        async () => {
+          late = false;
+          // Whoever hung up while in line gets no answer worked out.
+          return c.req.raw.signal.aborted ? new Response(null, { status: 499 }) : next();
+        },
+        () => trace?.count ?? 0,
+      );
+      return late ? busyResponse() : (answer ?? undefined);
     });
   }
   app.route("/api", api);

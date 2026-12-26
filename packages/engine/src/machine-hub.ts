@@ -309,6 +309,11 @@ export interface MachineCaller {
    * (`MachineCallOptions.answers`).
    */
   stopping?(): boolean;
+  /**
+   * The command answering this call waits here for its computer, to be asked for again. `over`: this process ends and
+   * told the next one to take the command over (`drain`), so it is never asked for again from here.
+   */
+  waitsFor?(callId: string): { readonly over: boolean; end(): void };
   /** The coding CLIs' pins every computer is sent, no canary's (ADR 0327), from the hub's cached releases. */
   fleetPins?(): Promise<CliPins>;
 }
@@ -406,7 +411,7 @@ export const HELD_TURN_DROPS = 3;
  * process that is gone: it is only ever taken over, its computer away at the first ask waited for as after a drop.
  */
 export async function callCommandThroughDrops(
-  hub: Pick<MachineCaller, "call" | "status" | "wake" | "stopping">,
+  hub: Pick<MachineCaller, "call" | "status" | "wake" | "stopping" | "waitsFor">,
   machineId: string,
   request: Extract<MachineRequest, { op: "exec" }>,
   options: MachineCallOptions & { waitMs?: number } = {},
@@ -439,13 +444,17 @@ export async function callCommandThroughDrops(
           throw error instanceof MachineRequestError && error.code !== "not_found" ? error : dropped;
         }
         if (drops <= HELD_TURN_DROPS && !leaving() && Date.now() < until) {
+          const waits = call.answers && hub.waitsFor?.(call.answers.callId);
           // It never left: the status that said the computer was back is up to `STATUS_ROW_MS` old.
           if (!cut) await sleep(1_000, undefined, { signal: call.signal }).catch(() => {});
           const back = await computerBackSoon(hub, machineId, {
             waitMs: until - Date.now(),
             signal: call.signal,
-            canceled: () => canceled() || leaving(),
+            canceled: () => canceled() || leaving() || waits?.over === true,
           });
+          // The next process's from now on: an end said here would be a second one, and this process is ending.
+          if (waits?.over && !canceled()) return await new Promise<never>(() => {});
+          waits?.end();
           if (back) continue;
         }
       }
@@ -594,10 +603,12 @@ export interface MachineHubDeps {
   heartbeatMs?: number;
   helloTimeoutMs?: number;
   /**
-   * Hellos this process works on at once (`MACHINE_HELLOS_AT_ONCE`); one more is turned away with a spread
-   * `retry-after=`, so a restart's reconnecting computers queue on their side instead of in the database pool. 0: no cap.
+   * Hellos this process works on at once (`MACHINE_HELLOS_AT_ONCE`); the next ones wait in line, holding a socket and no
+   * database connection, so a restart's reconnecting computers don't take the whole pool. 0: no cap.
    */
   maxHellos?: number;
+  /** How long one waits in line before it is turned away with a spread `retry-after=` (default `HELLO_WAIT_MS`). */
+  helloWaitMs?: number;
   /** Another process takes new links (`SHUTDOWN_HANDOVER_MS`): computers' links are handed over, and asked for (`bringHere`). */
   handsOver?: boolean;
   /**
@@ -949,6 +960,12 @@ export interface MachineBrowserHooks {
  * in a pool of 20 (`DATABASE_POOL_MAX`'s default) for the rest of the process.
  */
 export const MAX_HELLOS_AT_ONCE = 16;
+/**
+ * How long a hello waits in line for a slot, and how many wait at most: a computer turned away stays offline for tens of
+ * seconds, one in line for the moment those before it take. Well under the runner's own wait for a `welcome` (60 s).
+ */
+export const HELLO_WAIT_MS = 20_000;
+const HELLOS_WAITING_MAX = 2_000;
 
 /** 2 to 10 seconds: computers turned away together don't all come back in the same second. */
 export const helloRetryAfterSeconds = (random = Math.random) => 2 + Math.floor(random() * 9);
@@ -990,8 +1007,47 @@ export function createMachineHub(deps: MachineHubDeps) {
   const maxHellos = deps.maxHellos ?? MAX_HELLOS_AT_ONCE;
   /** Hellos holding a slot, by computer: one at a time each, so one token looping hellos can't hold them all. */
   const helloing = new Map<string, MachineConnection>();
+  /** Hellos in line for a slot, the first to come first. `go`: it has one now, or never will. */
+  const inLine = new Map<string, { conn: MachineConnection; go: (slot: boolean) => void }>();
+  const nextInLine = () => {
+    for (const [id, { conn, go }] of inLine) {
+      if (helloing.size >= maxHellos) return;
+      inLine.delete(id);
+      if (!conn.closed) helloing.set(id, conn);
+      go(!conn.closed);
+    }
+  };
   const endHello = (conn: MachineConnection) => {
     for (const [id, c] of helloing) if (c === conn) helloing.delete(id);
+    nextInLine();
+  };
+  /** A slot for this computer's hello, now or in its turn; false: it already has one, or waited too long. */
+  const helloSlot = (machineId: string, conn: MachineConnection): boolean | Promise<boolean> => {
+    // It may have hung up while its token was read.
+    if (conn.closed || helloing.has(machineId) || inLine.has(machineId)) return false;
+    if (helloing.size < maxHellos) {
+      helloing.set(machineId, conn);
+      return true;
+    }
+    if (inLine.size >= HELLOS_WAITING_MAX) return false;
+    return new Promise((resolve) => {
+      const late = setTimeout(() => {
+        inLine.delete(machineId);
+        resolve(false);
+      }, deps.helloWaitMs ?? HELLO_WAIT_MS);
+      const go = (slot: boolean) => {
+        clearTimeout(late);
+        resolve(slot);
+      };
+      inLine.set(machineId, { conn, go });
+    });
+  };
+  /** This process takes no more computers: the ones in line go to the next one at once. */
+  const clearLine = () => {
+    for (const [id, { go }] of inLine) {
+      inLine.delete(id);
+      go(false);
+    }
   };
   /** Hellos turned away busy since the last `takeBusyHellos`: admission throttling, told apart from computers down. */
   let busyHellos = 0;
@@ -1022,6 +1078,8 @@ export function createMachineHub(deps: MachineHubDeps) {
   const mcpCalls = new Map<string, Promise<McpOutcome>>();
   /** The same for the `mcp.call`s handed to the process running their turn. */
   const mcpElsewhere = new Map<string, Promise<McpOutcome>>();
+  /** Commands waiting here for their computer, to be asked for again (`callCommandThroughDrops`). */
+  const waiting = new Set<{ callId: string; over: boolean }>();
   /** Frames handed over and not over yet: who hears what the other process says of each. */
   const handed = new Map<string, (told: McpTold) => void>();
   const passedOver = new TtlCache<true>(MCP_PASS_OVER_MS);
@@ -1207,6 +1265,15 @@ export function createMachineHub(deps: MachineHubDeps) {
   async function accept(conn: MachineConnection, frame: Extract<RunnerFrame, { type: "hello" }>) {
     if (conn.machineId || conn.authing) return;
     conn.authing = true;
+    /** Its proxy still sends here. No `retry-after=`: the runner's own backoff takes it elsewhere, slower each time. */
+    const leaves = () => {
+      if (!leaving && !stopping) return false;
+      const { code, reason } = leaving ? SERVER_HANDOVER_CLOSE : SERVER_STOP_CLOSE;
+      try {
+        conn.socket.close(code, reason);
+      } catch {}
+      return true;
+    };
     const heardAt = new Date();
     if (frame.protocol < MIN_RUNNER_PROTOCOL) {
       return refuse(
@@ -1216,17 +1283,23 @@ export function createMachineHub(deps: MachineHubDeps) {
         MACHINE_CLOSE.outdated,
       );
     }
-    const machine = await authenticateMachine(db, frame.token);
-    if (!machine) {
-      return refuse(
+    const badToken = () =>
+      refuse(
         conn,
         "invalid_token",
         "This computer's token isn't valid. It may have been removed. Pair it again.",
         MACHINE_CLOSE.invalidToken,
       );
-    }
+    let machine = await authenticateMachine(db, frame.token);
+    if (!machine) return badToken();
     // The slot is taken past the token's one indexed read, so a bad token never holds one.
-    if (maxHellos > 0 && (helloing.has(machine.id) || helloing.size >= maxHellos)) {
+    const slot = maxHellos === 0 || helloSlot(machine.id, conn);
+    if (slot !== true && (await slot)) {
+      // Read again: it may have changed, or been removed, while this one stood in line.
+      machine = await authenticateMachine(db, frame.token);
+      if (!machine) return badToken();
+    } else if (slot !== true) {
+      if (conn.closed || leaves()) return;
       busyHellos++;
       // Parsed by `retryAfterFromReason` (`@agenteschat/client` lib/backoff.ts): the runner waits it out, spread further.
       try {
@@ -1234,19 +1307,10 @@ export function createMachineHub(deps: MachineHubDeps) {
       } catch {}
       return;
     }
-    helloing.set(machine.id, conn);
     // Protocol 9: a runner that says nothing about the pause isn't paused.
     const reported =
       frame.protocol >= PAUSE_PROTOCOL ? await memberPause(db, machine.orgId, pauseOf(frame.paused)) : null;
-    if (conn.closed) return;
-    if (leaving || stopping) {
-      // Its proxy still sends here. No `retry-after=`: the runner's own backoff takes it elsewhere, slower each time.
-      const { code, reason } = leaving ? SERVER_HANDOVER_CLOSE : SERVER_STOP_CLOSE;
-      try {
-        conn.socket.close(code, reason);
-      } catch {}
-      return;
-    }
+    if (conn.closed || leaves()) return;
     if (conn.helloTimer) clearTimeout(conn.helloTimer);
     conn.helloTimer = null;
     conn.machineId = machine.id;
@@ -1707,7 +1771,8 @@ export function createMachineHub(deps: MachineHubDeps) {
    */
   async function answerOnce(orgId: string, machineId: string, frame: McpCall, readThere = false) {
     if (await claimCall(orgId, machineId, frame.callId)) return runClaimed(orgId, machineId, frame, readThere);
-    const out = await storedAnswer(machineId, frame.callId, mcpRepeatWaitMs);
+    const out =
+      (await storedAnswer(machineId, frame.callId, mcpRepeatWaitMs, () => givenUp(orgId, frame.callId))) ?? CUT_OFF;
     // Canceled, the call was answered at once: its command may run on, the process that would have stopped it gone.
     if (readThere || (out !== CUT_OFF && !(await runCanceled(frame.taskId)))) return out;
     return (await leftCommand(orgId, machineId, frame, () => false)) ?? out;
@@ -1772,9 +1837,14 @@ export function createMachineHub(deps: MachineHubDeps) {
     machineId: string,
     callId: string,
     waitMs: number,
-    stop: () => boolean,
+    stop: () => boolean | Promise<boolean>,
   ): Promise<McpOutcome | null>;
-  async function storedAnswer(machineId: string, callId: string, waitMs: number, stop?: () => boolean) {
+  async function storedAnswer(
+    machineId: string,
+    callId: string,
+    waitMs: number,
+    stop?: () => boolean | Promise<boolean>,
+  ) {
     for (const since = Date.now(); ; ) {
       const rows = await db
         .select({ result: machineMcpCalls.result })
@@ -1786,8 +1856,26 @@ export function createMachineHub(deps: MachineHubDeps) {
         return CUT_OFF;
       }
       await Bun.sleep(rpcPollMs);
-      if (stop?.()) return null;
+      if (await stop?.()) return null;
     }
+  }
+
+  /** The process that asked for the call's command stopped, and said that it leaves it (`drain`). */
+  async function givenUp(orgId: string, callId: string) {
+    const [last] = await db
+      .select({ status: machineRpc.status, reply: machineRpc.reply })
+      .from(machineRpc)
+      .where(
+        and(
+          eq(machineRpc.orgId, orgId),
+          gt(machineRpc.createdAt, new Date(Date.now() - RUN_TOOL_TOKEN_TTL_MS)),
+          sql`${machineRpc.request}->'answers'->>'callId' = ${callId}`,
+        ),
+      )
+      .orderBy(desc(machineRpc.createdAt))
+      .limit(1)
+      .catch(() => []);
+    return last?.status === "failed" && last.reply?.gone === true;
   }
 
   /**
@@ -1890,8 +1978,14 @@ export function createMachineHub(deps: MachineHubDeps) {
           void stopHeld(hub, asked.on, request, HELD_TURN_WAIT_MS);
           return null;
         }
-        if (back && Date.now() - backAt > REASK_WAIT_MS) {
-          // Its process is gone, or it would have asked again by now.
+        const next = await newest();
+        if (next && next.id !== asked.id) {
+          asked = next;
+          cutAt = backAt = 0;
+          continue;
+        }
+        if (back && (row.reply?.gone === true || Date.now() - backAt > REASK_WAIT_MS)) {
+          // Its process is gone: it said so, or it would have asked again by now.
           const reply = await callCommandThroughDrops(
             hub,
             asked.on,
@@ -1899,11 +1993,6 @@ export function createMachineHub(deps: MachineHubDeps) {
             { answers, signal: stopped },
           ).catch(() => null);
           return reply && !stopped.aborted ? ended(reply, new Date()) : null;
-        }
-        const next = await newest();
-        if (next && next.id !== asked.id) {
-          asked = next;
-          cutAt = backAt = 0;
         }
         continue;
       }
@@ -2044,7 +2133,7 @@ export function createMachineHub(deps: MachineHubDeps) {
         const heard = () => ask.words() > words;
         const out = await storedAnswer(machineId, callId, told ? 0 : mcpRepeatWaitMs, heard);
         if (!out) continue;
-        if (told || out.ok || out.error.code !== CUT_OFF.error.code) return out;
+        if (out.ok || out.error.code !== CUT_OFF.error.code) return out;
         // Its process is gone, but not the command it left running from here.
         const left = await leftCommand(orgId, machineId, frame, heard);
         if (left) return left;
@@ -2749,6 +2838,12 @@ export function createMachineHub(deps: MachineHubDeps) {
     conn.closed = true;
     if (conn.helloTimer) clearTimeout(conn.helloTimer);
     if (conn.pingTimer) clearInterval(conn.pingTimer);
+    // Its place in line goes with it: the computer dials again before that turn came.
+    for (const [id, waiting] of inLine)
+      if (waiting.conn === conn) {
+        inLine.delete(id);
+        waiting.go(false);
+      }
     // Sent and not answered: the runner aborts what still runs, but it may already have had effects.
     // `serverStop`: this server is stopping (a restart) or hands the link over, not the computer or its network.
     const serverStop = stopping || close === SERVER_HANDOVER_CLOSE;
@@ -3100,6 +3195,12 @@ export function createMachineHub(deps: MachineHubDeps) {
     // Once the links were handed over another process has them: what the hand-over cut goes on there.
     stopping: () => stopping && !leaving,
 
+    waitsFor(callId: string) {
+      const wait = { callId, over: false, end: () => void waiting.delete(wait) };
+      waiting.add(wait);
+      return wait;
+    },
+
     /** Sends a request to a machine, wherever its socket is. Offline: `MachineOfflineError`. */
     async call<Op extends MachineOp>(
       machineId: string,
@@ -3261,6 +3362,7 @@ export function createMachineHub(deps: MachineHubDeps) {
      */
     async handOverLinks(ms: number) {
       leaving = true;
+      clearLine();
       const until = Date.now() + ms;
       const closing: Promise<void>[] = [];
       let last: string | null = null;
@@ -3289,6 +3391,7 @@ export function createMachineHub(deps: MachineHubDeps) {
     /** Stops listening and closes every socket (shutdown, tests): drops of our own, not the computers'. */
     async stop() {
       stopping = true;
+      clearLine();
       for (const off of subscriptions) off();
       subscriptions.length = 0;
       for (const conn of [...local.values()]) {
@@ -3302,18 +3405,40 @@ export function createMachineHub(deps: MachineHubDeps) {
 
     /**
      * After `stop()`: waits (at most `ms`) for the `mcp.call`s still running here, so their answers are stored
-     * before the database closes and the runner's copy on the next server gets them instead of a cut-off.
+     * before the database closes and the runner's copy on the next server gets them instead of a cut-off. A command
+     * still waiting for its computer by then is left to the next server: its row says so (`gone`), and it is taken over
+     * there at once, not after the time a process that may be alive gets.
      */
     async drain(ms: number) {
-      if (mcpCalls.size === 0) return;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([
-        Promise.allSettled([...mcpCalls.values()]),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, ms);
-        }),
-      ]);
-      clearTimeout(timer);
+      if (mcpCalls.size > 0) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          Promise.allSettled([...mcpCalls.values()]),
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, ms);
+          }),
+        ]);
+        clearTimeout(timer);
+      }
+      const left = [...waiting];
+      if (left.length === 0) return;
+      // Here first, then in the rows: never two processes asking for one command.
+      for (const wait of left) wait.over = true;
+      await db
+        .update(machineRpc)
+        .set({ reply: sql`jsonb_set(${machineRpc.reply}, '{gone}', 'true')` })
+        .where(
+          and(
+            gt(machineRpc.createdAt, new Date(Date.now() - RUN_TOOL_TOKEN_TTL_MS)),
+            eq(machineRpc.status, "failed"),
+            inArray(
+              sql`${machineRpc.request}->'answers'->>'callId'`,
+              left.map((wait) => wait.callId),
+            ),
+          ),
+        )
+        // Not said: the next server waits as for a process that died.
+        .catch(() => undefined);
     },
   };
   return hub;

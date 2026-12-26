@@ -1780,6 +1780,7 @@ async function completeMcpOAuth(
       connectionId: row.connectionId,
       initialAgentIds: row.initialAgentIds,
       owner: row.personal ? user.id : null,
+      preset: row.preset,
     });
     return { ...stored, returnTo: row.returnTo };
   }

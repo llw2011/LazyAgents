@@ -1,6 +1,54 @@
 {
-  "head": "534459f6c6",
+  "head": "3bebd1a11c",
   "releases": [
+    {
+      "version": "0.0.1-beta.27",
+      "date": "2026-12-27",
+      "note": "0.0.1-beta.27 and mobile 0.1.11 (upstream main 71ba73375b merged; Help and What's new open as dialogs over the page)",
+      "changes": [
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "a plan and a reason for upstream's newest commits"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "test",
+          "scope": "fork",
+          "text": "the merged tests expect the fork (LazyAgents brand, lazyagents://, own voice settings, no Cloud edition); settings map and unavailable page regenerated"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "mobile",
+          "text": "the app keeps its one bundle id and package, com.llw.lazyagents (upstream's APP_ID override left out)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new after the upstream main sync (71ba73375b)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "feat",
+          "scope": "web",
+          "text": "Help center and What's new open as a dialog over the page"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat main (71ba73375b, 45 commits past d53edc5461)"
+        },
+        {
+          "date": "2026-12-26",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.26"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.26",
       "date": "2026-12-26",
@@ -777,12 +825,12 @@
   "fork": {
     "upstream": "agentes-chat/agentes-chat",
     "synced": {
-      "sha": "d53edc5461",
-      "label": "main (v0.1.38)",
+      "sha": "71ba73375b",
+      "label": "main",
       "date": "2026-12-26"
     },
     "checked": {
-      "sha": "cabc63f49c",
+      "sha": "7d938c8df0",
       "date": "2026-12-26"
     },
     "labels": {
@@ -1101,9 +1149,9 @@
     },
     "notMerged": [
       {
-        "sha": "cabc63f49c",
+        "sha": "7d938c8df0",
         "date": "2026-12-26",
-        "subject": "fix(engine): a follow-up from an outside chat is read against the last talk in that chat (#3697)",
+        "subject": "fix(engine): don't post the opening line after an answer of the run (#3735)",
         "reason": "merge-server",
         "plan": "merge",
         "why": {
@@ -1113,21 +1161,33 @@
         "release": null
       },
       {
-        "sha": "0541221dcc",
+        "sha": "5fc791fc7b",
         "date": "2026-12-26",
-        "subject": "fix(ci): only agentes-chat's own repository pushes the images (#1354)",
-        "reason": "ci",
-        "plan": "never",
+        "subject": "fix(engine): move a clip to OpenRouter only with the workspace's own key (#3731)",
+        "reason": "merge-server",
+        "plan": "merge",
         "why": {
-          "zh": "上游自己的 CI。fork 用 fork-*.yml 构建。",
-          "en": "Upstream's own CI; the fork builds with fork-*.yml."
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
         },
         "release": null
       },
       {
-        "sha": "5cf2229369",
+        "sha": "ba49531beb",
         "date": "2026-12-26",
-        "subject": "docs(privacy): approvals wait for a person only where the workspace asks for them (#3696)",
+        "subject": "fix(engine): acknowledge slow DMs and recover from rejected video credentials (#3728)",
+        "reason": "merge-server",
+        "plan": "merge",
+        "why": {
+          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
+          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
+        },
+        "release": null
+      },
+      {
+        "sha": "859e347898",
+        "date": "2026-12-26",
+        "subject": "fix(web): every AI account's bar and button line up in one column (#3720)",
         "reason": "merge-web",
         "plan": "merge",
         "why": {
@@ -1137,357 +1197,9 @@
         "release": null
       },
       {
-        "sha": "7a65ee5541",
+        "sha": "bc44c4cfb6",
         "date": "2026-12-26",
-        "subject": "fix(engine): waiting in line for a busy computer is a context step, not an error (#3688)",
-        "reason": "migration",
-        "plan": "merge",
-        "why": {
-          "zh": "带数据库迁移。合入时排在 fork 自己的 0526 之后，先用数据库副本试启动，再上线。",
-          "en": "Carries a database migration. Merged after the fork's own 0526, tried on a copy of the database before it goes live."
-        },
-        "release": null
-      },
-      {
-        "sha": "0d5b021a82",
-        "date": "2026-12-26",
-        "subject": "feat(engine,web,mobile): an agent's mailbox says whom it answers, and nobody's email goes unanswered unnoticed (#3677)",
-        "reason": "optin-mail",
-        "plan": "merge",
-        "why": {
-          "zh": "智能体自己的邮箱。要第三方 MillionSend 的密钥（AGENT_MAIL_*），不配就不开。合入，默认关。",
-          "en": "Agents' own email. It needs a MillionSend key (AGENT_MAIL_*) and stays off without one. Merged, off by default."
-        },
-        "release": null
-      },
-      {
-        "sha": "93cbbeab81",
-        "date": "2026-12-26",
-        "subject": "feat(engine): one receipt by email for an application to the partner program (#3672)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "745a9dfe1a",
-        "date": "2026-12-26",
-        "subject": "fix(engine): keep a background work to the thread it talks in (#2399)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "3c1a77bfb9",
-        "date": "2026-12-26",
-        "subject": "fix(runner): keep the empty files Grok binds read-only, so a second turn doesn't stop the first (#3692)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "3468aa968a",
-        "date": "2026-12-26",
-        "subject": "feat(mobile): APP_ID builds the app under another bundle id and package (#1107)",
-        "reason": "apk",
-        "plan": "apk",
-        "why": {
-          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
-          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
-        },
-        "release": null
-      },
-      {
-        "sha": "53f1a51d7d",
-        "date": "2026-12-26",
-        "subject": "fix(web): a scroll right after a jump in a conversation always wins (#3691)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "cfe1eb5859",
-        "date": "2026-12-26",
-        "subject": "perf: keep a DM's session across authors, and start recent agents' workers as the runner starts (#3277)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "dff5a9081f",
-        "date": "2026-12-26",
-        "subject": "feat: an agent looks inside by itself before it answers a stranger, and a person reads the answer (#3505)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "2c3b8e86de",
-        "date": "2026-12-26",
-        "subject": "perf(engine): find the open handed tasks from the tasks, not from every work (#3690)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "49ad38e07f",
-        "date": "2026-12-26",
-        "subject": "feat(web): replies and quoted passages show the original as the forwarded card does (#3687)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "74a068aaa0",
-        "date": "2026-12-26",
-        "subject": "fix(engine): a review of work shows its request as the work was given it, whatever it was edited to since (#3689)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "b1afdfc27f",
-        "date": "2026-12-26",
-        "subject": "feat: an administrator deletes any message of a channel (#3686)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "fa951fb6f9",
-        "date": "2026-12-26",
-        "subject": "fix(calls): a call a person asked for rings at night too, with an email or a page in the conversation (#3684)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "742221b81b",
-        "date": "2026-12-26",
-        "subject": "fix(engine): shrink pictures past the many-image limit before an AI sees them (#3680)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "bacd59bd09",
-        "date": "2026-12-26",
-        "subject": "feat: count silently which approval cards the person had already asked for (#3631)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "bfb039ef9f",
-        "date": "2026-12-26",
-        "subject": "chore(desktop): 0.9.28 (#3685)",
-        "reason": "version",
-        "plan": "never",
-        "why": {
-          "zh": "上游自己的版本号。fork 用自己的版本。",
-          "en": "Upstream's version bump; the fork has its own versions."
-        },
-        "release": null
-      },
-      {
-        "sha": "e7bf10bc62",
-        "date": "2026-12-26",
-        "subject": "fix(runner): a sign-in whose pasted code gets nowhere fails instead of waiting out its time (#3683)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "09017d9e77",
-        "date": "2026-12-26",
-        "subject": "feat: a public link the person asked for is made without asking again (#3627)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "2a24057916",
-        "date": "2026-12-26",
-        "subject": "chore(setup): install.sh runs setup 0.1.3 (#3682)",
-        "reason": "setup-version",
-        "plan": "change",
-        "why": {
-          "zh": "上游安装包（@agenteschat/setup）的版本。fork 的安装包是 @lazyagents/setup，合入代码改动，不用它的版本号和发布流程。",
-          "en": "Upstream's setup package version. The fork's package is @lazyagents/setup: the code change is merged, not its version or release workflow."
-        },
-        "release": null
-      },
-      {
-        "sha": "b311457bc6",
-        "date": "2026-12-26",
-        "subject": "feat: a post the person asked for goes out without asking again (#3602)",
-        "reason": "migration",
-        "plan": "merge",
-        "why": {
-          "zh": "带数据库迁移。合入时排在 fork 自己的 0526 之后，先用数据库副本试启动，再上线。",
-          "en": "Carries a database migration. Merged after the fork's own 0526, tried on a copy of the database before it goes live."
-        },
-        "release": null
-      },
-      {
-        "sha": "5422feccdd",
-        "date": "2026-12-26",
-        "subject": "ci(desktop): release an older commit of main from a release/desktop-* branch (#3681)",
-        "reason": "ci",
-        "plan": "never",
-        "why": {
-          "zh": "上游自己的 CI。fork 用 fork-*.yml 构建。",
-          "en": "Upstream's own CI; the fork builds with fork-*.yml."
-        },
-        "release": null
-      },
-      {
-        "sha": "cd3a985597",
-        "date": "2026-12-26",
-        "subject": "feat(engine): product_help knows every setting, from a map made from the code (#3037)",
-        "reason": "apk",
-        "plan": "apk",
-        "why": {
-          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
-          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
-        },
-        "release": null
-      },
-      {
-        "sha": "81f152ce5e",
-        "date": "2026-12-26",
-        "subject": "Executor as a one-click connector; passkey prompts take the site's other way in (#3041)",
-        "reason": "migration",
-        "plan": "merge",
-        "why": {
-          "zh": "带数据库迁移。合入时排在 fork 自己的 0526 之后，先用数据库副本试启动，再上线。",
-          "en": "Carries a database migration. Merged after the fork's own 0526, tried on a copy of the database before it goes live."
-        },
-        "release": null
-      },
-      {
-        "sha": "592409a762",
-        "date": "2026-12-26",
-        "subject": "fix(setup): six small gaps left after the 0.1.2 install tests (setup 0.1.3) (#3618)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "374a55532a",
-        "date": "2026-12-26",
-        "subject": "fix(mobile): a call goes on where the phone gives the app no frames, and one let go of for a pause comes back by itself (#3668)",
-        "reason": "apk",
-        "plan": "apk",
-        "why": {
-          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
-          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
-        },
-        "release": null
-      },
-      {
-        "sha": "72ba7a64d6",
-        "date": "2026-12-26",
-        "subject": "feat(mobile): the call has a bar over every page, and one other person or agent fills its own (#3616)",
-        "reason": "apk",
-        "plan": "apk",
-        "why": {
-          "zh": "改了手机原生部分（通话铃声、锁屏、通知等）。OTA 发不了，合入后要出新 APK。",
-          "en": "Changes the phone's native part (call ringing, lock screen, notifications). OTA can't carry it: a new APK is needed."
-        },
-        "release": null
-      },
-      {
-        "sha": "75fda62635",
-        "date": "2026-12-26",
-        "subject": "feat: a new agent starts private and is shared on purpose (#3675)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "bc42f4d278",
-        "date": "2026-12-26",
-        "subject": "fix(ui): a message's time in the margin is never covered by its card (#2770)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "fd06386b02",
-        "date": "2026-12-26",
-        "subject": "fix(mobile): say the app needs https when a server's address is plain http (#2580)",
+        "subject": "fix(web,mobile,engine): a leave with no answer never reads as another device's seat (#3709)",
         "reason": "merge-mobile",
         "plan": "merge",
         "why": {
@@ -1497,33 +1209,9 @@
         "release": null
       },
       {
-        "sha": "72afb15c14",
+        "sha": "b62e392976",
         "date": "2026-12-26",
-        "subject": "fix(agents): a notebook page a little over the limit is saved and says by how much (#3654)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "e2086d8b96",
-        "date": "2026-12-26",
-        "subject": "fix(engine): a stopping server hands its running commands over at once (#3640)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "3eeab2256c",
-        "date": "2026-12-26",
-        "subject": "feat(web): choose how wide the conversation gets on a large screen (#3622)",
+        "subject": "fix(desktop): on Windows, end a server left running from this folder (#3713)",
         "reason": "merge-web",
         "plan": "merge",
         "why": {
@@ -1533,33 +1221,9 @@
         "release": null
       },
       {
-        "sha": "c1fd4e7480",
+        "sha": "147d4033f4",
         "date": "2026-12-26",
-        "subject": "fix(server): API answers bring their own content policy (#3676)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "90629a6ab6",
-        "date": "2026-12-26",
-        "subject": "feat(engine,server): an AI app sends a file from its computer with upload_file (#3674)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "0ae424444a",
-        "date": "2026-12-26",
-        "subject": "fix(runner,web): a new server's first agent connects its AI at once and stays online after a restart (#3673)",
+        "subject": "fix(engine): every tool's pictures stay within 3000 px a side for the model (#3710)",
         "reason": "merge-server",
         "plan": "merge",
         "why": {

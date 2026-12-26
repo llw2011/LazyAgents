@@ -1,6 +1,6 @@
 {
-  "id": "25202e16-88f6-48c4-baf8-5d73aebfc53a",
-  "prevId": "b31c8432-e8a5-42c0-8650-dce2f94bcbf1",
+  "id": "c2a661da-f4b2-4627-b04a-2a9ffe3399c4",
+  "prevId": "cfbb5068-02ea-48d4-b5c7-1a5d29dbf419",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2426,7 +2426,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'risky'"
+          "default": "'never'"
         },
         "devices_help": {
           "name": "devices_help",
@@ -5658,6 +5658,19 @@
         "left_at": {
           "name": "left_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dropped": {
+          "name": "dropped",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "media_sessions": {
+          "name": "media_sessions",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": false
         },
@@ -10740,6 +10753,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "preset": {
+          "name": "preset",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "composio_account_id": {
           "name": "composio_account_id",
           "type": "text",
@@ -11976,6 +11995,12 @@
         "connection_id": {
           "name": "connection_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "preset": {
+          "name": "preset",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -18442,12 +18467,6 @@
         "last_used_at": {
           "name": "last_used_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "codex_models": {
-          "name": "codex_models",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         }

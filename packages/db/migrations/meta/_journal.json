@@ -3526,15 +3526,43 @@
     {
       "idx": 544,
       "version": "7",
-      "when": 1798237135837,
-      "tag": "0544_codex_account_models",
+      "when": 1798253690635,
+      "tag": "0544_call_seat_dropped",
       "breakpoints": true
     },
     {
       "idx": 545,
       "version": "7",
-      "when": 1798237195837,
-      "tag": "0545_new_workspaces_ask_risky",
+      "when": 1798262680617,
+      "tag": "0545_connection_preset",
+      "breakpoints": true
+    },
+    {
+      "idx": 546,
+      "version": "7",
+      "when": 1798265164923,
+      "tag": "0546_approval_unasked_for",
+      "breakpoints": true
+    },
+    {
+      "idx": 547,
+      "version": "7",
+      "when": 1798273380232,
+      "tag": "0547_computer_wait_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 548,
+      "version": "7",
+      "when": 1798273440232,
+      "tag": "0548_codex_account_models",
+      "breakpoints": true
+    },
+    {
+      "idx": 549,
+      "version": "7",
+      "when": 1798273500232,
+      "tag": "0549_new_workspaces_ask_risky",
       "breakpoints": true
     }
   ]

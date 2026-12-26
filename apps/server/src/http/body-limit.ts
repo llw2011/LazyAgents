@@ -1,3 +1,4 @@
+import { APP_FILES_PATH } from "@agenteschat/engine";
 import { SKILL_ZIP_BASE64_CHARS } from "@agenteschat/tokens/skills";
 import type { Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -16,8 +17,8 @@ export const API_BODY_BYTES = 8 * MIB;
 
 /**
  * Routes that cap their own body: the uploads and imports with their own answer when it is too large, the webhooks
- * and a computer's upload, which count the bytes as they read them, and the git proxy, which passes a push through
- * without holding it.
+ * and a computer's upload, which count the bytes as they read them, an AI app's file, and the git proxy, which passes
+ * a push through without holding it.
  */
 const OWN_LIMIT = [
   ...MULTIPART_PATHS,
@@ -29,6 +30,7 @@ const OWN_LIMIT = [
   /^\/api\/hooks\//,
   /^\/api\/github-app\/webhook$/,
   /^\/api\/git\//,
+  new RegExp(`^${APP_FILES_PATH}$`),
 ];
 
 /** A skill's folder as a base64 zip: what the import's own schema accepts, and the fields around it. */

@@ -3,7 +3,6 @@ import { keys, useWikiPage, useWikiReads, useWikiTrash, useWikiTree } from "@age
 import { relativeTime } from "@agenteschat/client/lib/format";
 import { can } from "@agenteschat/client/lib/permissions";
 import { isImportedPage, outlineOf, type WikiFolder, wikiSlug, wikiTree } from "@agenteschat/client/lib/wiki";
-import { docsUrl } from "@agenteschat/i18n/docs";
 import {
   AvatarStack,
   BulkBar,
@@ -38,6 +37,7 @@ import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { copyText } from "@/lib/context-menu";
 import { entityMenu } from "@/lib/entity-menu";
+import { openHelp } from "@/lib/help-dialog";
 import type { VaultFile } from "@/lib/obsidian";
 import { usePageTitle } from "@/lib/page-title";
 import { useToast } from "@/lib/toast";
@@ -670,7 +670,7 @@ function HomeHead({
                 {t("wiki.gitSync.open")}
               </MenuItem>
             )}
-            <MenuItem icon="book" onSelect={() => window.open(docsUrl("wiki"), "_blank", "noopener")}>
+            <MenuItem icon="book" onSelect={() => openHelp({ kind: "doc", slug: "wiki" })}>
               {t("wiki.how")}
             </MenuItem>
           </MoreMenu>
