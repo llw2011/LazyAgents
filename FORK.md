@@ -86,13 +86,29 @@ The [release guide](PUBLIC_RELEASE.md) describes the maintainer commands. Each s
 The private main branch receives reviewed changes first. Its scanned source snapshot becomes a commit on
 public main. The public build boots the packaged Linux server, checks its database and verifies the universal
 Mac app. The private signer checks the source tree and the public run before signing the app bundle and
-`native.json`. The public publisher verifies both signatures and checks all 17 uploaded files before opening
+`native.json`. It also signs the Windows installer. The public publisher verifies the signatures and checks all 20 uploaded files before opening
 the version release. The last step updates `latest.json` on the `desktop-latest` prerelease.
 
 The beta channel includes prereleases. The native packages cover macOS and Linux on x64 and ARM64.
 The desktop release includes a universal Mac DMG and updater bundle. The app is ad hoc signed and
 not notarized. macOS may ask for permission again after an update. The OTA signature is separate.
 Keep an offline backup of the updater key. Losing it requires a fresh installation on each Mac.
+
+### Windows (x64)
+
+The release includes `lazyagents_<version>_x64-setup.exe` (NSIS, per user), its `.sha256` and its updater `.sig`.
+The private signer signs it with our own self-signed certificate (`CN=LazyAgents (self-signed)`, secrets
+`WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD`) using `osslsigncode`, then signs the signed file with the updater key.
+The public publisher gets only the signature block and attaches it to the unsigned installer it built,
+so no signed binary crosses from the private repository. `latest.json` lists it as `windows-x86_64` and `windows-x86_64-nsis`.
+
+No commercial certificate means Windows SmartScreen warns on the first run ("Windows protected your PC"):
+choose "More info", then "Run anyway". To trust the publisher first, import the public certificate
+(`lazyagents-codesign.cer`, kept with the signing material, never the `.pfx`) into "Trusted Publishers" and
+"Trusted Root Certification Authorities" of the current user. SmartScreen reputation still builds only with downloads.
+
+Windows 的版本使用自签名证书：首次运行 SmartScreen 会提示“Windows 已保护你的电脑”，点“更多信息”再点“仍要运行”。
+若要先信任发布者，把公开证书 `.cer`（不是 `.pfx`）导入当前用户的“受信任的发布者”和“受信任的根证书颁发机构”。
 
 ### Public updates
 

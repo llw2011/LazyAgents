@@ -64,7 +64,7 @@ def candidate():
           "Public source differs from the reviewed checkout")
     attempt = successful_run(PUBLIC, "fork-release.yml", run_id, sha)
     receipt = {"source": sha, "version": version, "candidate": run_id, "attempt": attempt}
-    for group in ("server", "macos"):
+    for group in ("server", "macos", "windows"):
         receipt[group] = download(PUBLIC, run_id, f"unsigned-{group}-{attempt}", Path(group), 1024**3)
         subprocess.run(["bun", "scripts/fork/release-assets.ts", f"unsigned-{group}", version, group], check=True)
     Path("receipt.json").write_text(json.dumps(receipt), encoding="utf-8")

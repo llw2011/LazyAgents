@@ -53,6 +53,8 @@ mod title_bar;
 mod tray;
 mod vitals;
 mod window_state;
+#[cfg(target_os = "windows")]
+mod windows_process;
 mod workspaces;
 
 use std::io::{self, Read};
@@ -783,6 +785,24 @@ fn is_installer_dir(name: &str, app: &str) -> bool {
         && end.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// A second launch reaches this app through the single-instance plugin's window (`<identifier>-siw`) with a
+/// WM_COPYDATA, which Windows drops when it comes from a process of lower integrity. Explorer starts the shortcut
+/// unelevated, and the app runs elevated when its installer opened it (an installer runs elevated): the double-click
+/// then did nothing and the window stayed in the tray. The window takes that message from any level.
+#[cfg(target_os = "windows")]
+fn hear_unelevated_launches(app: &AppHandle) {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::WindowsAndMessaging::{ChangeWindowMessageFilterEx, FindWindowW, MSGFLT_ALLOW, WM_COPYDATA};
+    let id = &app.config().identifier;
+    let (class, title) = (HSTRING::from(format!("{id}-sic")), HSTRING::from(format!("{id}-siw")));
+    // SAFETY: plain Win32 calls; the plugin made the window in its setup, before this one, on this thread.
+    unsafe {
+        if let Ok(window) = FindWindowW(&class, &title) {
+            let _ = ChangeWindowMessageFilterEx(window, WM_COPYDATA, MSGFLT_ALLOW, None);
+        }
+    }
+}
+
 /// The updater leaves each installer (over 100 MB) in the temporary folder. Those there at the start are done with, once
 /// the one that opened this version has had time to end.
 #[cfg(target_os = "windows")]
@@ -1179,6 +1199,8 @@ pub fn run() {
             }
             #[cfg(target_os = "windows")]
             clear_old_installers(&handle);
+            #[cfg(target_os = "windows")]
+            hear_unelevated_launches(&handle);
             // The server here first (reads one small JSON file; migrates its address before the window opens and
             // starts the local server early if configured); nothing starts without homes (no workspace lets its
             // agents work on this computer yet).

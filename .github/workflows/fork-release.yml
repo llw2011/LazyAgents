@@ -180,3 +180,106 @@ jobs:
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
+
+  windows:
+    needs: [meta, server]
+    # x64 only. No credentials here: the installer is signed later, by the private signer.
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      BIN_DIR: apps/desktop/src-tauri/binaries
+      VERSION: ${{ needs.meta.outputs.version }}
+      TRIPLE: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - run: bun install --frozen-lockfile
+
+      # Tauri's sidecar name: `<name>-<target triple>.exe`. The baseline build: some x64 CPUs lack AVX2.
+      - name: Compile the runner
+        run: |
+          mkdir -p "$BIN_DIR"
+          bun build --compile --target=bun-windows-x64-baseline apps/server/runner/main.ts \
+            --outfile "$BIN_DIR/agentes-runner-$TRIPLE.exe"
+          "$BIN_DIR/agentes-runner-$TRIPLE.exe" --version
+
+      - name: Fetch agent-browser
+        run: |
+          read -r AB_VERSION ASSET SHA < <(bun -e '
+            import { AGENT_BROWSER_SHA256, AGENT_BROWSER_VERSION, agentBrowserAsset } from "./packages/adapters/src/machine-protocol.ts";
+            console.log([AGENT_BROWSER_VERSION, agentBrowserAsset("win32-x64"), AGENT_BROWSER_SHA256["win32-x64"]].join(" "));
+          ')
+          OUT="$BIN_DIR/agent-browser-$TRIPLE.exe"
+          curl -fsSL --retry 3 -o "$OUT" \
+            "https://github.com/vercel-labs/agent-browser/releases/download/v$AB_VERSION/$ASSET"
+          echo "$SHA  $OUT" | sha256sum -c -
+          "$OUT" --version
+
+      - name: Fetch agent-desktop
+        run: |
+          bun apps/desktop/scripts/fetch-agent-desktop.ts "$BIN_DIR" "$TRIPLE"
+          "$BIN_DIR/agent-desktop-$TRIPLE.exe" --version
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: desktop-server-${{ github.run_attempt }}
+          path: apps/desktop/src-tauri/native
+
+      - name: Check the server's files and run the server once
+        run: |
+          test -s apps/desktop/src-tauri/native/server/native.js
+          test -s apps/desktop/src-tauri/native/web/index.html
+          test -d apps/desktop/src-tauri/native/licenses/npm
+          bun apps/desktop/scripts/server-smoke.ts "$BIN_DIR/agentes-runner-$TRIPLE.exe" apps/desktop/src-tauri/native
+
+      - name: Icons and the installer's pictures
+        working-directory: apps/desktop
+        run: |
+          bun scripts/icons.ts
+          bun run tauri icon app-icon-tile.png
+          bun scripts/installer-art.ts
+
+      - name: Build the installer without update credentials
+        working-directory: apps/desktop
+        run: |
+          rm -rf src-tauri/target/release/bundle
+          jq '.bundle.createUpdaterArtifacts = false' src-tauri/tauri.conf.json > "$RUNNER_TEMP/tauri.conf.json"
+          mv "$RUNNER_TEMP/tauri.conf.json" src-tauri/tauri.conf.json
+          bun run tauri build --config src-tauri/tauri.native.conf.json
+
+      - name: Check the app's files and name the installer
+        run: |
+          RELEASE=apps/desktop/src-tauri/target/release
+          for f in agentes-runner.exe agent-browser.exe agent-desktop.exe licenses/agent-desktop/LICENSE \
+            licenses/agent-browser/LICENSE licenses/bun/LICENSE.md server/native.js web/index.html; do
+            test -s "$RELEASE/$f"
+          done
+          installers=("$RELEASE"/bundle/nsis/*-setup.exe)
+          test "${#installers[@]}" = 1
+          mkdir out
+          NAME="lazyagents_${VERSION}_x64-setup.exe"
+          cp "${installers[0]}" "out/$NAME"
+          (cd out && sha256sum "$NAME" > "$NAME.sha256")
+          bun scripts/fork/release-assets.ts unsigned-windows "$VERSION" out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: unsigned-windows-${{ github.run_attempt }}
+          path: out
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error

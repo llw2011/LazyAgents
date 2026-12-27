@@ -48,7 +48,8 @@ Keep unrelated push and scheduled workflows disabled on the fork.
    Integrate and review those changes before supplying a new base. Inspect both refs before retrying a
    failed push. An identical snapshot needs no new commit.
 2. Enable the private Fork sign workflow and the public Fork release and Fork publish workflows.
-   Keep `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` in private Actions secrets only.
+   Keep `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `WINDOWS_PFX_BASE64` and
+   `WINDOWS_PFX_PASSWORD` in private Actions secrets only.
    Run `bun run publish:ota --check-key` to sign a test message and verify the existing updater key.
 3. Run `bun run publish:ota --version <version> --build`. Wait for the public build to succeed.
    Check the run and its public commit. The unsigned candidate artifacts expire after one day.
@@ -56,7 +57,7 @@ Keep unrelated push and scheduled workflows disabled on the fork.
    the filtered Git tree with the public commit, checks the workflow identity and archive hashes,
    validates the package checksums and signs only the native manifest and Mac updater bundle.
 5. After signing succeeds, run `bun run publish:ota --version <version> --publish <private-sign-run-id>`.
-   The local command passes two detached signatures and public candidate identifiers to the public workflow.
+   The local command passes the detached signatures (and the Windows Authenticode block) and public candidate identifiers to the public workflow.
    The publisher verifies the original files before creating the tag and checks each draft asset against the
    verified bytes. It updates the desktop feed last. An already published version must match those same files.
 

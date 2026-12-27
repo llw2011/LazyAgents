@@ -117,8 +117,8 @@ def signed_inputs(private, head, run_id, fields):
     attempt = successful_run(private, "fork-sign.yml", run_id, head)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / "signed"
-        download(private, run_id, f"signatures-{attempt}", folder, 16384)
-        check({p.name for p in folder.iterdir()} == {"receipt.json", "native.sig", "macos.sig"},
+        download(private, run_id, f"signatures-{attempt}", folder, 65536)
+        check({p.name for p in folder.iterdir()} == {"receipt.json", "native.sig", "macos.sig", "windows.sig", "authenticode.b64"},
               "Unexpected signing output")
         receipt = json.loads((folder / "receipt.json").read_bytes())
         check(all(receipt[k] == v for k, v in fields.items()), "Signature source mismatch")
@@ -128,6 +128,13 @@ def signed_inputs(private, head, run_id, fields):
             sig = (folder / ("macos.sig" if group == "macos" else "native.sig")).read_text().strip()
             check(re.fullmatch("[A-Za-z0-9+/]{80,1024}={0,2}", sig), "Invalid signature encoding")
             fields[group] = sig
+        windows = (folder / "windows.sig").read_text().strip()
+        check(re.fullmatch("[A-Za-z0-9+/]{80,1024}={0,2}", windows), "Invalid signature encoding")
+        fields["windows"] = windows
+        # The Authenticode signature block travels as base64 text. The publisher attaches it to the unsigned installer.
+        block = (folder / "authenticode.b64").read_text().strip()
+        check(re.fullmatch("[A-Za-z0-9+/]{100,40000}={0,2}", block), "Invalid Authenticode signature encoding")
+        fields["authenticode"] = block
 
 
 def dispatch(private, head, args):

@@ -66,5 +66,33 @@ class Publishing(unittest.TestCase):
                         candidate.download(*args)
 
 
+    def test_signed_inputs_carry_windows_signature_and_authenticode_block(self):
+        sig = "A" * 100
+        block = "B" * 400
+        names = {"receipt.json": '{"source": "s", "candidate": "7"}', "native.sig": sig, "macos.sig": sig,
+                 "windows.sig": sig, "authenticode.b64": block}
+
+        def fake(repo, run_id, name, dest, limit):
+            self.assertLessEqual(16384, limit)
+            dest.mkdir()
+            for file, text in names.items():
+                (dest / file).write_text(text)
+
+        for override, ok in (({}, True), ({"authenticode.b64": "not base64!"}, False), ({"windows.sig": "x"}, False)):
+            names_before = dict(names)
+            names.update(override)
+            fields = {"source": "s"}
+            with patch.object(candidate, "successful_run", return_value=1), \
+                    patch.object(candidate, "download", fake):
+                if ok:
+                    publish.signed_inputs("private", "h" * 40, "9", fields)
+                    self.assertEqual((fields["windows"], fields["authenticode"]), (sig, block))
+                else:
+                    with self.assertRaises(ValueError):
+                        publish.signed_inputs("private", "h" * 40, "9", fields)
+            names.clear()
+            names.update(names_before)
+
+
 if __name__ == "__main__":
     unittest.main()

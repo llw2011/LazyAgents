@@ -23,6 +23,11 @@ export function bundleName(version: string) {
   return `lazyagents_${version}_universal.app.tar.gz`;
 }
 
+export function windowsName(version: string) {
+  validateVersion(version);
+  return `lazyagents_${version}_x64-setup.exe`;
+}
+
 export function releaseFiles(version: string) {
   const bundle = bundleName(version);
   const native = (Object.keys(TARGETS) as Target[]).flatMap((target) => {
@@ -30,9 +35,11 @@ export function releaseFiles(version: string) {
     return [name, `${name}.sha256`];
   });
   const dmg = `lazyagents_${version}_universal.dmg`;
+  const exe = windowsName(version);
   return {
     server: [...native, "native.json", "native.json.sig", "install.sh", "docker-compose.yml", "update-native.sh"],
     macos: [dmg, `${dmg}.sha256`, bundle, `${bundle}.sig`],
+    windows: [exe, `${exe}.sha256`, `${exe}.sig`],
   };
 }
 
@@ -53,18 +60,22 @@ export function checkedPaths(dir: string, expected: string[]) {
   });
 }
 
+function groupOf(files: ReturnType<typeof releaseFiles>, name: string) {
+  return (Object.keys(files) as (keyof typeof files)[]).find((group) => files[group].includes(name)) ?? "server";
+}
+
 export function verifyUploaded(
   dir: string,
   version: string,
   assets: { name: string; digest: string; size: number; state: string }[],
 ) {
-  const { server, macos } = releaseFiles(version);
+  const files = releaseFiles(version);
   sameFiles(
     assets.map((asset) => asset.name),
-    [...server, ...macos],
+    [...files.server, ...files.macos, ...files.windows],
   );
   for (const { name, digest, size, state } of assets) {
-    const data = readFileSync(join(dir, server.includes(name) ? "server" : "macos", name));
+    const data = readFileSync(join(dir, groupOf(files, name), name));
     if (
       state !== "uploaded" ||
       size !== data.length ||
@@ -75,7 +86,7 @@ export function verifyUploaded(
   }
 }
 
-export function checkCandidate(dir: string, version: string, group: "server" | "macos") {
+export function checkCandidate(dir: string, version: string, group: "server" | "macos" | "windows") {
   const expected = releaseFiles(version)[group].filter((name) => !name.endsWith(".sig"));
   const paths = checkedPaths(dir, expected);
   const read = (name: string) => readFileSync(join(dir, name));
@@ -99,6 +110,8 @@ export function checkCandidate(dir: string, version: string, group: "server" | "
       const src = file === "update-native.sh" ? `scripts/fork/${file}` : file;
       if (!read(file).equals(readFileSync(join(import.meta.dir, "../..", src)))) throw new Error("Wrong installer");
     }
+  } else if (group === "windows") {
+    checksum(windowsName(version));
   } else {
     checksum(`lazyagents_${version}_universal.dmg`);
   }
@@ -112,9 +125,9 @@ if (import.meta.main) {
   if (mode === "uploaded") {
     verifyUploaded(".", version, JSON.parse(readFileSync(path, "utf8")).assets);
     console.log(releaseNotes(version));
-  } else if (mode === "unsigned-macos" || mode === "unsigned-server") {
-    checkCandidate(path, version, mode === "unsigned-macos" ? "macos" : "server");
-  } else if (mode === "macos" || mode === "server") {
+  } else if (mode === "unsigned-macos" || mode === "unsigned-server" || mode === "unsigned-windows") {
+    checkCandidate(path, version, mode.slice("unsigned-".length) as "server" | "macos" | "windows");
+  } else if (mode === "macos" || mode === "server" || mode === "windows") {
     console.log(checkedPaths(path, files[mode]).join("\n"));
   } else {
     throw new Error("Unknown release group");

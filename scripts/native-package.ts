@@ -124,7 +124,7 @@ function owningPackage(file: string): { name: string; dir: string } | null {
 function copyLicenses(inputs: string[], into: string) {
   const seen = new Map<string, string>();
   for (const input of inputs) {
-    const found = owningPackage(resolve(input));
+    const found = owningPackage(resolve(input).replaceAll("\\", "/"));
     if (found && !seen.has(found.name)) seen.set(found.name, found.dir);
   }
   for (const [name, dir] of seen) {

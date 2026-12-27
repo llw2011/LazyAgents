@@ -1,6 +1,72 @@
 {
-  "head": "3bebd1a11c",
+  "head": "cb7127bde7",
   "releases": [
+    {
+      "version": "0.0.1-beta.28",
+      "date": "2026-12-27",
+      "note": "0.0.1-beta.28 and mobile 0.1.12 (upstream main 2ed8102f5a merged; the Windows x64 app joins the release, self-signed; on Windows a shortcut brings back the tray app and the tray says LazyAgents)",
+      "changes": [
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "a double-click on the shortcut brings back an app started elevated (Windows)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "the tray's tooltip says LazyAgents"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "fork",
+          "text": "the Windows installer signs for real (osslsigncode never writes over a file, and attach-signature fails a self-signed chain), and the Windows app updates from its own x64 installer"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "docs",
+          "scope": "fork",
+          "text": "Windows release, self-signed certificate and SmartScreen"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "feat",
+          "scope": "release",
+          "text": "build, Authenticode-sign and publish the Windows x64 installer (20 assets, latest.json windows entries)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "native-package",
+          "text": "collect bundled licenses on Windows (normalize backslash paths)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "record the upstream sync through 2ed8102f5a; the merged test's folder is .lazyagents"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat main (2ed8102f5a, 15 commits past 71ba73375b)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "the tools' field schemas live in apps/fields.ts, with only zod under them, so the bundled server never reads ID before it is made (an import cycle through writes.ts left it undefined at start)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.27 and mobile 0.1.11"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.27",
       "date": "2026-12-27",
@@ -825,13 +891,13 @@
   "fork": {
     "upstream": "agentes-chat/agentes-chat",
     "synced": {
-      "sha": "71ba73375b",
+      "sha": "2ed8102f5a",
       "label": "main",
-      "date": "2026-12-26"
+      "date": "2026-12-27"
     },
     "checked": {
-      "sha": "7d938c8df0",
-      "date": "2026-12-26"
+      "sha": "2ed8102f5a",
+      "date": "2026-12-27"
     },
     "labels": {
       "section": {
@@ -1147,91 +1213,6 @@
         "en": "Not reviewed yet"
       }
     },
-    "notMerged": [
-      {
-        "sha": "7d938c8df0",
-        "date": "2026-12-26",
-        "subject": "fix(engine): don't post the opening line after an answer of the run (#3735)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "5fc791fc7b",
-        "date": "2026-12-26",
-        "subject": "fix(engine): move a clip to OpenRouter only with the workspace's own key (#3731)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "ba49531beb",
-        "date": "2026-12-26",
-        "subject": "fix(engine): acknowledge slow DMs and recover from rejected video credentials (#3728)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "859e347898",
-        "date": "2026-12-26",
-        "subject": "fix(web): every AI account's bar and button line up in one column (#3720)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "bc44c4cfb6",
-        "date": "2026-12-26",
-        "subject": "fix(web,mobile,engine): a leave with no answer never reads as another device's seat (#3709)",
-        "reason": "merge-mobile",
-        "plan": "merge",
-        "why": {
-          "zh": "手机界面的修复或新功能，只改 JS。合入后用 OTA 就能发到手机。",
-          "en": "Phone screen fixes or features, JavaScript only. They reach phones by OTA."
-        },
-        "release": null
-      },
-      {
-        "sha": "b62e392976",
-        "date": "2026-12-26",
-        "subject": "fix(desktop): on Windows, end a server left running from this folder (#3713)",
-        "reason": "merge-web",
-        "plan": "merge",
-        "why": {
-          "zh": "网页和桌面界面的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Web and desktop screen fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      },
-      {
-        "sha": "147d4033f4",
-        "date": "2026-12-26",
-        "subject": "fix(engine): every tool's pictures stay within 3000 px a side for the model (#3710)",
-        "reason": "merge-server",
-        "plan": "merge",
-        "why": {
-          "zh": "服务器、引擎、runner 的修复或新功能。和 fork 不冲突。合入后随服务器更新生效。",
-          "en": "Server, engine and runner fixes or features, no conflict with the fork. They arrive with a server update."
-        },
-        "release": null
-      }
-    ]
+    "notMerged": []
   }
 }

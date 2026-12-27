@@ -48,6 +48,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - name: Install the Authenticode signer
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+      - name: Check the Windows certificate secrets
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: bash scripts/fork/windows-authenticode.sh require-secrets
+      - name: Authenticode-sign the Windows installer
+        if: inputs.mode == 'sign'
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: bash scripts/fork/windows-authenticode.sh sign windows "$VERSION" "$RUNNER_TEMP/authenticode.b64"
       - name: Sign and verify with the installed updater key
         working-directory: apps/desktop
         env:
@@ -68,9 +81,13 @@ jobs:
             APP="../../macos/lazyagents_${VERSION}_universal.app.tar.gz"
             sign ../../server/native.json
             sign "$APP"
+            EXE="../../windows/lazyagents_${VERSION}_x64-setup.exe"
+            sign "$EXE"
             mkdir ../../signed
             cp ../../server/native.json.sig ../../signed/native.sig
             cp "$APP.sig" ../../signed/macos.sig
+            cp "$EXE.sig" ../../signed/windows.sig
+            cp "$RUNNER_TEMP/authenticode.b64" ../../signed/authenticode.b64
             cp ../../receipt.json ../../signed/receipt.json
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

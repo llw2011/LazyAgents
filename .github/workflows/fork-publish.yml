@@ -18,6 +18,12 @@ on:
       macos:
         type: string
         required: true
+      windows:
+        type: string
+        required: true
+      authenticode:
+        type: string
+        required: true
 
 permissions:
   actions: read
@@ -46,6 +52,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: package.json
+      - name: Install the Authenticode tool
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
       - name: Recheck the original candidate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,17 +62,25 @@ jobs:
         env:
           SERVER_SIGNATURE: ${{ inputs.server }}
           MAC_SIGNATURE: ${{ inputs.macos }}
+          WINDOWS_SIGNATURE: ${{ inputs.windows }}
+          AUTHENTICODE: ${{ inputs.authenticode }}
         run: |
           set -euo pipefail
           APP="macos/lazyagents_${VERSION}_universal.app.tar.gz"
           printf %s "$SERVER_SIGNATURE" > server/native.json.sig
           printf %s "$MAC_SIGNATURE" > "$APP.sig"
+          # The signed installer is the unsigned candidate plus the signature block, checked again here.
+          bash scripts/fork/windows-authenticode.sh attach windows "$VERSION"
+          EXE="windows/lazyagents_${VERSION}_x64-setup.exe"
+          printf %s "$WINDOWS_SIGNATURE" > "$EXE.sig"
           PUBKEY=$(jq -er .plugins.updater.pubkey apps/desktop/src-tauri/tauri.conf.json)
           bun scripts/fork/minisign-verify.ts "$PUBKEY" server/native.json server/native.json.sig
           bun scripts/fork/minisign-verify.ts "$PUBKEY" "$APP" "$APP.sig"
+          bun scripts/fork/minisign-verify.ts "$PUBKEY" "$EXE" "$EXE.sig"
           bun scripts/fork/release-assets.ts server "$VERSION" server > assets.list
           bun scripts/fork/release-assets.ts macos "$VERSION" macos >> assets.list
-          bun scripts/fork/latest-json.ts --version "$VERSION" --sig "$APP.sig" --out latest.json
+          bun scripts/fork/release-assets.ts windows "$VERSION" windows >> assets.list
+          bun scripts/fork/latest-json.ts --version "$VERSION" --sig "$APP.sig" --windows-sig "$EXE.sig" --out latest.json
       - name: Publish the exact files and advance the desktop feed last
         env:
           GH_TOKEN: ${{ github.token }}

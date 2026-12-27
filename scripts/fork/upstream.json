@@ -2,9 +2,9 @@
   "$comment": "How LazyAgents differs from upstream agentes.chat, what it never takes and why, and a plan and a reason for every upstream commit not merged yet. Kept by hand at every upstream sync and before every release (AGENTS.md, FORK.md › The record of the fork); scripts/fork/whats-new.ts copies it into the phone's What's new. bun test scripts/fork fails while an upstream commit has no reason.",
   "upstream": "agentes-chat/agentes-chat",
   "synced": {
-    "sha": "71ba73375b",
+    "sha": "2ed8102f5a",
     "label": "main",
-    "date": "2026-12-26"
+    "date": "2026-12-27"
   },
   "labels": {
     "section": {
@@ -471,34 +471,5 @@
       }
     }
   },
-  "reviewed": [
-    {
-      "sha": "7d938c8df0",
-      "reason": "merge-server"
-    },
-    {
-      "sha": "5fc791fc7b",
-      "reason": "merge-server"
-    },
-    {
-      "sha": "ba49531beb",
-      "reason": "merge-server"
-    },
-    {
-      "sha": "859e347898",
-      "reason": "merge-web"
-    },
-    {
-      "sha": "bc44c4cfb6",
-      "reason": "merge-mobile"
-    },
-    {
-      "sha": "b62e392976",
-      "reason": "merge-web"
-    },
-    {
-      "sha": "147d4033f4",
-      "reason": "merge-server"
-    }
-  ]
+  "reviewed": []
 }

@@ -39,8 +39,8 @@ fn tooltip(app: &AppHandle, attention: bool) -> String {
 
 fn tooltip_text(attention: Option<String>) -> String {
     match attention {
-        Some(said) if !said.is_empty() => format!("agentes.chat · {said}"),
-        _ => "agentes.chat".into(),
+        Some(said) if !said.is_empty() => format!("LazyAgents · {said}"),
+        _ => "LazyAgents".into(),
     }
 }
 
@@ -232,9 +232,9 @@ mod tests {
     #[test]
     fn the_attention_state_is_known_and_its_tooltip_says_what_needs_the_person() {
         assert!(STATES.contains(&"attention"));
-        assert_eq!(tooltip_text(None), "agentes.chat");
+        assert_eq!(tooltip_text(None), "LazyAgents");
         // Before the popover sent its labels: the app's name alone, never a key.
-        assert_eq!(tooltip_text(Some(String::new())), "agentes.chat");
-        assert_eq!(tooltip_text(Some("2 things need you".into())), "agentes.chat · 2 things need you");
+        assert_eq!(tooltip_text(Some(String::new())), "LazyAgents");
+        assert_eq!(tooltip_text(Some("2 things need you".into())), "LazyAgents · 2 things need you");
     }
 }

@@ -1,8 +1,18 @@
 ﻿import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { latestJson } from "./latest-json";
 import { checkCandidate, checkedPaths, releaseFiles, sameFiles, verifyUploaded } from "./release-assets";
 
 const root = resolve(import.meta.dir, "../..");
@@ -38,9 +48,12 @@ test("only the private signer has secrets and only the explicit public publisher
       expect(yaml).toContain("visibility == 'private'");
       expect(yaml).toContain("secrets.TAURI_SIGNING_PRIVATE_KEY");
       expect(yaml.indexOf("candidate.py")).toBeLessThan(yaml.indexOf("tauri signer sign"));
+      expect(yaml.indexOf("candidate.py")).toBeLessThan(yaml.indexOf("windows-authenticode.sh sign"));
+      expect(yaml).toContain("secrets.WINDOWS_PFX_BASE64");
+      expect(yaml).toContain("secrets.WINDOWS_PFX_PASSWORD");
     } else {
       expect(yaml).toContain("visibility == 'public'");
-      expect(yaml).not.toMatch(/secrets\.|TAURI_SIGNING/);
+      expect(yaml).not.toMatch(/secrets\.|TAURI_SIGNING|WINDOWS_PFX/);
     }
     if (file !== "fork-release.yml") {
       expect(yaml).toContain("candidate.py");
@@ -48,12 +61,13 @@ test("only the private signer has secrets and only the explicit public publisher
     }
   }
   const { jobs } = workflow("fork-release.yml");
-  if (!jobs.server || !jobs.macos || jobs.publish) throw new Error("Unexpected release job");
-  const steps = [...jobs.server.steps, ...jobs.macos.steps];
+  if (!jobs.server || !jobs.macos || !jobs.windows || jobs.publish) throw new Error("Unexpected release job");
+  const steps = [...jobs.server.steps, ...jobs.macos.steps, ...jobs.windows.steps];
   expect(steps.filter((s) => s.uses?.startsWith("actions/upload-artifact@")).map((s) => s.with?.name)).toEqual([
     `unsigned-server-\${{ github.run_attempt }}`,
     `desktop-server-\${{ github.run_attempt }}`,
     `unsigned-macos-\${{ github.run_attempt }}`,
+    `unsigned-windows-\${{ github.run_attempt }}`,
   ]);
   expect(steps.filter((s) => /gh release (upload|create|edit)/.test(s.run ?? ""))).toHaveLength(0);
 });
@@ -66,7 +80,8 @@ test("only a scanned public source can build and only allowlisted assets can shi
   const publish = readFileSync(join(root, ".github/workflows/fork-publish.yml"), "utf8");
   expect(publish).toContain("raw.githubusercontent.com/$GITHUB_REPOSITORY/$TAG/NOTICE");
   expect(publish).not.toMatch(/git log|out\/\*|--generate-notes/);
-  for (const group of ["server", "macos", "uploaded"]) expect(publish).toContain(`release-assets.ts ${group} `);
+  for (const group of ["server", "macos", "windows", "uploaded"])
+    expect(publish).toContain(`release-assets.ts ${group} `);
   expect(publish.lastIndexOf("minisign-verify.ts")).toBeLessThan(publish.indexOf("git/refs"));
   expect(publish.indexOf("release-assets.ts uploaded")).toBeLessThan(publish.indexOf("--draft=false"));
   expect(publish.indexOf("--draft=false")).toBeLessThan(publish.indexOf("upload desktop-latest"));
@@ -103,10 +118,11 @@ test("reject candidate corruption and a draft containing different bytes", () =>
 test("reject extra, missing, empty and linked release files, including files left on a draft", () => {
   const dir = mkdtempSync(join(tmpdir(), "lazyagents-assets-"));
   try {
-    const { server, macos } = releaseFiles("1.2.3");
+    const { server, macos, windows } = releaseFiles("1.2.3");
     expect(server).toHaveLength(13);
     expect(macos).toHaveLength(4);
-    const all = [...server, ...macos];
+    expect(windows).toHaveLength(3);
+    const all = [...server, ...macos, ...windows];
     expect(() => sameFiles([...all, "notes.log"], all)).toThrow();
     expect(() => sameFiles([...server, ...server.slice(0, 4)], all)).toThrow();
     for (const name of server) writeFileSync(join(dir, name), "fixture");
@@ -224,6 +240,121 @@ test.skipIf(process.platform === "win32")(
       expect(check("signature")).not.toBe(0);
       rmSync(helper);
       expect(check()).not.toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
+
+test("the release has exactly 20 assets and the Windows installer is named for x64", () => {
+  const files = releaseFiles("1.2.3");
+  expect(Object.values(files).flat()).toHaveLength(20);
+  expect(files.windows).toEqual([
+    "lazyagents_1.2.3_x64-setup.exe",
+    "lazyagents_1.2.3_x64-setup.exe.sha256",
+    "lazyagents_1.2.3_x64-setup.exe.sig",
+  ]);
+});
+
+test("the Windows job builds the baseline x64 runner and an installer without credentials", () => {
+  const job = workflow("fork-release.yml").jobs.windows;
+  const yaml = JSON.stringify(job);
+  expect(job?.if).toBeUndefined();
+  expect(yaml).toContain("windows-latest");
+  expect(yaml).toContain("bun-windows-x64-baseline");
+  expect(yaml).toContain("agentes-runner-$TRIPLE.exe");
+  expect(yaml).toContain("win32-x64");
+  expect(yaml).toContain("fetch-agent-desktop.ts");
+  expect(yaml).toContain(`desktop-server-\${{ github.run_attempt }}`);
+  expect(yaml).toContain("server-smoke.ts");
+  expect(yaml).toContain("createUpdaterArtifacts = false");
+  expect(yaml).toContain("--config src-tauri/tauri.native.conf.json");
+  expect(yaml).toContain("release-assets.ts unsigned-windows");
+  expect(yaml).not.toMatch(/secrets\.|TAURI_SIGNING/);
+  const conf = JSON.parse(readFileSync(join(root, "apps/desktop/src-tauri/tauri.conf.json"), "utf8"));
+  expect(conf.bundle.externalBin).toContain("binaries/agentes-runner");
+});
+
+test("latest.json offers the signed Windows installer to both updater platform keys", () => {
+  const json = latestJson({ version: "1.2.3", signature: "mac", windowsSignature: " win\n" });
+  const url = "https://github.com/llw2011/LazyAgents/releases/download/v1.2.3/lazyagents_1.2.3_x64-setup.exe";
+  for (const key of ["windows-x86_64", "windows-x86_64-nsis"]) {
+    expect(json.platforms[key]).toEqual({ signature: "win", url });
+  }
+  expect(json.platforms["darwin-aarch64"]?.signature).toBe("mac");
+  expect(Object.keys(latestJson({ version: "1.2.3", signature: "mac" }).platforms)).toHaveLength(4);
+  expect(() => latestJson({ version: "1.2.3", signature: "mac", windowsSignature: " " })).toThrow();
+});
+
+test("the publisher attaches the Authenticode block and signs the installer before any Git ref", () => {
+  const yaml = readFileSync(join(root, ".github/workflows/fork-publish.yml"), "utf8");
+  expect(yaml.indexOf("windows-authenticode.sh attach")).toBeLessThan(
+    yaml.indexOf('minisign-verify.ts "$PUBKEY" "$EXE"'),
+  );
+  expect(yaml.indexOf('minisign-verify.ts "$PUBKEY" "$EXE"')).toBeLessThan(yaml.indexOf("git/refs"));
+  expect(yaml).toContain("--windows-sig");
+});
+
+test.skipIf(process.platform === "win32")(
+  "Authenticode script needs the secrets, signs, rebuilds the same bytes and rejects the wrong signer",
+  () => {
+    const dir = mkdtempSync(join(tmpdir(), "lazyagents authenticode "));
+    const sh = "scripts/fork/windows-authenticode.sh";
+    const exe = join(dir, "win", "lazyagents_1.2.3_x64-setup.exe");
+    const log = join(dir, "calls.log");
+    mkdirSync(dirname(exe), { recursive: true });
+    // A stand-in for osslsigncode: "signing" appends a marker; verify prints what the real tool prints.
+    writeFileSync(
+      join(dir, "osslsigncode"),
+      `#!/bin/sh
+echo "$@" >> "${log}"
+all=" $* "
+cmd=$1; shift
+while [ $# -gt 0 ]; do case $1 in -in) in=$2;; -out) out=$2;; -sigin) sigin=$2;; esac; shift; done
+case $cmd in
+  sign) case "$FAULT" in notime) case "$all" in *" -t "*) exit 1;; esac;; esac; cp "$in" "$out"; echo SIGNED >> "$out" ;;
+  extract-signature) echo SIGNED > "$out" ;;
+  attach-signature) cp "$in" "$out"; cat "$sigin" >> "$out" ;;
+  verify) echo "Current message digest    : AA"; echo "Calculated message digest : AA"
+    echo "Subject: /\${SIGNER:-CN=LazyAgents (self-signed)}"; exit 1 ;;
+esac
+`,
+    );
+    chmodSync(join(dir, "osslsigncode"), 0o755);
+    const run = (args: string[], env: Record<string, string> = {}) =>
+      Bun.spawnSync(["bash", sh, ...args], {
+        cwd: root,
+        env: { PATH: `${dir}:${process.env.PATH}`, RUNNER_TEMP: dir, ...env },
+      });
+    const secrets = { WINDOWS_PFX_BASE64: Buffer.from("pfx").toString("base64"), WINDOWS_PFX_PASSWORD: "pw" };
+    try {
+      writeFileSync(exe, "UNSIGNED\n");
+      const missing = run(["sign", join(dir, "win"), "1.2.3", join(dir, "out.b64")]);
+      expect(missing.exitCode).not.toBe(0);
+      expect(missing.stderr.toString()).toContain("WINDOWS_PFX_BASE64");
+      const done = run(["sign", join(dir, "win"), "1.2.3", join(dir, "out.b64")], secrets);
+      expect(done.exitCode).toBe(0);
+      expect(readFileSync(exe, "utf8")).toBe("UNSIGNED\nSIGNED\n");
+      expect(readFileSync(`${exe}.sha256`, "utf8")).toContain(
+        `${createHash("sha256").update("UNSIGNED\nSIGNED\n").digest("hex")}  lazyagents_1.2.3_x64-setup.exe`,
+      );
+      expect(readFileSync(log, "utf8")).toContain("-h sha256");
+      expect(readdirSync(join(dir, "win")).sort()).toEqual([`${basename(exe)}`, `${basename(exe)}.sha256`]);
+      expect(readdirSync(dir).filter((f) => f.endsWith(".pfx"))).toEqual([]);
+      // The publisher side: the unsigned file plus the block gives the same bytes as the signer made.
+      writeFileSync(exe, "UNSIGNED\n");
+      const attach = run(["attach", join(dir, "win"), "1.2.3"], {
+        AUTHENTICODE: readFileSync(join(dir, "out.b64"), "utf8"),
+      });
+      expect(attach.exitCode).toBe(0);
+      expect(readFileSync(exe, "utf8")).toBe("UNSIGNED\nSIGNED\n");
+      // No timestamp server: sign anyway, with a warning.
+      writeFileSync(exe, "UNSIGNED\n");
+      const late = run(["sign", join(dir, "win"), "1.2.3", join(dir, "out.b64")], { ...secrets, FAULT: "notime" });
+      expect(late.exitCode).toBe(0);
+      expect(late.stdout.toString()).toContain("::warning::");
+      // Another signer is rejected.
+      expect(run(["verify", exe], { SIGNER: "CN=Someone else" }).exitCode).not.toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

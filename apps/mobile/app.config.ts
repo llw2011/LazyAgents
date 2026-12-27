@@ -113,7 +113,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: variant === "production" ? "LazyAgents" : `LazyAgents ${variant}`,
     slug: "lazyagents",
     scheme: "lazyagents",
-    version: "0.1.11",
+    version: "0.1.12",
     // Upright everywhere (the plugin below); only the agent's screen, in control, lies down (`useSideways`).
     orientation: "default",
     // The icon the app ships with (ADR 0179): the agent leaning in, Espiando, on the night sky (packages/client's
