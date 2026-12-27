@@ -855,10 +855,10 @@ struct UpdateFound {
     published_at: Option<String>,
 }
 
-/// This fork publishes signed in-app updates for macOS.
+/// This fork publishes signed in-app updates for macOS and Windows x64 (the bundles ota.rs allows).
 #[tauri::command]
 fn update_enabled() -> bool {
-    cfg!(target_os = "macos")
+    cfg!(any(target_os = "macos", all(target_os = "windows", target_arch = "x86_64")))
 }
 
 fn fork_updater(app: &AppHandle) -> Result<tauri_plugin_updater::UpdaterBuilder, String> {

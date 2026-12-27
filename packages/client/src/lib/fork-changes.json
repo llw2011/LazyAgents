@@ -1,6 +1,31 @@
 {
-  "head": "cb7127bde7",
+  "head": "69172ab32e",
   "releases": [
+    {
+      "version": "0.0.1-beta.29",
+      "date": "2026-12-27",
+      "note": "0.0.1-beta.29 (the Windows x64 app updates itself, like the Mac one)",
+      "changes": [
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "the Windows x64 app updates itself from this fork's releases, like the Mac one (update_enabled was macOS only)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "release",
+          "text": "the Windows installer's checksum file in the form the checks read (Git for Windows' sha256sum marks binary files with *)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.28 and mobile 0.1.12"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.28",
       "date": "2026-12-27",
