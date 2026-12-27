@@ -131,3 +131,36 @@ describe("voice messages in Configurações (ADR 0100)", () => {
     expect(field().getAttribute("aria-invalid")).toBe("true");
   });
 });
+
+describe("voice call reply model (workspace setting)", () => {
+  test("the picker lists the workspace's models besides Auto, and a pick is saved", async () => {
+    const real = globalThis.fetch;
+    const puts: unknown[] = [];
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      if (String(url).endsWith("/voice-reply-model")) {
+        if (init?.method === "PUT") puts.push(JSON.parse(String(init.body)));
+        const model = init?.method === "PUT" ? (JSON.parse(String(init.body)) as { model: string }).model : null;
+        return new Response(JSON.stringify({ model }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      return real(url as RequestInfo, init);
+    }) as typeof fetch;
+    try {
+      await go({ media: { voiceAvailable: true } });
+      await settle(6);
+      const trigger = screen().getByRole("combobox", { name: "语音通话回复模型" });
+      await act(async () => fireEvent.click(trigger));
+      await settle(3);
+      const names = screen()
+        .getAllByRole("option")
+        .map((o) => o.textContent ?? "");
+      expect(names[0]).toContain("自动");
+      expect(names.some((n) => n.includes("Claude Sonnet 5.5"))).toBe(true);
+      await act(async () => fireEvent.click(screen().getByRole("option", { name: /Claude Sonnet 5\.5/ })));
+      await settle(6);
+      expect(puts).toEqual([{ model: "claude-sonnet-5-5" }]);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+});
+

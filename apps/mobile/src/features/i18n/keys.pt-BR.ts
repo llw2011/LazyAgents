@@ -3585,6 +3585,9 @@ export const featureKeysPtBR = {
     joinHere: "Entrar aqui",
     failedTitle: "A chamada não conectou",
     failedText: "Confira sua conexão e ligue de novo.",
+    /** The media hasn't connected in 15 s: the phone is probably off the network the voice service is on. */
+    noMedia:
+      "Não foi possível conectar a chamada: este celular e o serviço de voz podem não estar na mesma rede (por exemplo, fora do Wi-Fi de casa).",
     close: "Fechar",
     ongoing: "Em uma chamada",
     voiceNoteWaits: "As mensagens de voz esperam a chamada terminar",

@@ -189,6 +189,14 @@ export async function connectSfuRoom(o: SfuRoomInput, h: RoomHandlers): Promise<
         media,
         createPeer: (iceServers) => {
           const next = new RTCPeerConnection({ iceServers });
+          // Closed from two sides (the join giving up, and the engine closing its session): the native peer only once.
+          const closeOnce = next.close.bind(next);
+          let shut = false;
+          next.close = () => {
+            if (shut) return;
+            shut = true;
+            closeOnce();
+          };
           pc = next;
           const peer = next as unknown as SfuPeer<Track>;
           peer.addEventListener("connectionstatechange", () => peer.connectionState === "connected" && flows());
@@ -215,6 +223,13 @@ export async function connectSfuRoom(o: SfuRoomInput, h: RoomHandlers): Promise<
   } catch (error) {
     clearTimeout(limit);
     micTrack?.stop();
+    // The server never answered (or answers late): this peer would go on gathering and probing, and the engine's
+    // rebuild would open more, for a call nobody is in. A late answer closes the session, and this peer once more.
+    try {
+      (pc as RTCPeerConnection | null)?.close();
+    } catch {
+      // Already closed.
+    }
     // Answered after all, it holds a seat nobody is in, and a microphone nobody closes.
     void starting
       .then((late) => late.close())

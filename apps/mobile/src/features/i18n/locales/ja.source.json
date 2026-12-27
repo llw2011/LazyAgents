@@ -8254,6 +8254,9 @@
   "phoneCall.failedText": {
     "value": "Check your connection, then call again."
   },
+  "phoneCall.noMedia": {
+    "value": "Can't reach the call: this phone and the voice service may not be on the same network (for example, not on your home Wi-Fi)."
+  },
   "phoneCall.close": {
     "value": "Close"
   },

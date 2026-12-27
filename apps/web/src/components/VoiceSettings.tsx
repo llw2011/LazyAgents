@@ -1,7 +1,9 @@
 import type { LocalSpeech, SpeechKey, SpeechProvider } from "@agenteschat/client";
 import {
+  useCredentials,
   useInstallSpeechLocal,
   useModels,
+  usePlatformKey,
   useRemoveSpeechKey,
   useRemoveSpeechLocal,
   useSaveSpeechKey,
@@ -13,7 +15,7 @@ import {
 import { errorText } from "@agenteschat/client/lib/errors";
 import { formatBytes } from "@agenteschat/client/lib/files";
 import { can } from "@agenteschat/client/lib/permissions";
-import { providerLabel } from "@agenteschat/client/lib/providers";
+import { modelChoices } from "@agenteschat/client/lib/providers";
 import {
   Button,
   Card,
@@ -37,7 +39,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ModelSelect } from "@/components/AgentFields";
+import { ModelSelect, modelOptions } from "@/components/AgentFields";
 import { ErrorState, LoadingList } from "@/components/Loading";
 import { useOrg } from "@/components/org-context";
 import { copyText } from "@/lib/context-menu";
@@ -122,7 +124,7 @@ export function VoiceSettingsSection() {
         </Section>
       )}
       {view && <TtsSettingsSection />}
-      <VoiceReplyModelSection orgId={org.id} editable={editable} />
+      <VoiceReplyModelSection orgId={org.id} editable={editable} canSeeKeys={can(org, "manage_credentials")} />
     </Card>
   );
 }
@@ -873,10 +875,21 @@ function TtsSettingsSection() {
 
 const AUTO_VOICE_MODEL = "__auto__";
 
-function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: boolean }) {
+function VoiceReplyModelSection({
+  orgId,
+  editable,
+  canSeeKeys,
+}: {
+  orgId: string;
+  editable: boolean;
+  canSeeKeys: boolean;
+}) {
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
   const modelsQuery = useModels();
+  const credentials = useCredentials(orgId, canSeeKeys);
+  const platform = usePlatformKey(orgId);
   const [error, setError] = useState<string | null>(null);
 
   const replyModelQuery = useQuery<{ model: string | null }>({
@@ -912,9 +925,16 @@ function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: 
   });
 
   const savedModel = replyModelQuery.data?.model ?? null;
-  const availableModels = useMemo(
-    () => (modelsQuery.data?.models ?? []).filter((m) => m.available),
-    [modelsQuery.data?.models],
+  // The same list the agent's model picker offers (`GET /models` never sends `available`: `modelChoices` works it out
+  // from the workspace's keys). A model without a key shows disabled, so the owner sees why it can't be picked.
+  const listed = useMemo(
+    () =>
+      modelOptions(
+        t,
+        i18n.language,
+        modelChoices(modelsQuery.data?.models ?? [], credentials.data ?? [], platform.data ?? false),
+      ),
+    [t, i18n.language, modelsQuery.data?.models, credentials.data, platform.data],
   );
 
   const options = useMemo<SelectOption[]>(() => {
@@ -928,31 +948,26 @@ function VoiceReplyModelSection({ orgId, editable }: { orgId: string; editable: 
           </span>
         ),
       },
+      ...listed,
     ];
-    for (const m of availableModels) {
-      const source = m.endpoint?.name ?? providerLabel(m.provider);
-      list.push({
-        value: m.id,
-        label: m.label,
-        description: source,
-        group: source,
-        leading: <ProviderLogo id={m.provider} size="sm" />,
-      });
-    }
-    if (savedModel && !list.some((o) => o.value === savedModel)) {
-      list.push({
+    const saved = list.find((o) => o.value === savedModel);
+    if (savedModel && (!saved || saved.disabled)) {
+      // A pick the workspace can no longer use: still shown, marked unavailable; calls fall through to the agent's model.
+      const rest = list.filter((o) => o.value !== savedModel);
+      rest.splice(1, 0, {
         value: savedModel,
-        label: savedModel,
-        description: "已保存",
+        label: saved?.label ?? savedModel,
+        description: "已不可用，通话会自动回退",
         leading: (
           <span className="newag__ib">
             <Icon name="agent" size={16} />
           </span>
         ),
       });
+      return rest;
     }
     return list;
-  }, [availableModels, savedModel]);
+  }, [listed, savedModel]);
 
   if (replyModelQuery.isPending) return null;
 

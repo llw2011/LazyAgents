@@ -40,6 +40,8 @@ let stats: Record<string, unknown>[] = [];
 /** Every camera track published, in order. */
 const cameras: FakeTrack[] = [];
 const peers: { iceServers: unknown }[] = [];
+/** How many times a peer connection was really closed. */
+let peerCloses = 0;
 /** How far a new peer connection gets, and who hears it change. */
 let reaches = "connected";
 let onReach: (() => void)[] = [];
@@ -57,6 +59,9 @@ mock.module("@livekit/react-native-webrtc", () => ({
       onReach.push(heard);
       queueMicrotask(heard);
     };
+    close() {
+      peerCloses++;
+    }
     getStats = async () => ({ forEach: (cb: (s: Record<string, unknown>) => void) => stats.forEach(cb) });
   },
   MediaStream: class {
@@ -296,6 +301,38 @@ describe("the phone's call over our own media signaling", () => {
     expect(engine.calls.at(-1)).toEqual(["close"]);
     expect((engine.first() as { mic: FakeTrack }).mic.stopped).toBe(true);
     expect(audio).toEqual(["start", "stop"]);
+  });
+
+  test("a join the server never answers gives up at its limit and closes its peer connection, once, even when the engine does too", async () => {
+    peerCloses = 0;
+    reaches = "connecting";
+    let engineClose: (() => void) | undefined;
+    const open = async (deps: { createPeer(i: unknown): { close(): void } }) => {
+      const peer = deps.createPeer([]);
+      engineClose = () => peer.close();
+      return new Promise<never>(() => undefined);
+    };
+    const rt = fakeRealtime();
+    await expect(
+      connectSfuRoom(
+        {
+          join,
+          callId: "c",
+          channelId: "ch",
+          me: "u:me",
+          mic: true,
+          media: async () => ({ op: "close" }),
+          realtime: rt.realtime,
+          limitMs: 20,
+          open: open as never,
+        },
+        handlers().h,
+      ),
+    ).rejects.toThrow("in time");
+    reaches = "connected";
+    expect(peerCloses).toBe(1);
+    engineClose?.();
+    expect(peerCloses).toBe(1);
   });
 
   test("left while the server still hasn't answered: the microphone closes at once, a late seat is given back", async () => {

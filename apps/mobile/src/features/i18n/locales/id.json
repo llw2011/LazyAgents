@@ -3269,6 +3269,7 @@
     "joinHere": "Gabung di sini",
     "failedTitle": "Panggilan tidak tersambung",
     "failedText": "Periksa koneksi Anda, lalu panggil lagi.",
+    "noMedia": "Panggilan tidak tersambung: ponsel ini dan layanan suara mungkin tidak berada di jaringan yang sama (misalnya tidak terhubung ke Wi-Fi rumah).",
     "close": "Tutup",
     "ongoing": "Dalam panggilan",
     "voiceNoteWaits": "Pesan suara menunggu sampai panggilan berakhir",

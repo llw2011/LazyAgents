@@ -3414,6 +3414,7 @@
     "joinHere": "Buradan katıl",
     "failedTitle": "Arama bağlanamadı",
     "failedText": "Bağlantını kontrol et, sonra yeniden ara.",
+    "noMedia": "Aramaya bağlanılamıyor: bu telefon ile ses hizmeti aynı ağda olmayabilir (örneğin evdeki Wi-Fi'ye bağlı değilsiniz).",
     "close": "Kapat",
     "ongoing": "Aramada",
     "voiceNoteWaits": "Sesli mesajlar arama bitene kadar bekler",

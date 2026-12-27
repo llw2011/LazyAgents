@@ -3549,6 +3549,7 @@
     "joinHere": "Rejoindre ici",
     "failedTitle": "L'appel n'a pas abouti",
     "failedText": "Vérifiez votre connexion, puis rappelez.",
+    "noMedia": "Impossible de joindre l'appel : ce téléphone et le service vocal ne sont peut-être pas sur le même réseau (par exemple, hors du Wi-Fi de la maison).",
     "close": "Fermer",
     "ongoing": "En appel",
     "voiceNoteWaits": "Les messages vocaux attendent la fin de l'appel",

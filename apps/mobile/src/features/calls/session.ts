@@ -75,6 +75,7 @@ import {
   type IdlePhase,
   idlePhase,
   JOIN_LIMIT_MS,
+  NO_MEDIA_MS,
   peopleIn,
   type RoomMember,
   STILL_HERE_KIND,
@@ -150,6 +151,8 @@ export interface CallSession {
   idle: IdlePhase;
   /** The microphone was refused: the call goes on listen-only, and the screen offers Settings. */
   micBlocked: boolean;
+  /** The media hasn't connected for `NO_MEDIA_MS`, joining or after a drop: the network may not reach the voice service. */
+  noMedia: boolean;
   /** My connection has been poor for a while: the screen says so. */
   poorLink: boolean;
   /** My camera is on but sends nothing: the screen says others can't see it. */
@@ -258,10 +261,29 @@ const set = (patch: Partial<CallSession>) => {
   if (current.status === "ended") ringBackWhile(false);
   if (prev.idle === "prompt" && current.idle !== "prompt")
     void Notifications.dismissNotificationAsync(asking).catch(() => undefined);
+  watchMedia(prev, current);
   showOngoing();
   noteSound();
   for (const l of listeners) l();
 };
+
+/** Counts the media's silence from when the call starts waiting for it, through a drop that goes on, to its end. */
+let noMediaTimer: ReturnType<typeof setTimeout> | undefined;
+const waitsForMedia = (s: CallSession["status"]) => s === "connecting" || s === "reconnecting";
+function watchMedia(prev: CallSession, now: CallSession) {
+  if (!waitsForMedia(now.status)) {
+    clearTimeout(noMediaTimer);
+    noMediaTimer = undefined;
+    if (now.noMedia) current = { ...now, noMedia: false };
+  } else if (!waitsForMedia(prev.status) || (noMediaTimer === undefined && !now.noMedia)) {
+    clearTimeout(noMediaTimer);
+    const callId = now.callId;
+    noMediaTimer = setTimeout(() => {
+      noMediaTimer = undefined;
+      if (current?.callId === callId && waitsForMedia(current.status)) set({ noMedia: true });
+    }, NO_MEDIA_MS);
+  }
+}
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -512,6 +534,7 @@ export async function joinCall(input: {
     lastActiveAt: now,
     idle: "awake",
     micBlocked: false,
+    noMedia: false,
     poorLink: false,
     cameraStuck: false,
     micTrouble: null,
@@ -519,6 +542,7 @@ export async function joinCall(input: {
     deafened: false,
     mySpeech: MY_SPEECH_IDLE,
   };
+  watchMedia(current, current);
   noteSound();
   for (const l of listeners) l();
   releaseMySeat(input.channelId);
@@ -713,6 +737,8 @@ function rejoin(since: number) {
   const calls = api;
   if (!was || !calls || was.status === "ended") return;
   stopRejoin();
+  // A try still waiting for its media (Try again while it does) is let go: it would hold a microphone and a peer.
+  connecting?.stop();
   generation++;
   const old = room;
   room = null;
@@ -772,7 +798,11 @@ function rejoin(since: number) {
  * the same: back in the call with the audio session and the microphone opened anew.
  */
 export function reconnectCall() {
-  if (current?.status === "lost" || current?.micTrouble) rejoin(Date.now());
+  if (current?.status !== "lost" && !current?.micTrouble && !(current?.status === "reconnecting" && current.noMedia))
+    return;
+  rejoin(Date.now());
+  // Try again is asked for: the first try goes now, not after its wait.
+  rejoiner?.now();
 }
 
 /** Let go by the media server: taken out by an owner or admin, or my other device took the seat (no removal). */
@@ -790,6 +820,9 @@ let leaving: Promise<void> = Promise.resolve();
 
 /** How long the next join waits for the last leave: with no network, its request may never be answered. */
 const LEAVE_WAIT_MS = 5_000;
+
+/** How long leaving waits on each of the media's own stops. */
+const TEARDOWN_MS = 2_500;
 
 /** Awaited before asking for a seat again: a leave landing after it would take this phone out of the call. */
 export const callLeft = () => answerWithin(leaving, LEAVE_WAIT_MS).catch(() => undefined);
@@ -832,10 +865,13 @@ async function letGo(was: CallSession, reason: CallEnd) {
   realtime = null;
   watched.set(null);
   attempt?.stop();
-  await attempt?.done;
-  await r?.disconnect().catch(() => undefined);
+  // Hanging up never waits on the media or the audio session for good: the service and the server must be told.
+  const bounded = (step: Promise<unknown> | undefined) =>
+    answerWithin(step ?? Promise.resolve(), TEARDOWN_MS).catch(() => undefined);
+  await bounded(attempt?.done);
+  await bounded(r?.disconnect());
   // A call that ends between two tries has no room to stop it.
-  await stopCallAudioSession().catch(() => undefined);
+  await bounded(stopCallAudioSession());
   live?.stop();
   ongoing = false;
   stopCallService();

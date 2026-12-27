@@ -3414,6 +3414,7 @@
     "joinHere": "Hier deelnemen",
     "failedTitle": "Het gesprek kwam niet tot stand",
     "failedText": "Controleer je verbinding en bel opnieuw.",
+    "noMedia": "De oproep komt niet door: deze telefoon en de spraakdienst zitten mogelijk niet op hetzelfde netwerk (bijvoorbeeld niet op je wifi thuis).",
     "close": "Sluiten",
     "ongoing": "In gesprek",
     "voiceNoteWaits": "Spraakberichten wachten tot het gesprek klaar is",

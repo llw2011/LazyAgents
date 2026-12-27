@@ -1,6 +1,31 @@
 {
-  "head": "c65511144e",
+  "head": "c3042dfa5c",
   "releases": [
+    {
+      "version": "0.0.1-beta.31",
+      "date": "2026-12-28",
+      "note": "0.0.1-beta.31 and mobile OTA 0.1.12-ota.1 (the call reply model picker lists the workspace's models; a phone call that can't connect says so and lets go cleanly)",
+      "changes": [
+        {
+          "date": "2026-12-28",
+          "kind": "fix",
+          "scope": "mobile",
+          "text": "a call that can't reach the voice service says so after 15 s, with Try again and Leave; a give-up closes the peer once and leaving can't hang"
+        },
+        {
+          "date": "2026-12-28",
+          "kind": "fix",
+          "scope": "web",
+          "text": "voice call reply model picker lists the workspace's models"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.30"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.30",
       "date": "2026-12-27",

@@ -64,6 +64,12 @@ export type IdlePhase = "awake" | "prompt" | "leave";
 export const JOIN_LIMIT_MS = 30_000;
 
 /**
+ * How long the media may stay unconnected, joining or after a drop, before the call says the phone and the voice service
+ * may not share a network, with Try again and Hang up. Under the join limit: the person is told while it still tries.
+ */
+export const NO_MEDIA_MS = 15_000;
+
+/**
  * How this phone's call ended. `moved`: the person joined from another device, which took the seat; `lost`: it couldn't
  * reconnect, and nobody was there to try again.
  */

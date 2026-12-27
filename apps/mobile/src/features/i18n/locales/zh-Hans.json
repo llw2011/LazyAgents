@@ -3269,6 +3269,7 @@
     "joinHere": "在此加入",
     "failedTitle": "通话未能接通",
     "failedText": "请检查网络连接，然后重新拨打。",
+    "noMedia": "连不上通话：手机和语音服务可能不在同一个网络（例如没连家里 Wi-Fi）。",
     "close": "关闭",
     "ongoing": "通话中",
     "voiceNoteWaits": "语音消息会等到通话结束",

@@ -3842,6 +3842,9 @@ export const featureKeysEn = {
     joinHere: "Join here",
     failedTitle: "The call didn't connect",
     failedText: "Check your connection, then call again.",
+    /** The media hasn't connected in 15 s: the phone is probably off the network the voice service is on. */
+    noMedia:
+      "Can't reach the call: this phone and the voice service may not be on the same network (for example, not on your home Wi-Fi).",
     close: "Close",
     ongoing: "In a call",
     voiceNoteWaits: "Voice messages wait until the call ends",

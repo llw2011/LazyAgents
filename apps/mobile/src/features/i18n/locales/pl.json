@@ -3704,6 +3704,7 @@
     "joinHere": "Dołącz tutaj",
     "failedTitle": "Nie udało się połączyć",
     "failedText": "Sprawdź połączenie i zadzwoń ponownie.",
+    "noMedia": "Nie można połączyć rozmowy: ten telefon i usługa głosowa mogą nie być w tej samej sieci (na przykład telefon nie jest w domowym Wi-Fi).",
     "close": "Zamknij",
     "ongoing": "W rozmowie",
     "voiceNoteWaits": "Wiadomości głosowe poczekają do końca rozmowy",

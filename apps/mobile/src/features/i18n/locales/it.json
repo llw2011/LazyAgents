@@ -3549,6 +3549,7 @@
     "joinHere": "Partecipa da qui",
     "failedTitle": "La chiamata non si è connessa",
     "failedText": "Controlla la connessione, poi chiama di nuovo.",
+    "noMedia": "Impossibile collegare la chiamata: questo telefono e il servizio vocale potrebbero non essere sulla stessa rete (ad esempio, fuori dal Wi-Fi di casa).",
     "close": "Chiudi",
     "ongoing": "In chiamata",
     "voiceNoteWaits": "I messaggi vocali aspettano la fine della chiamata",

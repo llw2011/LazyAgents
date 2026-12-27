@@ -999,7 +999,44 @@ function Stage({
         at: middle !== null && page.height > 0 ? { size: faceSize, middle, page: page.height } : null,
       };
   }, [alone, kind, id, meId, middle, faceSize, page.height]);
+  const { join: joinAgain } = useJoinCall();
+  const { start: startAgain } = useStartCall();
+  const noMedia = session.noMedia && (session.status === "connecting" || session.status === "reconnecting");
   const troubles = [
+    noMedia ? (
+      <Trouble
+        key="noMedia"
+        tone="danger"
+        icon="wifi"
+        action={{
+          label: t("call.problem.tryAgain"),
+          // Joining: leave and join again, as a failed call does. After a drop: the rejoin again, at once.
+          onPress:
+            session.status === "reconnecting"
+              ? reconnectCall
+              : () => {
+                  void leaveCall("failed");
+                  void (session.started ? startAgain(session.channelId) : joinAgain(session.callId, session.channelId));
+                },
+        }}
+      >
+        <View style={styles.noMedia}>
+          <Text variant="small" tone="ink2">
+            {t("mobile.phoneCall.noMedia")}
+          </Text>
+          <Button
+            variant="secondary"
+            size="sm"
+            wide
+            label={t("mobile.phoneCall.leave")}
+            onPress={() => {
+              void leaveCall("left");
+              closePage();
+            }}
+          />
+        </View>
+      </Trouble>
+    ) : null,
     session.status === "reconnecting" ? (
       <Trouble key="drop" icon="wifi">
         <Text variant="small" tone="ink2">
@@ -1345,6 +1382,7 @@ const styles = StyleSheet.create({
   trouble: { marginBottom: 0 },
   troubles: { flexGrow: 0, flexShrink: 1 },
   troublesInner: { gap: SPACE[3] },
+  noMedia: { gap: SPACE[3] },
   dropTitle: { fontWeight: weights.semibold },
   captionsUnder: { position: "absolute", left: 0, right: 0, bottom: 0 },
   mine: { position: "absolute", right: 0, bottom: 0, ...MINE, borderRadius: SPACE[4], overflow: "hidden" },

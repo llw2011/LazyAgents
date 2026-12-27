@@ -3414,6 +3414,7 @@
     "joinHere": "Hier beitreten",
     "failedTitle": "Der Anruf kam nicht zustande",
     "failedText": "Prüfe deine Verbindung und ruf dann noch einmal an.",
+    "noMedia": "Der Anruf kommt nicht zustande: Dieses Telefon und der Sprachdienst sind womöglich nicht im selben Netzwerk (zum Beispiel nicht im WLAN zu Hause).",
     "close": "Schließen",
     "ongoing": "Im Anruf",
     "voiceNoteWaits": "Sprachnachrichten warten, bis der Anruf endet",
