@@ -1609,6 +1609,10 @@ test("the agent hears its open tabs and what the runner closed; one tab, or an o
   );
   const listed = await b.call("browser_tabs", { action: "list" });
   expect(listed.content).toContain("Tabs open: 3 (this one:");
+  tabs = { count: 1, open: [{ title: "Shop", host: "shop.example", current: true }], restored: true };
+  expect((await b.call("browser_open", { url: "https://shop.example/" })).content).toContain(
+    "its tabs were opened again",
+  );
   tabs = { count: 1, open: [{ title: "Shop", host: "shop.example", current: true }] };
   expect((await b.call("browser_tabs", { action: "close", tab: "t2" })).content).not.toContain("Tabs open");
   tabs = undefined;

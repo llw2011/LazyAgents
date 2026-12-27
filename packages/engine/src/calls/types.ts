@@ -330,8 +330,13 @@ export type VoiceRecordingEvent =
 /** How long a call rings on the people it rings before it counts as missed. */
 export const RING_MS = 45_000;
 
-/** The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join. */
-export const PHONE_CALLS_SINCE = "0.1.30";
+/**
+ * The phone app's first release that joins calls through the forwarding unit (`room-sfu.ts`): older ones can't join.
+ * fork: LazyAgents' own phone builds are numbered 0.1.x from 0.1.0 (upstream's were past 0.1.30 by then), and the first
+ * one carrying the forwarding-unit client is 0.1.10. Upstream's "0.1.30" made every LazyAgents phone read as too old:
+ * `GET /calls/available` answered false and the Call item never showed.
+ */
+export const PHONE_CALLS_SINCE = "0.1.10";
 
 const atLeast = (version: string | null, since: string) =>
   version !== null && version.localeCompare(since, "en", { numeric: true }) >= 0;

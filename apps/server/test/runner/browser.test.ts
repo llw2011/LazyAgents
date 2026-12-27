@@ -4838,13 +4838,15 @@ test.if(posix)(
       expect(chromes.started[1]?.tabs).toEqual(tidy.slice(0, 1));
       expect(logs.join("\n")).not.toContain("site0.example");
 
-      // Opened again once: the next start on this boot is the start page, as always.
+      // A crash after that opens the tabs it kept again; one the agent stops does not.
       chromes.started[1]?.close();
       await Bun.sleep(20);
       json.targets.splice(0);
       await t.act("open", ["https://shop.example.com/"]);
-      expect(chromes.started[2]?.args.at(-1)).toBe("about:blank");
-      expect(chromes.started[2]?.args).not.toContain("https://site0.example/a?step=0");
+      expect(chromes.started[2]?.args.at(-1)).toBe(tidy[0] as string);
+      await t.manager.stop(dev);
+      await t.act("open", ["https://shop.example.com/"]);
+      expect(chromes.started[3]?.args.at(-1)).toBe("about:blank");
     } finally {
       devtools.stop();
     }
@@ -4852,7 +4854,7 @@ test.if(posix)(
 );
 
 test.if(posix)(
-  "on the same boot an idle restart and a fresh start open the start page, and a Chrome update the last page, tabs kept or not",
+  "an idle restart opens the agent's tabs again and a fresh start the start page, and a Chrome update the last page",
   async () => {
     const devtools = fakeDevtools([]);
     try {
@@ -4876,8 +4878,8 @@ test.if(posix)(
       expect(chromes.started[0]?.killed || chromes.started[0]?.closed).toBe(true);
 
       await t.act("open", ["https://heavy.example/"]);
-      expect(chromes.started[1]?.args.at(-1)).toBe("about:blank");
-      expect(chromes.started[1]?.args).not.toContain("https://other.example/");
+      expect(chromes.started[1]?.args.at(-1)).toBe("https://heavy.example/");
+      expect(json.opened).toEqual(["https://other.example/"]);
 
       await waitFor(() => devtools.asked.includes("Network.enable page-1"));
       version = "157.0.8100.10";
@@ -4891,35 +4893,54 @@ test.if(posix)(
   },
 );
 
-test.if(posix)("a browser the runner closed as idle starts on its one page after a restart too", async () => {
-  const devtools = fakeDevtools([]);
-  try {
-    let now = 1_000_000;
-    let boot = "boot-a";
-    const json = jsonTargets([{ id: "CUR", url: "https://heavy.example/" }]);
-    const chromes = chromesAt(devtools);
-    const t = setup({
-      startChrome: chromes.start,
-      fetch: json.fetch,
-      bootId: () => boot,
-      now: () => now,
-      idleMs: 60_000,
-    });
-    await t.act("open", ["https://heavy.example/"]);
-    await t.act("tab", []);
-    const record = path.join(chromes.started[0]?.profile ?? "", "agentes-tabs.json");
-    expect(existsSync(record)).toBe(true);
-    now += 61_000;
-    await t.manager.sweep();
-    expect(existsSync(record)).toBe(false);
+test.if(posix)(
+  "a browser the runner closed as idle opens its tabs again, once and said once; one the agent closed does not",
+  async () => {
+    const devtools = fakeDevtools([]);
+    try {
+      let now = 1_000_000;
+      let boot = "boot-a";
+      const json = jsonTargets([{ id: "CUR", url: "https://heavy.example/" }]);
+      const chromes = chromesAt(devtools);
+      const t = setup({
+        startChrome: chromes.start,
+        fetch: json.fetch,
+        bootId: () => boot,
+        now: () => now,
+        idleMs: 60_000,
+      });
+      await t.act("open", ["https://heavy.example/"]);
+      json.targets.push(
+        { id: "OTHER", url: "https://other.example/" },
+        { id: "BLANK", url: "about:blank" },
+        { id: "NEW", url: "chrome://newtab/" },
+      );
+      await t.act("tab", []);
+      const record = path.join(chromes.started[0]?.profile ?? "", "agentes-tabs.json");
+      now += 61_000;
+      await t.manager.sweep();
+      // Its tabs as they were, without the empty ones, are kept past the idle stop.
+      expect(JSON.parse(readFileSync(record, "utf8")).urls).toEqual([
+        "https://heavy.example/",
+        "https://other.example/",
+      ]);
 
-    boot = "boot-b";
-    await t.act("open", ["https://heavy.example/"]);
-    expect(chromes.started[1]?.args.at(-1)).toBe("about:blank");
-  } finally {
-    devtools.stop();
-  }
-});
+      const back = await t.act("tab", []);
+      expect(chromes.started[1]?.args.at(-1)).toBe("https://heavy.example/");
+      expect(json.opened).toEqual(["https://other.example/"]);
+      expect(back.tabs?.restored).toBe(true);
+      expect((await t.act("tab", [])).tabs?.restored).toBeUndefined();
+
+      // The agent closing its browser is not a stop that comes back.
+      await t.act("close", []);
+      expect(existsSync(record)).toBe(false);
+      await t.act("open", ["https://heavy.example/"]);
+      expect(chromes.started[2]?.args.at(-1)).toBe("about:blank");
+    } finally {
+      devtools.stop();
+    }
+  },
+);
 
 test.if(posix)(
   "after a restart, nothing kept opens the start page; a garbled record opens only its web pages, an overlong one left out; a failed start keeps it",

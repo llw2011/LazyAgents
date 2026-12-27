@@ -772,7 +772,7 @@ const offDesktopLine = (off: boolean) =>
  * title (the sites' words: data) and host.
  */
 function tabsLine(t: BrowserTabs | undefined): string {
-  if (!t || (t.count <= 1 && !t.closed)) return "";
+  if (!t || (t.count <= 1 && !t.closed && !t.restored)) return "";
   const name = (tab: BrowserTabs["open"][number]) => {
     const title = tabTitle(tab.title);
     return title ? `"${title}" (${tab.host})` : tab.host;
@@ -789,6 +789,10 @@ function tabsLine(t: BrowserTabs | undefined): string {
   const closed = [...counts].map(([host, n]) => (n > 1 ? `${host} ×${n}` : host)).join(", ");
   return `\nTabs open: ${t.count}${list.length > 0 ? ` (${list.join("; ")})` : ""}.${
     closed ? ` Closed to keep your tabs tidy: ${closed}.` : ""
+  }${
+    t.restored
+      ? " Your browser had stopped (idle, or its computer restarted) and its tabs were opened again: nothing was reset behind your back."
+      : ""
   }`;
 }
 

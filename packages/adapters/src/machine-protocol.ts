@@ -2229,6 +2229,8 @@ export interface BrowserTabs {
   count: number;
   open: { title: string; host: string; current?: boolean }[];
   closed?: string[];
+  /** The browser had stopped (idle, reclaimed, crashed, the runner restarted) and its tabs were opened again, said once. */
+  restored?: true;
 }
 export const BROWSER_TABS_LISTED = 12;
 /** At most this many tabs stay open in an agent's Chrome: past it the runner closes the least recently used. */
@@ -2252,7 +2254,12 @@ export function browserTabsOf(v: unknown): BrowserTabs | undefined {
         .map((h) => text(h, 255))
         .filter(Boolean)
     : [];
-  return { count: Math.max(open.length, v.count as number), open, ...(closed.length > 0 ? { closed } : {}) };
+  return {
+    count: Math.max(open.length, v.count as number),
+    open,
+    ...(closed.length > 0 ? { closed } : {}),
+    ...(v.restored === true ? { restored: true as const } : {}),
+  };
 }
 
 /** Where people get Google Chrome, which agents' browsers run on (ADR 0133). */
@@ -4805,7 +4812,11 @@ export interface MachineReplies {
   /** Protocol 106: the agent's tab as markup (ADR 0276 §3). */
   "browser.snapshot": { snapshot: PageSnapshot };
   /** Protocol 107: base64. Null when there is nothing to show, or nothing that may be kept (ADR 0040 §22). */
-  "browser.picture": { picture: { data: string; width: number; height: number } | null };
+  "browser.picture": {
+    picture: { data: string; width: number; height: number } | null;
+    /** Its browser isn't running (idle stop, closed): the picture kept of it no longer shows the page. Older runners omit it. */
+    closed?: true;
+  };
   /** Protocol 114: `unsupported` names only the kind when the page exposes one but its shape isn't supported. */
   "browser.captcha.detect":
     | { status: "detected"; descriptor: BrowserCaptchaDescriptor; form?: CaptchaFormSummary }

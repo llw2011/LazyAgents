@@ -1525,7 +1525,8 @@ async function handleBrowser(
       );
     case "browser.picture":
       requireTool(ctx, "browser");
-      return { picture: await browser.picture(req.agent, req.allowedDomains, scope.signal) };
+      const picture = await browser.picture(req.agent, req.allowedDomains, scope.signal);
+      return { picture, ...(picture === null && browser.isClosed(req.agent) ? { closed: true as const } : {}) };
     case "browser.captcha.detect":
       requireTool(ctx, "browser");
       return browser.captchaDetect(req.agent, req.allowedDomains, scope.signal, req.show === true);

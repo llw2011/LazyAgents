@@ -2062,6 +2062,8 @@ interface Session {
   keptTabs?: Set<string>;
   /** What a tidy closed that the agent hasn't heard of yet (`tabLabel`). */
   tabsClosed?: string[];
+  /** Its tabs were opened again at its last start (`reopenedTabs`): its next answer says so, once. */
+  tabsRestored?: boolean;
   /** The tabs `recordTabs` last wrote, as written. */
   tabsRecorded?: string;
   /** When a sweep last tidied its tabs while it was kept and idle. */
@@ -3061,6 +3063,12 @@ export class BrowserManager {
       });
       return { snapshot };
     });
+  }
+
+  /** Whether the agent has no Chrome running or starting (idle stop, stopped, never opened): `browser.picture`'s `closed`. */
+  isClosed(agent: AgentScope): boolean {
+    const session = this.sessions.get(String(agent.id ?? ""));
+    return !session?.chrome && !session?.chromeStarting;
   }
 
   /**
@@ -4222,7 +4230,10 @@ export class BrowserManager {
       session.startCooling = undefined;
       session.chrome = chrome;
       // Opened again once; a start that failed keeps the record for the next one.
-      if (reopened) this.dropTabs(session);
+      if (reopened) {
+        this.dropTabs(session);
+        session.tabsRestored = true;
+      }
       session.version = version ?? undefined;
       session.outdatedAt = undefined;
       session.headed = chrome.display !== undefined;
@@ -4390,14 +4401,14 @@ export class BrowserManager {
    * (a sign-in just before the browser moved to or from the agent's desktop); 35 s before it, or with
    * `Browser.close`, they stayed. One that doesn't close in time is signaled, then killed.
    */
-  private async stopChrome(session: Session) {
+  private async stopChrome(session: Session, keepTabs = false) {
     const chrome = session.chrome ?? (await session.chromeStarting?.catch(() => undefined));
     session.chrome = undefined;
     session.aliveAt = null;
     if (!chrome) return;
-    // Closed while the runner runs (idle, stopped, reclaimed), it starts on its one page next time, on any boot. A
-    // runner that is stopping (a reboot stops both at once) keeps its tabs for the next boot.
-    if (!this.closed) this.dropTabs(session);
+    // An idle stop or a reclaim (`keepTabs`) and a runner that is stopping keep the tabs for the next start; one
+    // the agent or a person closed (`close`, `stop`) or that restarts elsewhere starts on its one page.
+    if (!this.closed && !keepTabs) this.dropTabs(session);
     const counter = this.counters.get(chrome);
     if (counter) {
       counter.quit();
@@ -4507,8 +4518,10 @@ export class BrowserManager {
         this.sessions.delete(agentId);
         this.changed();
         await this.enqueue(s, async () => {
+          // Its tabs as they are now are kept (`recordTabs`) for its next start.
+          await this.tidyTabs(s, "idle").catch(() => undefined);
           if (s.chrome) await this.run(s, ["close"], { timeoutMs: QUICK_TIMEOUT_MS }).catch(() => undefined);
-          await this.stopChrome(s);
+          await this.stopChrome(s, true);
         }).catch(() => undefined);
         continue;
       }
@@ -4567,8 +4580,9 @@ export class BrowserManager {
     this.sessions.delete(s.agentId);
     this.changed();
     await this.enqueue(s, async () => {
+      await this.tidyTabs(s, "idle").catch(() => undefined);
       await this.run(s, ["close"], { timeoutMs: QUICK_TIMEOUT_MS }).catch(() => undefined);
-      await this.stopChrome(s);
+      await this.stopChrome(s, true);
     }).catch(() => undefined);
     return true;
   }
@@ -4817,7 +4831,11 @@ export class BrowserManager {
     if (!tabs) return {};
     const closed = session.tabsClosed ?? [];
     session.tabsClosed = undefined;
-    return { tabs: { ...tabs, ...(closed.length > 0 ? { closed } : {}) } };
+    const restored = session.tabsRestored === true;
+    session.tabsRestored = undefined;
+    return {
+      tabs: { ...tabs, ...(closed.length > 0 ? { closed } : {}), ...(restored ? { restored: true as const } : {}) },
+    };
   }
 
   /**
@@ -4903,15 +4921,13 @@ export class BrowserManager {
   }
 
   /**
-   * The tabs `recordTabs` kept on another boot of the computer (it restarted, or the agent's folder moved to another
-   * one), those the agent may reach. Null on a start on the same boot (a first one, one after an idle stop or a crash),
-   * where the boot can't be told (`bootId` is empty), or with nothing kept: Chrome starts on its one page.
+   * The tabs `recordTabs` kept, those the agent may reach: after an idle stop or a reclaim (`stopChrome`'s `keepTabs`),
+   * a crash, the runner restarting, or the computer restarting or the folder moving. Null with nothing kept (a first
+   * start, one after `close` or `stop`): Chrome starts on its one page.
    */
   private reopenedTabs(profile: string, allowed: readonly string[]): string[] | null {
     const kept = readSmallJson(path.join(profile, TABS_FILE), TABS_FILE_BYTES);
     if (!isRecord(kept) || typeof kept.boot !== "string" || !Array.isArray(kept.urls)) return null;
-    const boot = this.bootId();
-    if (!kept.boot || !boot || kept.boot === boot) return null;
     const urls = tabsToReopen(kept.urls).filter((u) => domainAllowed(u, allowed));
     return urls.length > 0 ? urls : null;
   }

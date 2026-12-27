@@ -1,6 +1,49 @@
 {
-  "head": "69172ab32e",
+  "head": "c65511144e",
   "releases": [
+    {
+      "version": "0.0.1-beta.30",
+      "date": "2026-12-27",
+      "note": "0.0.1-beta.30 (calls answer on the agent's own model with a fallback; phones from 0.1.10 get the call button; an idle-stopped browser reopens its tabs and drops its stale picture)",
+      "changes": [
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "browser",
+          "text": "an idle or reclaimed browser opens its tabs again on its next start, and tells the agent so"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "browser",
+          "text": "a closed browser no longer keeps its last picture on the agent's card (runner says closed, server drops the kept picture)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "calls",
+          "text": "spoken replies use the workspace's voice reply model, then the agent's own model, then the small model, falling through on failure"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "calls",
+          "text": "LazyAgents phones (0.1.x) are not too old to join calls: PHONE_CALLS_SINCE 0.1.30 -> 0.1.10"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "fix",
+          "scope": "desktop",
+          "text": "name ota.rs, not the check, in update_enabled's comment (the fork guard counts the checks)"
+        },
+        {
+          "date": "2026-12-27",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.29"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.29",
       "date": "2026-12-27",

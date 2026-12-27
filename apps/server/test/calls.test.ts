@@ -311,7 +311,7 @@ test("a phone app from before the forwarding unit's call client hears of no call
     headers: { "x-agentes-client": "mobile", ...(version ? { "x-agentes-app-version": version } : {}) },
   });
   const available = `/api/app/organizations/${orgId}/calls/available`;
-  for (const old of [phone("0.1.29"), phone("0.1.9"), phone()]) {
+  for (const old of [phone("0.1.9"), phone("0.1.2"), phone()]) {
     expect(await (await owner(available, old)).json()).toEqual({
       available: false,
       recording: false,
@@ -327,7 +327,7 @@ test("a phone app from before the forwarding unit's call client hears of no call
     expect(await errorCode(start)).toBe("app.update_required");
   }
   // The web and newer phones are as before, and an old phone's answer to a live call is the same refusal.
-  for (const now of [{}, phone("0.1.30"), phone("0.1.100"), phone("1.0.0")]) {
+  for (const now of [{}, phone("0.1.10"), phone("0.1.100"), phone("1.0.0")]) {
     expect(await (await owner(available, now)).json()).toEqual({
       available: true,
       recording: true,
@@ -337,23 +337,23 @@ test("a phone app from before the forwarding unit's call client hears of no call
     });
   }
   const joined = await owner(`/api/app/organizations/${orgId}/channels/${channelId}/call`, {
-    ...phone("0.1.30"),
+    ...phone("0.1.10"),
     json: { clientId: crypto.randomUUID() },
   });
   expect(joined.status).toBe(200);
   const { call } = (await joined.json()) as { call: { id: string } };
   const token = `/api/app/organizations/${orgId}/calls/${call.id}/token`;
-  const refused = await owner(token, { ...phone("0.1.29"), json: {} });
+  const refused = await owner(token, { ...phone("0.1.9"), json: {} });
   expect(await errorCode(refused)).toBe("app.update_required");
   expect((await owner(token, { json: {} })).status).toBe(200);
 
   // A phone whose push was registered by the build it was updated from rings once the new app opens.
   const device = { platform: "ios", token: "c0de".repeat(16), locale: "en" };
-  expect((await owner("/api/app/push/devices", { ...phone("0.1.29"), json: device })).status).toBeLessThan(300);
+  expect((await owner("/api/app/push/devices", { ...phone("0.1.9"), json: device })).status).toBeLessThan(300);
   const registered = async () => (await listPushDevices(server.db, user.id)).map((d) => d.appVersion);
   await owner(available, {});
-  expect(await registered()).toEqual(["0.1.29"]);
-  await owner(available, phone("0.1.31"));
+  expect(await registered()).toEqual(["0.1.9"]);
+  await owner(available, phone("0.1.11"));
   expect(await registered()).toEqual([PHONE_CALLS_SINCE]);
 });
 

@@ -78,7 +78,7 @@ export async function keepAgentPicture(
     !(await openHandoffOn(db, orgId, agentId, "browser")) &&
     !(await workedConfidentially(db, orgId, agentId));
   if (!(await mayKeep())) return false;
-  const { picture } = await hub.call<"browser.picture">(
+  const { picture, closed } = await hub.call<"browser.picture">(
     machineId,
     {
       op: "browser.picture",
@@ -87,6 +87,11 @@ export async function keepAgentPicture(
     },
     { timeoutMs: 30_000 },
   );
+  // Its browser stopped (idle, closed): the page kept of it is gone, so its card shows the computer at rest, not it.
+  if (!picture && closed === true) {
+    await db.delete(agentPictures).where(and(eq(agentPictures.agentId, agentId), eq(agentPictures.orgId, orgId)));
+    return false;
+  }
   // A computer's word isn't trusted for its size; and what changed meanwhile (a person took control) counts.
   if (!picture?.data || Buffer.byteLength(picture.data, "base64") > BROWSER_PICTURE.maxBytes) return false;
   if (!(await mayKeep())) return false;

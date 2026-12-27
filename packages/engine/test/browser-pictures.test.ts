@@ -189,6 +189,18 @@ test("one too large is dropped, and no answer keeps the one from before", async 
   expect((await t.rows()).map((r) => r.data)).toEqual([PICTURE.data]);
 });
 
+test("a browser the runner says is closed no longer keeps its last picture", async () => {
+  let closed = false;
+  const t = await onMac((r) =>
+    r.op === "browser.picture" ? (closed ? { picture: null, closed: true } : { picture: PICTURE }) : undefined,
+  );
+  expect(await t.keep()).toBe(true);
+  expect(await t.rows()).toHaveLength(1);
+  closed = true;
+  expect(await t.keep()).toBe(false);
+  expect(await t.rows()).toEqual([]);
+});
+
 test("a thread it works in becoming confidential deletes it, and none is taken while that mark stands", async () => {
   const t = await onMac();
   await t.keep();

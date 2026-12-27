@@ -53,6 +53,7 @@ import {
   STALE_END_MS,
   setCallMedia,
   setNoticePref,
+  setVoiceReplyModel,
   spokenMessages,
   startOrJoinCall,
   sweepCalls,
@@ -81,6 +82,8 @@ const recapRead: { system: string; content: string }[] = [];
 
 let f: Fixture;
 /** What the fake model answers the "who answers" question with (`voiceWho` on the calls' reply model). */
+/** A model the fake provider refuses, as a bad key does (`invalid provider API key`). */
+let refused: string | null = null;
 let whoReply: () => { chunks: string[]; hold?: Promise<unknown> } | Error = () => ({ chunks: ['{"answer": []}'] });
 let voice: FakeVoiceService;
 let calls: CallsEngine;
@@ -91,6 +94,7 @@ beforeAll(async () => {
     rightHand: true,
     reply: (request) => {
       if (request.system === WHO_SYSTEM) return whoReply();
+      if (request.model === refused) return new Error("invalid provider API key");
       if (request.model.endsWith(":strong-model"))
         return { chunks: ["Right away."], usage: { cacheReadTokens: 700, cacheWriteTokens: 60 } };
       if (!String(request.system).includes("recap of a call")) return { chunks: ["Sure, ", "on it."] };
@@ -2190,9 +2194,23 @@ test("the calls' own model: spoken answers and the recap go to the server's endp
   const ownReply = await voiceReply(calls, ask, () => {});
   expect(f.provider.calls.at(-1)?.request).toMatchObject({ model: f.agent.model, effort: "none" });
   expect((await usageRow(ownReply.usageRecordId))?.credentialId).not.toBeNull();
-  await expect(voiceReply({ ...calls, replyModel: async () => null }, ask, () => {})).rejects.toMatchObject({
-    code: "call.no_model",
-  });
+  // Calls answer on the agent's own model (as text chat does), not the workspace's small model: that one's key may be
+  // bad. The workspace's pick (Settings > Voice) comes first, and a model that fails passes the turn to the next.
+  const small = "claude-haiku-5-5";
+  const smallOnly = { ...calls, replyModel: async () => small };
+  await voiceReply(smallOnly, ask, () => {});
+  expect(f.provider.calls.at(-1)?.request.model).toBe(f.agent.model);
+  refused = small;
+  await voiceReply(smallOnly, ask, () => {});
+  expect(f.provider.calls.at(-1)?.request.model).toBe(f.agent.model);
+  refused = f.agent.model;
+  await voiceReply(smallOnly, ask, () => {});
+  expect(f.provider.calls.at(-1)?.request.model).toBe(small);
+  refused = null;
+  await setVoiceReplyModel(f.db, f.org.id, small);
+  await voiceReply(smallOnly, ask, () => {});
+  expect(f.provider.calls.at(-1)?.request.model).toBe(small);
+  await setVoiceReplyModel(f.db, f.org.id, null);
 
   // The recap too.
   const words = "we looked at the deploy that failed last night and agreed what to do next about it";

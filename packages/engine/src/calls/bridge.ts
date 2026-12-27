@@ -883,22 +883,36 @@ export async function voiceReply(
   // Left on its seat by an answer on its own AI, before the switch.
   if (seat.ai) void lookAtSeat(deps, call, agent.id).catch(() => {});
   const server = deps.talkModel ?? deps.serverModel;
-  const model = server?.model ?? (await deps.replyModel(call.orgId));
-  if (!model) throw new ConflictError("This workspace has no model to answer with", "call.no_model");
-  const result = await deps.gateway.complete({
-    orgId: call.orgId,
-    agentId: input.agentId,
-    kind: "voice",
-    model,
-    ...(server ? { server } : {}),
-    // A spoken answer starts speaking only once thinking ends: the least the model allows.
-    effort: "none",
-    system,
-    ...talk(server ? server.endpoint.style === "anthropic" : modelProvider(model) === "anthropic"),
-    maxTokens: deps.talkModel ? VOICE_TALK_MAX_TOKENS : input.maxTokens,
-    onDelta: say,
-    ...(input.signal ? { signal: input.signal } : {}),
-  });
+  const models = server ? [server.model] : await replyModelsFor(deps, call.orgId, agent.model);
+  if (!models.length) throw new ConflictError("This workspace has no model to answer with", "call.no_model");
+  let spoke = false;
+  let result: Awaited<ReturnType<typeof deps.gateway.complete>> | undefined;
+  for (const [i, model] of models.entries()) {
+    try {
+      result = await deps.gateway.complete({
+        orgId: call.orgId,
+        agentId: input.agentId,
+        kind: "voice",
+        model,
+        ...(server ? { server } : {}),
+        // A spoken answer starts speaking only once thinking ends: the least the model allows.
+        effort: "none",
+        system,
+        ...talk(server ? server.endpoint.style === "anthropic" : modelProvider(model) === "anthropic"),
+        maxTokens: deps.talkModel ? VOICE_TALK_MAX_TOKENS : input.maxTokens,
+        onDelta: (text: string) => {
+          spoke = true;
+          say(text);
+        },
+        ...(input.signal ? { signal: input.signal } : {}),
+      });
+      break;
+    } catch (error) {
+      // The next model answers only where nothing was said yet and the service still waits.
+      if (i === models.length - 1 || spoke || input.signal?.aborted) throw error;
+    }
+  }
+  if (!result) throw new ConflictError("This workspace has no model to answer with", "call.no_model");
   return { costNanoUsd: result.costNanoUsd, usageRecordId: result.usageRecordId };
 }
 
@@ -1967,6 +1981,21 @@ function queryRows<T>(result: unknown): T[] {
     return (result as { rows: T[] }).rows;
   }
   return [];
+}
+
+/**
+ * The models that may answer a spoken turn on the server's side, in order: the workspace's own pick (Settings >
+ * Workspace > Voice, `voice_call_settings`), the agent's own model (the one text chat uses), then the workspace's small
+ * model (`replyModel`). Automatic is the last two; a failed one passes the turn to the next (`voiceReply`).
+ */
+export async function replyModelsFor(
+  deps: Pick<BridgeDeps, "db" | "replyModel">,
+  orgId: string,
+  agentModel: string | null | undefined,
+): Promise<string[]> {
+  const picked = await getVoiceReplyModel(deps.db, orgId).catch(() => null);
+  const small = await deps.replyModel(orgId).catch(() => null);
+  return [...new Set([picked, agentModel, small].filter((m): m is string => !!m))];
 }
 
 /** Workspace-level voice call reply model configured in Settings > Workspace > Voice. Null = automatic. */
