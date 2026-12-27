@@ -274,7 +274,8 @@ jobs:
           mkdir out
           NAME="lazyagents_${VERSION}_x64-setup.exe"
           cp "${installers[0]}" "out/$NAME"
-          (cd out && sha256sum "$NAME" > "$NAME.sha256")
+          # Git for Windows marks binary files ("<hash> *<name>"): write the two-space form the checks read.
+          (cd out && printf '%s  %s\n' "$(sha256sum "$NAME" | cut -d' ' -f1)" "$NAME" > "$NAME.sha256")
           bun scripts/fork/release-assets.ts unsigned-windows "$VERSION" out
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
