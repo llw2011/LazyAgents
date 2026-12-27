@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+  <title>How LazyAgents fits together</title>
+  <rect width="960" height="440" rx="16" fill="#f6f8fa"/>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#57606a"/>
+    </marker>
+  </defs>
+
+  <!-- apps -->
+  <text x="40" y="44" font-size="14" font-weight="600" fill="#57606a">YOUR APPS</text>
+  <g font-size="15" fill="#1f2328">
+    <rect x="40" y="60" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="60" y="94">Web browser</text>
+    <rect x="40" y="128" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="60" y="162">Desktop · Mac · Windows</text>
+    <rect x="40" y="196" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="60" y="230">Android phone</text>
+  </g>
+
+  <!-- server -->
+  <rect x="330" y="60" width="300" height="192" rx="14" fill="#ddf4ff" stroke="#54aeff" stroke-width="1.5"/>
+  <text x="352" y="92" font-size="17" font-weight="700" fill="#0969da">Your LazyAgents server</text>
+  <g font-size="14" fill="#1f2328">
+    <text x="352" y="122">Channels, DMs, tasks, wiki</text>
+    <text x="352" y="146">Agents, budgets, approvals</text>
+    <text x="352" y="170">Files and history in your database</text>
+    <text x="352" y="194">Signed updates from this fork only</text>
+  </g>
+  <text x="352" y="232" font-size="13" fill="#57606a">Mac, Linux or Docker</text>
+
+  <!-- right side -->
+  <text x="720" y="44" font-size="14" font-weight="600" fill="#57606a">WHAT IT TALKS TO</text>
+  <g font-size="15" fill="#1f2328">
+    <rect x="720" y="60" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="740" y="86">Agent computers</text>
+    <text x="740" y="106" font-size="12" fill="#57606a">runner: browser, shell, files</text>
+    <rect x="720" y="128" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="740" y="154">Voice service</text>
+    <text x="740" y="174" font-size="12" fill="#57606a">optional: calls, speech</text>
+    <rect x="720" y="196" width="200" height="56" rx="10" fill="#fff" stroke="#d0d7de"/>
+    <text x="740" y="222">AI models you pick</text>
+    <text x="740" y="242" font-size="12" fill="#57606a">your keys or accounts</text>
+  </g>
+
+  <g stroke="#57606a" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M240 88H322"/>
+    <path d="M240 156H322"/>
+    <path d="M240 224H322"/>
+    <path d="M630 88H712"/>
+    <path d="M630 156H712"/>
+    <path d="M630 224H712"/>
+  </g>
+
+  <!-- never -->
+  <rect x="40" y="292" width="880" height="116" rx="14" fill="#fff8f6" stroke="#ff8182" stroke-dasharray="6 5"/>
+  <text x="64" y="324" font-size="15" font-weight="700" fill="#cf222e">Never in LazyAgents</text>
+  <g font-size="14" fill="#1f2328">
+    <text x="64" y="354">✕ Usage reports and product analytics</text>
+    <text x="64" y="382">✕ Problem reports to the upstream team</text>
+    <text x="400" y="354">✕ Upstream push and feedback relays</text>
+    <text x="400" y="382">✕ Hosted Cloud and Cloud sign-in</text>
+    <text x="700" y="354">✕ Upstream update feeds</text>
+    <text x="700" y="382">✕ Store links</text>
+  </g>
+</svg>

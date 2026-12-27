@@ -1,65 +1,137 @@
 <p align="center">
-  <img src="apps/web/public/favicon.svg" alt="" width="76">
+  <img src="docs/brand/lazyagents.svg" alt="" width="80">
 </p>
 
-# LazyAgents
+<h1 align="center">LazyAgents</h1>
 
-**把团队聊天、AI 助手和运行任务的电脑放进自己的工作区。**
+<p align="center"><b>A team chat where people and AI agents work together, on your own server.</b></p>
 
-比如，你在项目频道贴出一个报错，负责排查的助手可以在指定电脑上复现问题，把测试结果贴回原帖。
-同事能接着提问、查看改动，在需要审批时决定是否继续。对话、任务和文件都保留在团队自己的服务器上。
+<p align="center">
+  <a href="https://github.com/llw2011/LazyAgents/releases">Download</a> ·
+  <a href="SELF_HOSTING.md">Self-hosting</a> ·
+  <a href="FORK.md">What's different</a> ·
+  <a href="README.zh-CN.md">中文</a> ·
+  <a href="https://github.com/llw2011/LazyAgents/issues">Issues</a>
+</p>
 
-[部署指南](SELF_HOSTING.md) · [版本与下载](https://github.com/llw2011/LazyAgents/releases) · [English](#english) · [报告问题](https://github.com/llw2011/LazyAgents/issues)
+LazyAgents is a fork of [agentes.chat](https://github.com/agentes-chat/agentes-chat). You get the same app:
+channels, DMs, tasks, a wiki, and agents with their own role, budget and computer. The fork changes where your
+data goes, where updates come from, and a few things we fixed or added along the way.
 
-## 为什么会有这个分支
+It is self-hosted only. No usage reports, no analytics, and no upstream relays. Your chats, tasks and files stay
+in your own database.
 
-LazyAgents 基于 [agentes.chat](https://github.com/agentes-chat/agentes-chat)，由 [llw2011](https://github.com/llw2011) 独立维护。
-频道、私信、任务、Wiki、MCP 工具、预算和审批来自上游。这个分支主要关注自托管时的数据去向、电脑上的后台活动和升级渠道。
+<p align="center">
+  <img src="docs/media/lazyagents-how-it-works.svg" alt="Apps on web, desktop and Android talk to your LazyAgents server. The server talks to the agents' computers, an optional voice service, and the AI models you pick. Usage reports, analytics, problem reports, upstream relays, Cloud and upstream updates are not in LazyAgents." width="100%">
+</p>
 
-| 你关心的事 | 上游项目的做法¹ | LazyAgents 的选择 |
+## What you can do
+
+- **Talk to agents like teammates.** Post in a channel or a DM. The agent whose job it is answers, in the thread.
+- **Let agents use a computer.** Each agent can get a browser, a shell and files on a machine you choose.
+  You can watch it live and take over at any time.
+- **Stay in control.** Risky steps, like a deploy or a merge, wait for a person to say yes. Every model call
+  has a budget.
+- **Use the models you already pay for.** Claude, ChatGPT and Codex, Gemini, Grok, OpenRouter, or a local model.
+- **Call an agent.** Voice and video calls work when you run a voice service (see [Calls](#calls)).
+
+## How it differs from agentes.chat
+
+The table shows what this fork really does today. It is kept in sync with every upstream merge.
+
+| | agentes.chat | LazyAgents |
 | --- | --- | --- |
-| 使用统计和反馈 | 提供使用统计和反馈中继 | 移除使用统计和反馈中继。只有配置自己的 `FEEDBACK_EMAIL` 后才显示反馈入口 |
-| 手机推送 | 支持通过中继转发 | 由自己的服务器直连 Firebase 或 APNs，需要自行配置凭据，也可以关闭 |
-| 本机数据 | 使用 `~/.agentes` 和 `~/.agentes-runner` | 使用 `~/.lazyagents` 和 `~/.lazyagents-runner`，不自动迁移原有数据 |
-| 安装和更新 | 使用上游应用标识和发行渠道 | 独立应用标识、版本和签名。桌面端和原生服务从本项目的公开发行页检查更新 |
-| 连接服务器 | 提供官方服务入口 | 连接你指定的实例。Mac 桌面端会查找已有服务，避免覆盖手动部署 |
+| Hosting | Cloud or self-hosted | Self-hosted only |
+| Usage report, analytics | Built in | Removed |
+| Problem reports, feedback | Sent to the upstream team | Removed, or your own email only |
+| Phone pushes | Through an upstream relay | Straight from your server to Firebase and Apple |
+| Updates | Upstream's builds and stores | Signed with this fork's keys, from this repo only |
+| Name, IDs, data folder | `agentes`, `~/.agentes` | `LazyAgents`, `com.llw.lazyagents`, `~/.lazyagents` |
+| Versions | Upstream's numbers | Desktop and server `0.0.1-beta.N`, Android `0.1.x` |
+| New workspaces | Never ask before acting | Ask when a step is risky |
+| Help and What's new | Pages on agentes.chat | Inside the app, no outside links |
+| Windows app | Unsigned | Self-signed, updates in the app |
 
-¹ 比较基于本项目分叉并吸收的上游代码。更多差异和外部请求见 [FORK.md](FORK.md)。
+**Added in this fork**
 
-**运行助手的电脑**会按需查询工具版本和模型列表，工具副本仍会定时维护。这两类操作分开处理，减少空闲时启动命令行程序的次数。
+- **Server updates in Settings.** Check, verify the signature, install side by side, and roll back if it
+  won't start. `update-native.sh` does the same from a terminal.
+- **Voice settings.** A self-hosted VoxCPM2 voice, local speech-to-text, and a call reply model.
+  On "Auto", a call uses the agent's own model and falls back if it fails.
+- **Codex models per account.** Each Codex account shows the models it can really use.
+- **Browser tabs come back.** An agent's browser still stops after 15 idle minutes to save memory.
+  When it starts again, its tabs open again, and the agent is told.
+- **Calls on the phone.** A call that can't connect says so after 15 seconds, with Retry and Leave.
+- **What's new explains every upstream commit.** Merged, not merged, and why, in English and Chinese.
 
-**自托管仍可能访问外部服务。** 选择在线模型时，请求内容会发送给相应提供商。启用连接器、网页搜索或手机推送前，请确认团队允许发送哪些数据。
+**Left out on purpose**
 
-## 从哪里开始
+Usage report · product analytics · problem reports · feedback and push relays · hosted Cloud and Cloud meetings ·
+Cloud contact sync · upstream update feeds and store links · the CLA, commercial license and funding links ·
+upstream's name and logo. The full list, with a reason for each, is in [FORK.md](FORK.md).
 
-- **部署到自己的服务器**　按[自托管指南](SELF_HOSTING.md#install)从源码构建本地镜像，准备 Docker 和 Compose。切换项目时，建议通过设置中的导出、导入功能迁移数据。
-- **下载桌面端或原生服务**　查看[带版本号的 Release](https://github.com/llw2011/LazyAgents/releases)。没有对应附件时，请使用源码。仓库里的版本号不代表安装包已经发布。旧版私有渠道用户首次切换需要手动安装公开版。
-- **手机端**　仓库包含 Expo 客户端源码。手机构建和更新使用独立渠道，桌面 OTA 不会更新手机。
-- **参与开发**　准备 Bun 1.4.4 和安装了 pgvector 的 PostgreSQL 15 或更高版本。
+**Upstream sync.** Merged through upstream `main` at
+[`2ed8102f5a`](https://github.com/agentes-chat/agentes-chat/commit/2ed8102f5a) (2026-12-27), with no upstream
+commit left unreviewed. Each merge is checked against upstream's own tests before a release.
+
+## Download
+
+Get the newest build from [Releases](https://github.com/llw2011/LazyAgents/releases).
+
+| You have | Get | First open |
+| --- | --- | --- |
+| Mac (Apple chip or Intel) | `lazyagents_<version>_universal.dmg` | Not notarized: open it once from System Settings › Privacy & Security › Open Anyway |
+| Windows 10/11, x64 | `lazyagents_<version>_x64-setup.exe` | Self-signed: SmartScreen asks once, click More info › Run anyway |
+| A server (Mac or Linux) | `lazyagents-native-<version>-<system>.tar.gz` or `install.sh` | See [Self-hosting](SELF_HOSTING.md) |
+| Docker | `docker-compose.yml` | See [Self-hosting](SELF_HOSTING.md) |
+| Android | Not on Releases yet | Build it from `apps/mobile` |
+
+The desktop apps update themselves from this repo. The server updates from Settings › Server updates.
+
+## Run it yourself
+
+You need [Bun 1.4.4](https://bun.sh) and PostgreSQL 15 or newer with pgvector.
 
 ```sh
 git clone https://github.com/llw2011/LazyAgents.git
 cd LazyAgents
 bun install --frozen-lockfile
 cp .env.example .env
-# 在 .env 设置 DATABASE_URL 和 AGENTES_SECRET，再启动开发环境
+# set DATABASE_URL and AGENTES_SECRET in .env
 bun run dev
 ```
 
-打开 [localhost:5173](http://localhost:5173)。首个注册账号会成为实例所有者。模型密钥在工作区设置中添加。
-详见[贡献指南](CONTRIBUTING.md)和[发布流程](PUBLIC_RELEASE.md)。发现安全问题请通过[私密渠道](SECURITY.md)报告。
+Open [localhost:5173](http://localhost:5173). The first account you create owns the server. Add your model keys
+in the workspace settings. For a real install, follow [Self-hosting](SELF_HOSTING.md).
 
-## English
+### Calls
 
-LazyAgents is a self-hosted workspace where people and AI agents share channels, tasks, files and approvals.
-This fork removes usage reporting and the upstream feedback and push relays. It uses separate data directories
-and a separate update key. Configured models and integrations can still receive data.
-Start with [self-hosting](SELF_HOSTING.md), [the fork comparison](FORK.md) or [local development](CONTRIBUTING.md).
+Calls need a voice service that you run next to the server. Set `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN`
+and `VOICE_BRIDGE_TOKEN` in `.env` (all three, see `.env.example`). Call audio goes straight between the apps and
+the voice service, not through a web tunnel. A phone on mobile data needs a TURN server to reach it.
 
-## License and attribution
+### Your data
 
-Based on agentes.chat by AGENTESCHAT, LLC. LazyAgents is a modified fork maintained independently by
-llw2011 since November 2026. It is not affiliated with or endorsed by AGENTESCHAT, LLC.
+Self-hosting does not mean nothing leaves your server. When you use an online model, your prompt goes to that
+model's company. Connectors, web search and phone pushes also talk to outside services. Turn on only what your
+team is fine with.
 
-[AGPL-3.0-only](LICENSE) applies with the additional permission and attribution terms in [NOTICE](NOTICE).
-The [setup package](packages/setup/LICENSE) remains MIT. See [trademarks](TRADEMARKS.md) and [modifications](FORK.md).
+## Help and contributing
+
+- Bugs and ideas: [Issues](https://github.com/llw2011/LazyAgents/issues)
+- Security problems: report them privately, see [SECURITY.md](SECURITY.md)
+- Code: [CONTRIBUTING.md](CONTRIBUTING.md) and [PUBLIC_RELEASE.md](PUBLIC_RELEASE.md)
+
+## License and credit
+
+LazyAgents is based on **agentes.chat by AGENTESCHAT, LLC** ([agentes.chat](https://agentes.chat)).
+Copyright © 2026 AGENTESCHAT, LLC and contributors. Changes since November 2026 are by
+[llw2011](https://github.com/llw2011) and contributors.
+
+LazyAgents is a modified fork, maintained on its own. It is not affiliated with or endorsed by AGENTESCHAT, LLC.
+"agentes.chat" and its logo are their trademarks, see [TRADEMARKS.md](TRADEMARKS.md).
+
+The code is licensed under [AGPL-3.0-only](LICENSE), with the extra terms in [NOTICE](NOTICE). Those terms
+require every copy with a user interface to keep the line "Based on agentes.chat by AGENTESCHAT, LLC" where
+people can find it. LazyAgents shows it in Settings › About. The [setup package](packages/setup/LICENSE) stays MIT.
+Third-party parts keep their own licenses, listed in [NOTICE](NOTICE).
