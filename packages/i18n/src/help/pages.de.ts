@@ -42,7 +42,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Bei der Anmeldung öffnen** schaltet sich nach der Einrichtung von selbst ein.",
               "Schalte auf einem Mac die **Automatische Anmeldung** unter **Systemeinstellungen › Benutzer:innen & Gruppen** ein, damit die App nach einem Neustart öffnet. FileVault schaltet die automatische Anmeldung aus.",
               "Schalte auf einem Mac **Nach Stromausfall automatisch starten** unter **Systemeinstellungen › Energie** ein.",
-              "Ein Mac bleibt wach, solange der Server läuft und **Von deinem Handy und deinem Team erreichbar** an ist. Unter Windows und Linux schaltest du den Ruhezustand in den Energieeinstellungen des Systems aus.",
+              "Ein Mac bleibt wach, solange der Server läuft und **Zugriff von anderen Geräten** an ist. Unter Windows und Linux schaltest du den Ruhezustand in den Energieeinstellungen des Systems aus.",
             ],
           },
         ],
@@ -67,7 +67,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "reach",
         heading: "Vom Handy und für dein Team",
         blocks: [
-          "**Von deinem Handy und deinem Team erreichbar** bringt LazyAgents in Tailscale, ein privates Netzwerk für deine Geräte: Dein Handy und die Personen, die du einlädst, treten ihm bei, und sonst kann niemand LazyAgents erreichen. Tailscale ist kostenlos: https://tailscale.com/download. Ist es aus, funktioniert LazyAgents nur auf diesem Computer.",
+          "**Zugriff von anderen Geräten** bringt LazyAgents in Tailscale, ein privates Netzwerk für deine Geräte: Dein Handy und die Personen, die du einlädst, treten ihm bei, und sonst kann niemand LazyAgents erreichen. Tailscale ist kostenlos: https://tailscale.com/download. Ist es aus, funktioniert LazyAgents nur auf diesem Computer.",
           "Teilt dieser Computer auf Tailscale schon etwas anderes über Port 443, nimmt LazyAgents Port 8443, und seine Adresse endet auf `:8443`.",
         ],
       },
@@ -75,7 +75,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "password",
         heading: "Anmelden auf anderen Geräten",
         blocks: [
-          "Der Inhaber startet ohne Passwort: Die App meldet dich auf diesem Computer an. Um dich im Browser eines anderen Computers anzumelden, leg unter **Einstellungen\u00a0›\u00a0Dein Konto** eins an. Bis dahin weist **Einstellungen\u00a0›\u00a0Dieser Computer\u00a0›\u00a0Server auf diesem Computer** darauf hin, und **Passwort anlegen** öffnet diese Seite. Die Handy-App verbindet sich, wenn du den QR-Code unter **Auf deinem Handy** in **Einstellungen\u00a0›\u00a0Dieser Computer\u00a0›\u00a0Server auf diesem Computer** scannst. Dafür muss **Von deinem Handy und deinem Team erreichbar** an sein.",
+          "Der Inhaber startet ohne Passwort: Die App meldet dich auf diesem Computer an. Um dich im Browser eines anderen Computers anzumelden, leg unter **Einstellungen\u00a0›\u00a0Dein Konto** eins an. Bis dahin weist **Einstellungen\u00a0›\u00a0Dieser Computer\u00a0›\u00a0Server auf diesem Computer** darauf hin, und **Passwort anlegen** öffnet diese Seite. Die Handy-App verbindet sich, wenn du den QR-Code unter **Auf deinem Handy** in **Einstellungen\u00a0›\u00a0Dieser Computer\u00a0›\u00a0Server auf diesem Computer** scannst. Dafür muss **Zugriff von anderen Geräten** an sein.",
           "Löscht der Inhaber sein Konto unter **Einstellungen\u00a0›\u00a0Dein Konto**, ist es 7 Tage später endgültig weg, und die Workspaces, in denen nur er war, verschwinden mit ihm. Bis dahin meldest du dich an und drückst **Konto wiederherstellen**, um es zurückzuholen. Ist es weg und kein Konto mehr übrig, öffnet die App ihr Willkommensfenster, um einen neuen Inhaber anzulegen. Haben andere noch ein Konto, meldet sich jeder mit seiner eigenen E-Mail an.",
         ],
       },
@@ -412,7 +412,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "Nutzung, Kosten und Aktivitätsverlauf",
             ],
           },
-          "Um die Datei zu nutzen, öffne im anderen Workspace **Einstellungen\u00a0›\u00a0Import und Export** und zieh die .zip hinein. So kommt alles mit außer dem Wiki und den Dateien, die in der .zip bleiben. Die Datei der Handy-App ist eine .json, ohne Wiki und ohne Dateien.",
+          "Um die Datei zu nutzen, öffne im anderen Workspace **Einstellungen\u00a0›\u00a0Import und Export** und zieh die .zip hinein. So kommt alles mit außer dem Wiki und den Dateien, die in der .zip bleiben.",
         ],
       },
     ],
@@ -483,7 +483,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Einmal oder immer",
         blocks: [
           "Eine Freigabe gilt für genau eine Aktion, mit ihren Werten. Ändert der Agent irgendetwas, fragt er erneut.",
-          "**Immer freigeben** lässt den Agenten diese Art von Aktion ab jetzt mit beliebigen Werten tun, ohne zu fragen. Bei der Anfrage einer Routine macht **Immer in dieser Routine** dasselbe nur für diese Routine. **Immer freigeben** steht im Menü **⋯** der Anfrage, nicht auf der Karte selbst. Es gibt es nur, solange der Agent auf der Stufe **Nur Riskantes** steht, auch für Merge und Deploy, aber nie für Sendungen aus einem Postfach (darüber entscheidet dessen Inhaber), für Anfragen, die der Agent bewusst an jemanden stellt, oder wenn etwas von außen den Lauf gestartet hat, etwa der Webhook einer Routine. **Immer in dieser Routine** gibt es nicht für Merge, Deploy, Rollback und Ähnliches. Rückgängig machen kannst du es unter **Apps** auf der Seite des Agenten oder in den Einstellungen der Routine.",
+          "**Immer freigeben** lässt den Agenten diese Art von Aktion ab jetzt mit beliebigen Werten tun, ohne zu fragen. Bei der Anfrage einer Routine macht **Immer in dieser Routine** dasselbe nur für diese Routine. **Immer freigeben** steht im Menü **⋯** der Anfrage, nicht auf der Karte selbst. Es gibt es nur, solange der Agent auf der Stufe **Nur Riskantes** steht, auch für Merge und Deploy, aber nie für Sendungen aus einem Postfach (darüber entscheidet dessen Inhaber), für Anfragen, die der Agent bewusst an jemanden stellt, oder wenn etwas von außen den Lauf gestartet hat, etwa der Webhook einer Routine. **Immer in dieser Routine** gibt es nicht für Merge, Deploy, Rollback und Ähnliches. Rückgängig machen kannst du es unter **Apps** auf der Seite des Agenten, bei **Erledigt ohne Nachfrage**, oder in den Einstellungen der Routine.",
         ],
       },
       {
@@ -668,7 +668,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "Namen und Rollen deiner Agenten, den Anfang ihrer Anweisungen und die Tools, die sie nutzen können",
               "Die Gedächtniseinträge, die es vergleicht",
               "Die Aufgabe eines Agenten und den Anfang seiner Tool-Ergebnisse",
-              "Das Ziel einer Mission und die Befehle, die ein Agent dafür ausführen will",
+              "Die Befehle, die ein Agent ausführen will",
               "Die Tools, die eine verbundene App anbietet",
               "Die Seite oder den Bildschirm, den ein Agent gerade nutzt, Screenshots eingeschlossen",
             ],
@@ -923,7 +923,7 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Posteingang**: Alles, was auf deine Antwort wartet. Der Filter **Verbesserungen der Agenten** zeigt dir, was sich geändert hat und warum.",
               "**Start**: Dein Tag: was auf dich wartet und was deine Agenten gerade tun",
               "**Freigaben**: Was Agenten dich erlauben lassen wollen",
-              "**Threads**: Abzweigende Unterhaltungen und Missionen",
+              "**Threads**: Die Threads, denen du folgst oder in denen du erwähnt wurdest",
               "**Aufgaben**: Die Arbeit des Teams, für Personen und Agenten",
               "**Wiki**: Was das Team weiß, für alle aufgeschrieben",
               "**Drive**: Dateien, Berichte und Tabellen",
@@ -975,7 +975,6 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Einstellungen\u00a0›\u00a0Benachrichtigungen**: Was dich hier als Benachrichtigung erreicht. Der Posteingang behält alles.",
               "**Einstellungen\u00a0›\u00a0Apps von LazyAgents**: Derselbe Workspace auf Rechner und Handy, mit deinem Konto.",
               "**Einstellungen\u00a0›\u00a0Allgemein**: Name, Zeitzone und was jeder Agent über den Workspace weiß.",
-              "**Einstellungen\u00a0›\u00a0Rechte Hand**: Der Assistent, der mit jeder Person das Team aufbaut, in ihrer DM.",
               "**Einstellungen\u00a0›\u00a0Mitglieder**: Wer im Workspace ist.",
               "**Einstellungen\u00a0›\u00a0Einladungen**: Wer hereinkommen kann und was die Person bekommt.",
               "**Einstellungen\u00a0›\u00a0Rollen**: Jede Rolle fügt Berechtigungen, Kanäle und Agenten hinzu.",
@@ -1026,12 +1025,41 @@ export const helpDe: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "agents-email",
+        heading: "Die E-Mail deiner Agenten",
+        blocks: [
+          "Auf agentes.chat Cloud und auf einem Server, dessen Betreiber das eingerichtet hat, hat jeder Agent eine eigene E-Mail-Adresse. Du findest sie auf der Seite des Agenten unter **E-Mail**, zusammen mit dem, was angekommen ist und was der Agent gesendet hat, und mit seinem Spam.",
+          {
+            list: [
+              "**Fragen von außerhalb**: Eine einfache Frage beantwortet der Agent selbst. Verwendet eine Antwort etwas aus dem Workspace, liest vorher eine Person die ganze E-Mail, und verschickt wird sie nur mit der Freigabe dieser Person. Das gilt auch für einen Agenten, der auf **Nie fragen** steht. Bei **Immer fragen** wartet jede E-Mail auf Freigabe.",
+              "**Ein privater Agent** antwortet Personen von außerhalb nur in Unterhaltungen, die er selbst begonnen hat. Andere E-Mails warten unbeantwortet unter **E-Mail**. Wer für den Agenten entscheidet, sieht dazu eine Zeile im eigenen Posteingang, bekommt aber keine Benachrichtigung auf dem Handy.",
+              "**Ausschalten**: über **E-Mail-Einstellungen** auf der Seite des Agenten oder unter **Einstellungen\u00a0›\u00a0E-Mail der Agenten** für mehrere Agenten auf einmal. E-Mails, die in dieser Zeit gesendet werden, werden abgelehnt, und wer geschrieben hat, erfährt vom eigenen E-Mail-Dienst, dass sie nicht zugestellt wurden. Willst du die E-Mails weiterhin lesen, ohne dass der Agent Personen von außerhalb antwortet, lass die E-Mail eingeschaltet und ändere **Wer schreiben kann**.",
+              "**Die Adresse bleibt gleich**, wenn der Agent oder der Workspace einen neuen Namen bekommt. Nur mit deiner eigenen Domain bekommen die Agenten neue Adressen (**Einstellungen\u00a0›\u00a0E-Mail der Agenten**, für Admins), und die alten empfangen weiterhin E-Mails.",
+            ],
+          },
+        ],
+      },
+      {
         id: "delete-workspace",
         heading: "Einen Workspace löschen",
         blocks: [
           "Nur ein Inhaber kann einen Workspace löschen: **Einstellungen\u00a0›\u00a0Allgemein**, unter **Zurücksetzen oder löschen**. Abgefragt werden der Name des Workspace und ein Nachweis, dass du es bist, etwa ein Code an deine E-Mail-Adresse.",
-          "Ab dann können ihn alle nur noch lesen, und seine Agenten und Routinen werden gestoppt. 7 Tage später wird er endgültig gelöscht: seine Unterhaltungen, Dateien, Agenten und ihr Gedächtnis, und seine Apps und Postfächer werden getrennt. Dateien in deinem eigenen Speicher bleiben dort. Hat er einen agentes.chat-Tarif, verlängert sich dieser nicht mehr, und es wird nichts erstattet.",
+          "Ab dann können ihn alle nur noch lesen, und seine Agenten und Routinen werden gestoppt. 7 Tage später wird er endgültig gelöscht: seine Unterhaltungen, Dateien, Agenten und ihr Gedächtnis, und seine Apps und Postfächer werden getrennt. Dateien in deinem eigenen Speicher bleiben dort. Hat er einen agentes.chat-Tarif, kündigt das Löschen ihn nicht: Er bleibt bei der Person, die dafür bezahlt, und verlängert sich, bis sie ihn kündigt. Nur ein Tarif, dessen letzte Zahlung nicht durchgegangen ist, endet mit dem Workspace. Es wird nichts erstattet.",
           "Bis zu diesem Tag kann jeder Inhaber ihn mit **Workspace wiederherstellen** oben in der App zurückholen. Danach lässt es sich nicht mehr rückgängig machen. Um seine Agenten zu behalten, [exportier den Workspace](/help/import#export) vorher. Der Export enthält keine Unterhaltungen und keine Seiten oder Dateien, die nur manche sehen.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Einen agentes.chat-Tarif nutzen oder kündigen",
+        blocks: [
+          {
+            list: [
+              "**Einen bereits bezahlten Tarif nutzen**: Wurde ein Workspace von dir mit Tarif gelöscht, erstelle einen neuen oder öffne einen, den du verwaltest und der keinen Tarif hat. Wo er im Web nach einem Tarif fragt, steht, was du schon bezahlt hast: Wähle **Hier nutzen**. Dabei wird nichts berechnet, und der Tarif behält sein bezahltes Datum und seine Verlängerung.",
+              "**Einen Tarif kündigen**: Wer dafür bezahlt, öffnet die Abrechnungsseite unter **Einstellungen\u00a0›\u00a0Tarif und Abrechnung** und kündigt dort. Der Tarif gilt bis zum Ende des bezahlten Zeitraums.",
+              "**Deine Zahlungen ansehen oder ohne Workspace kündigen**: Öffne https://billing.agentes.chat/refund, gib die E-Mail-Adresse ein, mit der du bezahlt hast, und den Code, der dorthin geschickt wird. Die Seite zeigt deine Tarife, auch den eines gelöschten Workspace, mit **Verlängerung kündigen** bei jedem, der sich verlängert, und deine Käufe der letzten 60 Tage.",
+              "**Erstattungen**: Käufe sind endgültig, außer wo das Recht des Landes, in dem du lebst, Verbrauchern ein Widerrufsrecht gibt. Dieselbe Seite sagt, welchen Kauf du widerrufen kannst, bis wann und was das an deinem Tarif ändert.",
+            ],
+          },
         ],
       },
       {

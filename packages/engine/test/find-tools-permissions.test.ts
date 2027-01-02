@@ -262,7 +262,7 @@ test('the desktop, which "all tools" never covers, is named with what giving it 
   await grantScopes(f.db, f.org.id, f.agent.id, [{ connectionId: null, scope: "*" }]);
   const ctx = await nothingLoaded();
   expect(await findTools(ctx, "click a button in an app")).toContain(
-    `${NOT_YET}ask a person with request_permission (the permission as written here, and why), if the request needs it.\n- permission "desktop:use" (Use its desktop: Use any app on its own desktop on the agent's computer; people can watch and take control. It can run anything there, so it also needs Run code, and the desktop turned on on that computer.) and ${RUN_CODE}, for:\n  ${DESKTOP_DO}\n`,
+    `${NOT_YET}ask a person with request_permission (the permission as written here, and why), if the request needs it.\n- permission "desktop:use" (Use the desktop: Use any app on its own desktop on the agent's computer; people can watch and take control. It can run anything there, so it also needs Run code, and the desktop turned on on that computer.) and ${RUN_CODE}, for:\n  ${DESKTOP_DO}\n`,
   );
 
   // Its own permission given, Run code is what's left to ask for: named, and a call says so.
@@ -417,12 +417,12 @@ test("an app this installation can't connect says whoever runs it turns it on; o
   );
 });
 
-test("an app whose maker hasn't approved agentes.chat says so, and how an admin connects it with a key instead", async () => {
+test("an app whose maker hasn't approved LazyAgents says so, and how an admin connects it with a key instead", async () => {
   f = await setup({ issueTools: true, catalog: { oauthApps: {} } });
   const ctx = await nothingLoaded();
   expect(await findTools(ctx, "figma")).toEndWith(
     here(
-      `\n\n${TO_GET}\n- Figma: Figma designs, components and variables. Not open to agentes.chat yet: it only lets apps it approved connect in one click. If it gives an API key, an admin connects it with that by its address, in [Settings › Apps › Connect by address](/settings/connectors).`,
+      `\n\n${TO_GET}\n- Figma: Figma designs, components and variables. Not open to LazyAgents yet: it only lets apps it approved connect in one click. If it gives an API key, an admin connects it with that by its address, in [Settings › Apps › Connect by address](/settings/connectors).`,
     ),
   );
 });

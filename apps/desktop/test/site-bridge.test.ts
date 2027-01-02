@@ -54,6 +54,8 @@ const EVER_ASKED = {
     "callFloat",
     // A call that rings in the page brings the window in front (ring.rs).
     "ring",
+    // One of the page's sounds, played by the Linux app (sound.rs).
+    "sound",
     // The language the site shows: the app's own windows follow it while none is picked in their settings.
     "locale",
     // The support chat's frame: the app reads where it is from the server and lets it load.
@@ -69,8 +71,11 @@ const strings = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].m
 
 const WEB = [...new Glob("apps/web/src/**/*.{ts,tsx}").scanSync(ROOT)].filter((f) => !/\.test\.tsx?$/.test(f));
 const bridge = read("apps/web/src/lib/desktop.ts");
-const main = JSON.parse(read("apps/desktop/src-tauri/capabilities/main.json")) as { permissions: string[] };
 const servers = read("apps/desktop/src-tauri/src/servers.rs");
+// The fork has no hosted site window: the main window's permissions are MAIN_PERMISSIONS, granted to each server's origin.
+const main = {
+  permissions: strings(/const MAIN_PERMISSIONS: &\[&str\] = &\[([^\]]*)\]/.exec(servers)?.[1] ?? "", /"([\w:-]+)"/g),
+};
 const mainWindow = read("apps/desktop/src-tauri/src/main_window.rs");
 const lib = read("apps/desktop/src-tauri/src/lib.rs");
 const build = read("apps/desktop/src-tauri/build.rs");

@@ -101,9 +101,9 @@ export interface HereOptions {
   /**
    * The step that fails, or whose data is in the folder (the database step): `foreign`, a database another build
    * migrated; `otherApp`, another app's data, which the person may use; `oldProcessor`, a processor the
-   * runner refused.
+   * runner refused; `slowDatabase`, a database not ready within its limit.
    */
-  fail?: SetupStep | "foreign" | "otherApp" | "oldProcessor";
+  fail?: SetupStep | "foreign" | "otherApp" | "oldProcessor" | "slowDatabase";
   /** `?old=1`: this computer's processor can't run the server or agents' work. */
   oldProcessor?: boolean;
   /** Why reach didn't turn on (`?reason=`; HTTPS off by default). */
@@ -166,6 +166,8 @@ export interface FakeHost extends Host {
     networkAsks: number;
     /** Screen Recording asked for (`requestScreenAccess`): macOS's prompt the first time, its pane after that. */
     screenAsks: number;
+    /** The same for Accessibility (`requestAccessibilityAccess`). */
+    accessibilityAsks: number;
     setup: SetupState | null;
     panes: (MacPermission | OsPermission)[];
   };
@@ -574,14 +576,15 @@ export function createFakeHost(
     pairLinkInfo: async (server, code): Promise<LinkInfo> => {
       await wait(300);
       if (new URL(server).host === "chat.example.com") throw "unreachable";
-      if (code !== FAKE_LINKS.live && code !== FAKE_LINKS.denied) throw "link_expired";
+      if (code !== FAKE_LINKS.live && code !== FAKE_LINKS.denied && code !== FAKE_LINKS.here) throw "link_expired";
       return {
-        orgId: "org_norte",
-        org: "Estúdio Norte",
+        orgId: code === FAKE_LINKS.here ? "org_acme" : "o-norte",
+        org: code === FAKE_LINKS.here ? "Acme" : "Estúdio Norte",
         by: "Sam Rivera",
         kind: "computer",
         expiresAt: new Date(Date.now() + 600_000).toISOString(),
-        computer: "Sam's MacBook Pro",
+        // This computer's own name, as the app fills it in (`computer_name`), never the link maker's.
+        computer: "Ana's MacBook",
       };
     },
     askToPair: async () => true,
@@ -881,7 +884,10 @@ export function createFakeHost(
           continue;
         }
         if (
-          (here.fail === "foreign" || here.fail === "otherApp" || here.fail === "oldProcessor") &&
+          (here.fail === "foreign" ||
+            here.fail === "otherApp" ||
+            here.fail === "oldProcessor" ||
+            here.fail === "slowDatabase") &&
           step === "database"
         ) {
           say({ step, state: "failed" });
@@ -1007,7 +1013,7 @@ export function createFakeHost(
     localDiagnostics: async () => `LazyAgents app ${version} (macos aarch64)\nserver here: ${local.phase}`,
     newLocalFolder: async () => {
       here.fail = undefined;
-      const dir = "/Users/voce/Library/Application Support/chat.lazyagents.desktop/server";
+      const dir = "/Users/voce/Library/Application Support/com.llw.lazyagents/server";
       setLocal({ ...NO_SERVER, bundled: true, dir, systemName: "Ana Souza" });
       return dir;
     },
@@ -1064,6 +1070,7 @@ export function createFakeHost(
       notifyAsks: 0,
       networkAsks: 0,
       screenAsks: 0,
+      accessibilityAsks: 0,
       setup: null,
       panes: [],
     },
@@ -1076,6 +1083,11 @@ export function createFakeHost(
     },
     diskAccess: async () => platform !== "mac" || host.mac.disk,
     accessibilityAccess: async () => platform !== "mac" || host.mac.accessibility,
+    requestAccessibilityAccess: async () => {
+      if (host.mac.accessibility) return true;
+      if (host.mac.accessibilityAsks++ > 0) host.mac.panes.push("accessibility");
+      return false;
+    },
     askLocalNetwork: async () => {
       host.mac.networkAsks++;
     },

@@ -23,6 +23,7 @@ import { lineLocale } from "./requester";
 import { resumeRunWithResult, type StoredTranscript } from "./run-resume";
 import { replyThreadOf } from "./runs";
 import type { ToolContext, ToolOutput } from "./tools/types";
+import { quotedName } from "./untrusted";
 
 const { agentRuns, codeSessions, machines, messages } = schema;
 
@@ -480,7 +481,7 @@ export async function endPermissionWaits(
     if (w.phoneId) continue;
     const found = await cardOf(deps.db, w.run, w.waitId);
     if (found?.card.reason !== "permission" || found.card.detail !== permission) continue;
-    any = (await endWait(deps, w, "allowed", () => permissionAllowedText(computer, permission))) || any;
+    any = (await endWait(deps, w, "allowed", () => permissionAllowedText(quotedName(computer), permission))) || any;
   }
   return any;
 }
@@ -543,7 +544,8 @@ export async function deviceWaitAction(
     found?.card.requesterUserId === actorId ||
     (!!agent && ownsAgent(agent, actorId, membership.roleIds)) ||
     (agent ? managesAgent(agent, actorId, membership) : can(membership, "manage_agents"));
-  if (!mayAct) throw new ForbiddenError("Only the person it works for, the agent's owner or an admin can do this");
+  if (!mayAct)
+    throw new ForbiddenError("Only the person the agent works for, the agent's owner or an admin can do this");
   const who = (await firstNames(deps.db, [actorId])).get(actorId) ?? "A person";
   const resumed =
     action === "retry"

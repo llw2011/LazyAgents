@@ -73,6 +73,7 @@ import {
   agentGradient,
   Button,
   Chip,
+  DarkSurface,
   FilterToggle,
   focusIdle,
   Icon,
@@ -123,6 +124,7 @@ import { PASTE_MAX_BYTES, pasteBytes } from "../desktop/paste";
 import { MachineToolButton } from "../devices/ToolOneClick";
 import { useOrg } from "../org-context";
 import { colorOf } from "../Sky";
+import { WindowFocus } from "../WindowFocus";
 import { useComputerEdition } from "../WorkspaceComputer";
 import { AddressBar } from "./AddressBar";
 import { AgentCursor } from "./AgentCursor";
@@ -1380,7 +1382,7 @@ export function BrowserCard({
       />
     ) : null;
 
-  return (
+  const card = (
     // biome-ignore lint/a11y/useSemanticElements: a labelled group inside a message, not a fieldset
     <div
       ref={root}
@@ -1407,7 +1409,14 @@ export function BrowserCard({
         <div className="brw-mf__top ac-on-dark">
           <span className="brw-mf__site">
             {profile && <Chip>{profile.name}</Chip>}
-            {asTitle === "host" ? <SiteIcon host={host} /> : <Icon name="globe" size={14} />}
+            {asTitle === "host" ? (
+              // The frame is deep in both themes.
+              <DarkSurface.Provider value={true}>
+                <SiteIcon host={host} />
+              </DarkSurface.Provider>
+            ) : (
+              <Icon name="globe" size={14} />
+            )}
             {titleText}
           </span>
           <span className="brw-grow" />
@@ -1549,6 +1558,18 @@ export function BrowserCard({
                 .join(" ")}
               tabIndex={inControl ? 0 : -1}
               onKeyDown={onPageKey}
+              onCopy={(e) => {
+                if (
+                  !inControl ||
+                  e.target !== e.currentTarget ||
+                  document.activeElement !== e.currentTarget ||
+                  window.getSelection()?.isCollapsed === false
+                )
+                  return;
+                // macOS can copy without a keydown; canceling it blocks WebKit's promised clipboard write.
+                copyBack(live.nextCopied(), copiedHere);
+                send(keyEvents("c", modifiersOf({ metaKey: true }, remoteIsMac)));
+              }}
               onPointerDown={onPagePointerDown}
               onPointerMove={onPagePointerMove}
               onPointerUp={onPagePointerUp}
@@ -1810,6 +1831,14 @@ export function BrowserCard({
         </div>
       )}
     </div>
+  );
+  // The dialog holds the full screen of the card in it.
+  return surface ? (
+    card
+  ) : (
+    <WindowFocus on={full} onLeave={shrink} className="brw-spot">
+      {card}
+    </WindowFocus>
   );
 }
 

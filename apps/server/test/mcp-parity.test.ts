@@ -23,6 +23,7 @@ const COVERED: Record<string, string> = {
   "PUT /agents/:agentId/browser": "agent_access.browser_sites",
   "PUT /agents/:agentId/computer/target": "agent_access.computer_target",
   "PUT /agents/:agentId/access": "agent_access.connections",
+  "PUT /connectors/:connectionId/agents": "agent_access.connections",
   "PUT /agents/:agentId/mail/:accountId": "agent_access.mailbox",
   "PUT /agents/:agentId/merge-repositories": "agent_access.merge_repositories",
   "PUT /agents/:agentId/computer/own-mcp": "agent_access.own_mcp",
@@ -160,6 +161,7 @@ const COVERED: Record<string, string> = {
   "PATCH /machines/:machineId": "computers.rename",
   "POST /machines/:machineId/resume": "computers.resume",
   "PUT /me/right-hand-place": "computers.right_hand_place",
+  "PUT /me/right-hand-tool-servers": "computers.right_hand_tool_server",
   "PUT /sandbox-settings": "computers.sandbox_settings",
   "DELETE /agents/:agentId/holds/:holdId": "computers.stop_hold",
   "DELETE /machines/:machineId/cli-install": "computers.stop_install",
@@ -189,6 +191,7 @@ const COVERED: Record<string, string> = {
   "POST /agents/:agentId/browser-profile/request": "connect.profile_request",
   "POST /connectors/custom/:serverId/refresh": "connect.refresh",
   "PATCH /connectors/:connectionId": "connect.rename",
+  "PUT /connectors/:connectionId/audience": "connect.audience",
   // connector_tools
   "POST /connectors/custom/:serverId/accept-suggestion": "connector_tools.accept_suggestion",
   "PUT /connectors/custom/:serverId/tools": "connector_tools.set",
@@ -256,7 +259,18 @@ const COVERED: Record<string, string> = {
   "POST /skills/:skillId/update/dismiss": "knowledge.skill_source",
   "POST /skills/:skillId/update/reopen": "knowledge.skill_source",
   "POST /skills/:skillId/update/undo": "knowledge.skill_source",
+  "PATCH /skills/:skillId/access": "knowledge.skill_access",
+  "POST /skills/:skillId/versions/:version/restore": "knowledge.skill_version",
+  "POST /skill-changes/:changeId/approve": "knowledge.skill_change",
+  "POST /skill-changes/:changeId/refuse": "knowledge.skill_change",
+  "POST /skill-changes/:changeId/withdraw": "knowledge.skill_change",
+  "POST /skill-changes/:changeId/reopen": "knowledge.skill_change",
+  "POST /skill-changes/:changeId/opinion": "knowledge.skill_change",
   "PUT /wiki/bulk/agents": "knowledge.wiki_agents",
+  "PUT /wiki/bulk/audience": "knowledge.wiki_audience",
+  "POST /wiki/bulk/move": "knowledge.wiki_move",
+  "POST /wiki/folders": "knowledge.wiki_folder_create",
+  "POST /wiki/folders/move": "knowledge.wiki_folder_move",
   "POST /wiki/pages/:slug/append": "knowledge.wiki_append_message",
   "PUT /wiki/pages/:slug/audience": "knowledge.wiki_audience",
   "POST /wiki/trash/restore": "knowledge.wiki_bulk_restore",
@@ -269,6 +283,7 @@ const COVERED: Record<string, string> = {
   "POST /wiki/pages/:slug/pin": "knowledge.wiki_pin",
   "POST /wiki/trash/purge": "knowledge.wiki_purge",
   "POST /wiki/pages/:slug/rename": "knowledge.wiki_rename",
+  "PUT /wiki/pages/:slug/replaced": "knowledge.wiki_replaced",
   "POST /wiki/pages/:slug/restore": "knowledge.wiki_restore",
   "POST /wiki/save": "knowledge.wiki_save_message",
   // read_routines
@@ -412,11 +427,17 @@ const AGENTS_PAUSE =
 const BILLING = "payment and plan changes stay on the billing pages; workspace_admin billing_link opens them";
 const CODING =
   "a connected coding app can read a task, but choosing a destination and directly steering its sessions stay in chat (ADR 0320)";
+const AD_ACCOUNTS =
+  "a person says which ad accounts and Pages a connection's agents use: no agent widens its own reach (ADR 0170)";
+const CODING_MODE =
+  "how much a coding app does without asking, up to full access: a person alone sets it in the app (ADR 0320)";
 const EDITOR_HELP =
   "the editor's own help while typing: agentes.chat's model drafts, or links are checked as they are typed; an app writes the text itself and saves it with the same tools";
 const EMAIL_CODE = "needs a code sent by email to the person";
 const AGENT_MAILBOX =
   "what a person has read of an agent's email, and Spam: an email held there is looked at and let out by a person in the app, never by a program (ADR 0333)";
+const SIGNATURE =
+  "a person chooses in the app what stands under an agent's emails, never a program or the agent itself (ADR 0333)";
 const FIRST_AGENTS =
   "the person picks the first agents their AI proposed in the app (ADR 0264); propose_first_agents sends the options";
 const IDENTITY = "proves who the person is: an app acting as them proves nothing";
@@ -449,6 +470,8 @@ const GAP_STEP = "not in the MCP yet: this step";
 const GAP_THREADS = "not in the MCP yet: thread archive, close, move, reopen and return";
 const GAP_WEBHOOKS = "not in the MCP yet: incoming webhooks (GitHub, Sentry)";
 
+const OWN_SAFETY = "the person's own word: their yes to AI, a report and a block, never said for them by an AI";
+
 /** Write routes that stay in the app, with why. The `GAP_` ones are owed: the next tool actions to add. */
 const APP_ONLY: Record<string, string> = {
   // LazyAgents fork (FORK.md): the server's own update and voice settings, set from the app's Settings page by a person.
@@ -456,6 +479,10 @@ const APP_ONLY: Record<string, string> = {
   "PUT /api/app/tts-config": "voice settings, a person's choice",
   "DELETE /api/app/tts-config": "voice settings, a person's choice",
   "PUT /voice-reply-model": "voice settings, a person's choice",
+  "PUT /api/app/me/ai-sharing": OWN_SAFETY,
+  "POST /messages/:messageId/report": OWN_SAFETY,
+  "PUT /me/blocks/:userId": OWN_SAFETY,
+  "DELETE /me/blocks/:userId": OWN_SAFETY,
   // A large file in parts (ADR 0328): bytes on their way from a device. An AI app sends its files with upload_file.
   "POST /uploads": "bytes from a device, in parts",
   "POST /uploads/:uploadId/links": "bytes from a device, in parts",
@@ -477,6 +504,10 @@ const APP_ONLY: Record<string, string> = {
   "POST /agents/:agentId/email/threads/:threadId/spam": AGENT_MAILBOX,
   "DELETE /agents/:agentId/email/threads/:threadId/spam": AGENT_MAILBOX,
   "POST /agents/:agentId/email/threads/:threadId/items/:itemId/release": AGENT_MAILBOX,
+  "POST /agents/:agentId/email/signature/preview": PREVIEW,
+  "POST /agents/:agentId/email/signature/pictures": SIGNATURE,
+  "POST /email/signature/preview": PREVIEW,
+  "POST /email/signature/pictures": SIGNATURE,
   // ANALYTICS
   "POST /api/app/client-vitals": ANALYTICS,
   // APPS_AND_TOKENS
@@ -486,6 +517,9 @@ const APP_ONLY: Record<string, string> = {
   "DELETE /tokens/:grantId": APPS_AND_TOKENS,
   // CODING
   "POST /agents/:agentId/approval-rules": APPROVED_AHEAD,
+  "PUT /agents/:agentId/approval-rules/:ruleId": APPROVED_AHEAD,
+  "PUT /connectors/custom/:serverId/coding-mode": CODING_MODE,
+  "PUT /connectors/:connectionId/resources": AD_ACCOUNTS,
   "PUT /agents/:agentId/coding": CODING,
   "POST /agents/:agentId/coding/projects": CODING,
   "POST /coding-tasks/:id": CODING,
@@ -564,7 +598,15 @@ const APP_ONLY: Record<string, string> = {
   "DELETE /api/app/me/meeting-google": IDENTITY,
   "POST /api/app/me/meeting-google/skip": IDENTITY,
   "POST /api/app/me/password": IDENTITY,
+  "DELETE /api/app/me/sessions": IDENTITY,
   "DELETE /api/app/me/sign-ins/:provider": IDENTITY,
+  "POST /api/app/me/two-step": IDENTITY,
+  "POST /api/app/me/two-step/code": IDENTITY,
+  "POST /api/app/me/two-step/confirm": IDENTITY,
+  "POST /api/app/me/two-step/codes": IDENTITY,
+  "POST /api/app/me/two-step/off": IDENTITY,
+  "POST /api/app/me/two-step/keep": IDENTITY,
+  "PUT /two-step": IDENTITY,
   "DELETE /api/app/me/surface-links/:id": IDENTITY,
   "POST /api/app/me/surface-links/:id/confirm": IDENTITY,
   "PATCH /api/app/me/surface-links/:id/nudge": IDENTITY,
@@ -603,6 +645,8 @@ const APP_ONLY: Record<string, string> = {
   // OTHER_WORKSPACE
   "POST /api/app/organizations": OTHER_WORKSPACE,
   // PHONE_ONLY
+  "POST /api/app/car/heard": PHONE_ONLY,
+  "POST /api/app/home-widget/key": PHONE_ONLY,
   "POST /api/app/push/devices": PHONE_ONLY,
   "DELETE /api/app/push/devices/:token": PHONE_ONLY,
   "POST /api/app/push/devices/forget": PHONE_ONLY,
@@ -651,6 +695,7 @@ const APP_ONLY: Record<string, string> = {
   "PUT /wiki/git-sync": WIKI_GIT_SYNC,
   "PATCH /wiki/git-sync": WIKI_GIT_SYNC,
   "DELETE /wiki/git-sync": WIKI_GIT_SYNC,
+  "POST /wiki/git-sync/preview": WIKI_GIT_SYNC,
   "POST /wiki/git-sync/run": WIKI_GIT_SYNC,
   "POST /wiki/git-sync/conflicts/:conflictId": WIKI_GIT_SYNC,
   // GAP_AGENT_STEPS
@@ -660,6 +705,7 @@ const APP_ONLY: Record<string, string> = {
   "POST /memories/:memoryId/team": GAP_AGENT_STEPS,
   "PATCH /team-proposals/:messageId/agents/:handle": GAP_AGENT_STEPS,
   "POST /team-proposals/:messageId/deny": GAP_AGENT_STEPS,
+  "POST /team-proposals/:messageId/later": GAP_AGENT_STEPS,
   // GAP_BROWSER
   "POST /agents/:agentId/browser/open": GAP_BROWSER,
   "POST /agents/:agentId/browser/restart": GAP_BROWSER,
@@ -784,6 +830,7 @@ const APP_ONLY: Record<string, string> = {
   "PUT /meetings/:meetingId/file": AT_THE_DEVICE,
   "POST /meeting-invites/:inviteId": AT_THE_DEVICE,
   "POST /calls/:callId/recap/tasks": GAP_STEP,
+  "PUT /calls/:callId/recap/tasks": GAP_STEP,
   "PUT /calls/:callId/agent-call": GAP_STEP,
   "PUT /first-delivery": GAP_STEP,
   "POST /plugins/:pluginId/restart": GAP_STEP,

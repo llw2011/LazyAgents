@@ -82,7 +82,32 @@ export const newcomer = (cloud = false) => {
   return state;
 };
 
-/** `newcomer` on a server that collects product analytics; `ask`: where the law asks first. */
+const PLAN_LIST = {
+  recommended: "team",
+  recommendedAlone: "personal",
+  plans: [
+    { key: "personal", name: "Personal", price: "$20" },
+    { key: "team", name: "Team", price: "$35", people: 10 },
+  ],
+};
+
+/**
+ * A story's `beforeEach`: the billing service answers its plan list, and the rest of its answer (`choice`, the
+ * plan picked before signing up, `waiting`, one already paid for, or `plan`, the one in force).
+ */
+export const billingSays = (says?: { choice?: object; waiting?: object; plan?: object }) => () => {
+  const real = window.fetch;
+  window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("/plans.json")) return Response.json(PLAN_LIST);
+    if (says && url.includes("/offer.json")) return Response.json({ offer: null, ...says });
+    return real(input, init);
+  }) as typeof fetch;
+  return () => {
+    window.fetch = real;
+  };
+};
+
 /** Walter's new Acme (or his personal one) at its onboarding, its right hand alone. */
 export const settingUp = (
   opts: { step?: OnboardingStepId; personal?: boolean; area?: FirstArea; cloud?: boolean; name?: string } = {},

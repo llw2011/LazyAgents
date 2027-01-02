@@ -122,7 +122,7 @@ describe("the account menu", () => {
     expect(document.activeElement === meRow(menu)).toBe(true);
   });
 
-  test("Enter opens it: me first (face, name, how I appear), then four items; Esc closes it and focus is back on my face", async () => {
+  test("Enter opens it: me first (face, name, how I appear), then the items; Esc closes it and focus is back on my face", async () => {
     await go();
     const tile = account();
     expect(tile.getAttribute("aria-haspopup")).toBe("menu");

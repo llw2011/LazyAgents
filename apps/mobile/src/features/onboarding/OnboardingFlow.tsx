@@ -24,21 +24,22 @@ import {
 } from "@agenteschat/client/lib/first-areas";
 import { firstName, toYmd } from "@agenteschat/client/lib/format";
 import { settingUp } from "@agenteschat/client/lib/guards";
+import type { PlanNextKey } from "@agenteschat/client/lib/no-ai";
 import { landingOf, type OnboardingStepId, type PhoneStep, phoneRail } from "@agenteschat/client/lib/onboarding";
-import { can } from "@agenteschat/client/lib/permissions";
 import { finishOnboarding, isRightHand, RIGHT_HAND_DEFAULT } from "@agenteschat/client/lib/right-hand";
 import { isPersonal } from "@agenteschat/client/lib/workspace-mode";
 import { useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
-import { Stack, useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router";
+import { Stack, useIsFocused, useLocalSearchParams } from "expo-router";
+import { useFocusEffect } from "expo-router/react-navigation";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BackHandler, Platform, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { LayoutAnimationConfig } from "react-native-reanimated";
 import { signOut } from "@/features/account";
 import { markArrival } from "@/features/arrival/marker";
 import { agentLook } from "@/features/shared/logic";
-import { paysHere } from "@/lib/store";
+import { planNextHere } from "@/lib/store";
 import { SettingUpOrg, useOrgGate } from "@/providers/org";
 import { Button, LineIcon, Text, useTheme } from "@/ui";
 import { AuthLink } from "@/ui/auth/AuthLink";
@@ -225,7 +226,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pickingZone, setPickingZone] = useState(false);
-  const [logoFailed, setLogoFailed] = useState(false);
+  const [logoNote, setLogoNote] = useState<string | null>(null);
   // The area whose agent is being made (its face works on the sky meanwhile).
   const [making, setMaking] = useState<FirstArea | null>(null);
   // What the steps share (`draft.ts`): a step pushed again finds the answers where the person left them.
@@ -375,7 +376,9 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
     updateOnboarding({ finishing: true });
     try {
       const { orgId: id, generalChannelId } = target;
-      const done = await finishOnboarding(api, id);
+      // The phone that names no place to pay says an email has it: that email goes now.
+      const planByEmail = planNextHere(mine) === "connectAi.billingEmail";
+      const done = await finishOnboarding(api, id, planByEmail ? { planByEmail } : {});
       const landing = how === "import" ? null : landingOf(how, personal);
       const dm =
         landing === "rightHand" && done.agentId
@@ -425,7 +428,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
       return true;
     } catch {
       updateOnboarding({ logo: null });
-      setLogoFailed(true);
+      setLogoNote(t("mobile.onb.logoFailed"));
       return false;
     }
   };
@@ -651,8 +654,9 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
       base64: true,
     });
     const a = res.canceled ? null : res.assets[0];
-    if (!a?.base64 || a.base64.length > PHOTO_MAX_BASE64) return;
-    setLogoFailed(false);
+    if (!a?.base64) return;
+    if (a.base64.length > PHOTO_MAX_BASE64) return setLogoNote(t("mobile.settings.logo.tooBig"));
+    setLogoNote(null);
     updateOnboarding({
       logo: {
         uri: a.uri,
@@ -708,7 +712,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
         <NameScreen
           progress={progress}
           title={another ? t("mobile.onb.anotherTitle") : t("onboarding.workspace.title")}
-          subtitle={another ? t("mobile.onb.anotherLead", { org: another }) : t("mobile.onb.nameSeen")}
+          {...(another ? { subtitle: t("mobile.onb.anotherLead", { org: another }) } : {})}
           agent={lodiLook}
           agentMode={agentMode}
           name={name}
@@ -723,13 +727,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
           onLogo={() => void pickLogo()}
           zone={zone ? zoneLabel(zone, i18n.language) : null}
           onZone={() => setPickingZone(true)}
-          hint={
-            logoFailed
-              ? t("mobile.onb.logoFailed")
-              : suggested && name === suggested
-                ? t("mobile.onb.nameFrom", { domain: email.split("@")[1] ?? "" })
-                : null
-          }
+          hint={logoNote}
           pending={pending}
         >
           {barScreen}
@@ -803,7 +801,7 @@ function FirstRunStep({ pushed, root }: { pushed: PushedStep | undefined; root: 
           agent={firstAgent}
           area={area}
           personal={personal}
-          mayPay={paysHere(can(mine, "manage_billing"))}
+          next={planNextHere(mine)}
           progress={progress}
           pending={pending}
           failedLine={failedLine}
@@ -966,7 +964,7 @@ function PlanStep({
   agent,
   area,
   personal,
-  mayPay,
+  next,
   progress,
   pending,
   failedLine,
@@ -977,7 +975,7 @@ function PlanStep({
   agent: Agent;
   area: FirstArea | "custom" | null;
   personal: boolean;
-  mayPay: boolean;
+  next: PlanNextKey | null;
   progress: string | undefined;
   pending: boolean;
   failedLine: ReactNode;
@@ -993,7 +991,7 @@ function PlanStep({
       progress={progress}
       agent={stepAgentOf(agent)}
       places={nextAreas(personal, madeFor).slice(0, PLAN_PLACES)}
-      words={planWords(t, { area: madeFor, name: agent.name, org, personal, mayPay })}
+      words={planWords(t, { area: madeFor, name: agent.name, org, personal, next })}
       appsLine={appsLine(t, i18n.language, on)}
       pending={pending}
       onEnter={onEnter}
@@ -1013,10 +1011,13 @@ const PLAN_PLACES = 4;
 function ConfirmationNote({ email }: { email: string }) {
   const { t } = useTranslation();
   const { colors: c } = useTheme();
-  const [sent, setSent] = useState<"no" | "sending" | "sent" | "failed">("no");
+  const [sent, setSent] = useState<"no" | "sending" | "sent">("no");
+  const [refused, setRefused] = useState<string | null>(null);
   const resend = async () => {
     setSent("sending");
-    setSent((await sendConfirmationLink(email)) ? "sent" : "failed");
+    const why = await sendConfirmationLink(t, email);
+    setRefused(why);
+    setSent(why ? "no" : "sent");
   };
   return (
     <View style={styles.note} accessibilityLiveRegion="polite">
@@ -1026,22 +1027,19 @@ function ConfirmationNote({ email }: { email: string }) {
           {sent === "sent" ? t("auth.newLinkSent", { email }) : t("onboarding.confirmation.sent", { email })}
         </Text>
         {sent === "sent" ? null : (
-          <Pressable
-            onPress={() => void resend()}
-            disabled={sent === "sending"}
-            accessibilityRole="button"
-            // A 20-point line: 12 of slop around it reaches the 44-point target.
-            hitSlop={12}
-            style={({ pressed }) => [styles.linkButton, pressed ? styles.pressed : null]}
-          >
-            <Text variant="small" style={styles.bold}>
-              {t("auth.sendNewLink")}
-            </Text>
-          </Pressable>
+          <View style={styles.linkButton}>
+            <Button
+              variant="text"
+              size="sm"
+              label={t("auth.sendNewLink")}
+              loading={sent === "sending"}
+              onPress={() => void resend()}
+            />
+          </View>
         )}
-        {sent === "failed" ? (
+        {refused ? (
           <Text variant="small" tone="danger">
-            {t("mobile.app.failed")}
+            {refused}
           </Text>
         ) : null}
       </View>
@@ -1051,8 +1049,6 @@ function ConfirmationNote({ email }: { email: string }) {
 
 const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
-  bold: { fontWeight: "600" },
   note: { flexDirection: "row", alignItems: "flex-start", gap: 8, paddingTop: 8 },
   linkButton: { alignSelf: "flex-start", marginTop: 4 },
-  pressed: { opacity: 0.6 },
 });

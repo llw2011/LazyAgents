@@ -21,7 +21,9 @@ import type {
   StorageDeps,
   StreamBroker,
   Talker,
+  TypingWhere,
   VoiceDeps,
+  WikiGitSyncDeps,
 } from "@agenteschat/engine";
 
 /**
@@ -57,6 +59,8 @@ export interface AppExtras {
   streams?: StreamBroker;
   /** Agents' conversation layer: fast replies while their task works or waits; absent = none. */
   talker?: Talker;
+  /** Opens the CLI an agent will answer with while a person writes to it; absent = it opens with the message. */
+  warmWhileTyping?: (where: TypingWhere) => Promise<void>;
   /** The router of messages nobody mentioned ("Responder agora" routes one again); null/absent = routing off. */
   router?: RouterDeps | null;
   /** The installation's Jev key, for its owner's routes (ADR 0073); absent = those routes answer 404. */
@@ -75,6 +79,9 @@ export interface AppExtras {
   voice?: VoiceDeps;
   /** Calls with agents (ADR 0298), when the voice service is set; absent: every call route answers `call.unavailable`. */
   calls?: CallsEngine;
+  /** How the wiki asks a Git repository for its branches and folders (ADR 0319); absent: over the network. */
+  wikiGitRemote?: WikiGitSyncDeps["remote"];
+  wikiGitRepository?: WikiGitSyncDeps["withRepository"];
   /** Live files (ADR 0196): the documents this process hosts; absent: their routes answer 500. */
   live?: LiveDocs;
   /** What the live files' engine functions take (creating one, its pictures, office files, ADR 0198). */

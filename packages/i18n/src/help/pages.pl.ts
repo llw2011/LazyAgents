@@ -42,7 +42,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Otwieraj po zalogowaniu** włącza się samo po konfiguracji.",
               "Na Macu włącz **Logowanie automatyczne** w **Ustawienia systemowe › Użytkownicy i grupy**, żeby aplikacja otwierała się po restarcie. FileVault wyłącza logowanie automatyczne.",
               "Na Macu włącz **Uruchamiaj automatycznie po awarii zasilania** w **Ustawienia systemowe › Energia**.",
-              "Mac nie usypia, dopóki działa serwer i włączona jest opcja **Dostęp z telefonu i dla zespołu**. Na Windowsie i Linuksie wyłącz usypianie w ustawieniach zasilania systemu.",
+              "Mac nie usypia, dopóki działa serwer i włączona jest opcja **Dostęp z innych urządzeń**. Na Windowsie i Linuksie wyłącz usypianie w ustawieniach zasilania systemu.",
             ],
           },
         ],
@@ -67,7 +67,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "reach",
         heading: "Z telefonu i dla zespołu",
         blocks: [
-          "**Dostęp z telefonu i dla zespołu** umieszcza LazyAgents w Tailscale, prywatnej sieci twoich urządzeń: dołączają do niej twój telefon i zaproszone osoby, a nikt inny nie dotrze do LazyAgents. Tailscale jest darmowy: https://tailscale.com/download. Gdy ta opcja jest wyłączona, LazyAgents działa tylko na tym komputerze.",
+          "**Dostęp z innych urządzeń** umieszcza LazyAgents w Tailscale, prywatnej sieci twoich urządzeń: dołączają do niej twój telefon i zaproszone osoby, a nikt inny nie dotrze do LazyAgents. Tailscale jest darmowy: https://tailscale.com/download. Gdy ta opcja jest wyłączona, LazyAgents działa tylko na tym komputerze.",
           "Jeśli ten komputer udostępnia już coś innego na porcie 443 Tailscale, LazyAgents bierze port 8443, a jego adres kończy się na `:8443`.",
         ],
       },
@@ -75,7 +75,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "password",
         heading: "Logowanie z innych urządzeń",
         blocks: [
-          "Właściciel zaczyna bez hasła: aplikacja loguje cię na tym komputerze. Żeby zalogować się w przeglądarce na innym komputerze, ustaw hasło w **Ustawienia\u00a0›\u00a0Twoje konto**. Dopóki tego nie zrobisz, **Ustawienia\u00a0›\u00a0Ten komputer\u00a0›\u00a0Serwer na tym urządzeniu (komputer)** o tym przypomina, a **Dodaj hasło** otwiera tę stronę. Aplikacja na telefon łączy się po zeskanowaniu kodu QR z sekcji **Na telefonie**, w **Ustawienia\u00a0›\u00a0Ten komputer\u00a0›\u00a0Serwer na tym urządzeniu (komputer)**. Musi być przy tym włączone **Dostęp z telefonu i dla zespołu**.",
+          "Właściciel zaczyna bez hasła: aplikacja loguje cię na tym komputerze. Żeby zalogować się w przeglądarce na innym komputerze, ustaw hasło w **Ustawienia\u00a0›\u00a0Twoje konto**. Dopóki tego nie zrobisz, **Ustawienia\u00a0›\u00a0Ten komputer\u00a0›\u00a0Serwer na tym urządzeniu (komputer)** o tym przypomina, a **Dodaj hasło** otwiera tę stronę. Aplikacja na telefon łączy się po zeskanowaniu kodu QR z sekcji **Na telefonie**, w **Ustawienia\u00a0›\u00a0Ten komputer\u00a0›\u00a0Serwer na tym urządzeniu (komputer)**. Musi być przy tym włączone **Dostęp z innych urządzeń**.",
           "Gdy właściciel usunie swoje konto w **Ustawienia\u00a0›\u00a0Twoje konto**, znika ono na dobre 7 dni później, a przestrzenie robocze, w których był tylko on, znikają razem z nim. Do tego czasu zaloguj się i naciśnij **Przywróć konto**, żeby je odzyskać. Gdy już go nie ma i nie zostało żadne konto, aplikacja otwiera okno powitalne, żeby utworzyć nowego właściciela. Jeśli inni nadal mają konta, każdy loguje się własnym adresem e-mail.",
         ],
       },
@@ -409,7 +409,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "Użycia, kosztów i historii aktywności",
             ],
           },
-          "Żeby użyć pliku, otwórz **Ustawienia › Import i eksport** w drugiej przestrzeni roboczej i upuść plik .zip. Trafi tam wszystko oprócz wiki i plików, które zostają w pliku .zip. Plik z aplikacji na telefon to .json, bez wiki i bez plików.",
+          "Żeby użyć pliku, otwórz **Ustawienia › Import i eksport** w drugiej przestrzeni roboczej i upuść plik .zip. Trafi tam wszystko oprócz wiki i plików, które zostają w pliku .zip.",
         ],
       },
     ],
@@ -478,7 +478,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Raz albo zawsze",
         blocks: [
           "Zatwierdzenie obejmuje jedno konkretne działanie, z jego wartościami. Jeśli agent cokolwiek zmieni, pyta ponownie.",
-          "**Zawsze zatwierdzaj** pozwala agentowi od teraz robić ten rodzaj działań z dowolnymi wartościami, bez pytania. Przy prośbie z rutyny **Zawsze w tej rutynie** robi to samo tylko dla tej rutyny. **Zawsze zatwierdzaj** jest w menu **⋯** prośby, a nie na samej karcie. Pojawia się tylko, dopóki agent jest na poziomie **Tylko to, co ryzykowne**, także przy scalaniu i wdrażaniu, ale nigdy przy wysyłkach ze skrzynki pocztowej (decyduje jej właściciel), przy prośbach, które agent sam postanowił do kogoś skierować, ani gdy uruchomienie rozpoczęło coś z zewnątrz, na przykład webhook rutyny. **Zawsze w tej rutynie** nie pojawia się przy scalaniu, wdrażaniu, wycofywaniu i podobnych. Aby to cofnąć, przejdź do **Aplikacje** na stronie agenta albo do ustawień rutyny.",
+          "**Zawsze zatwierdzaj** pozwala agentowi od teraz robić ten rodzaj działań z dowolnymi wartościami, bez pytania. Przy prośbie z rutyny **Zawsze w tej rutynie** robi to samo tylko dla tej rutyny. **Zawsze zatwierdzaj** jest w menu **⋯** prośby, a nie na samej karcie. Pojawia się tylko, dopóki agent jest na poziomie **Tylko to, co ryzykowne**, także przy scalaniu i wdrażaniu, ale nigdy przy wysyłkach ze skrzynki pocztowej (decyduje jej właściciel), przy prośbach, które agent sam postanowił do kogoś skierować, ani gdy uruchomienie rozpoczęło coś z zewnątrz, na przykład webhook rutyny. **Zawsze w tej rutynie** nie pojawia się przy scalaniu, wdrażaniu, wycofywaniu i podobnych. Aby to cofnąć, przejdź do **Aplikacje** na stronie agenta, do sekcji **Robi bez pytania**, albo do ustawień rutyny.",
         ],
       },
       {
@@ -659,7 +659,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "Nazwy i role twoich agentów, początek ich instrukcji i narzędzia, których mogą używać",
               "Porównywane elementy pamięci",
               "Zadanie agenta i początek wyników jego narzędzi",
-              "Cel misji i polecenia, które agent chce dla niej uruchomić",
+              "Polecenia, które agent chce uruchomić",
               "Narzędzia, które oferuje podłączona aplikacja",
               "Stronę lub ekran, których używa agent, łącznie ze zrzutami ekranu",
             ],
@@ -913,7 +913,7 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Skrzynka odbiorcza**: Wszystko, co czeka na twoją odpowiedź. Filtr **Ulepszenia agentów** pokazuje, co się zmieniło i dlaczego.",
               "**Start**: Twój dzień: co na ciebie czeka i co robią twoi agenci",
               "**Zatwierdzenia**: O co agenci proszą cię o zgodę",
-              "**Wątki**: Rozmowy, które się rozgałęziają, i misje",
+              "**Wątki**: Wątki, które obserwujesz lub w których cię wspomniano",
               "**Zadania**: Praca zespołu, dla osób i agentów",
               "**Wiki**: Co wie zespół, spisane dla wszystkich",
               "**Drive**: Pliki, raporty i tabele",
@@ -965,7 +965,6 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Ustawienia\u00a0›\u00a0Powiadomienia**: Co dociera do ciebie tutaj jako powiadomienie. Skrzynka zachowuje wszystko.",
               "**Ustawienia\u00a0›\u00a0Aplikacje LazyAgents**: Ten sam workspace na komputerze i telefonie, z twoim kontem.",
               "**Ustawienia\u00a0›\u00a0Ogólne**: Nazwa, strefa czasowa i to, co każdy agent wie o przestrzeni roboczej.",
-              "**Ustawienia\u00a0›\u00a0Prawa ręka**: Asystent, który buduje zespół z każdą osobą, w jej DM.",
               "**Ustawienia\u00a0›\u00a0Członkowie**: Kto jest w przestrzeni roboczej.",
               "**Ustawienia\u00a0›\u00a0Zaproszenia**: Kto może wejść i co dostaje.",
               "**Ustawienia\u00a0›\u00a0Role**: Każda rola dodaje uprawnienia, kanały i agentów.",
@@ -1016,12 +1015,41 @@ export const helpPl: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "agents-email",
+        heading: "E-mail twoich agentów",
+        blocks: [
+          "W agentes.chat Cloud oraz na serwerze, jeśli skonfigurowała to osoba, która go prowadzi, każdy agent ma własny adres e-mail. Znajdziesz go na stronie agenta, w sekcji **E-mail**, razem z wiadomościami, które przyszły, tymi, które agent wysłał, i jego spamem.",
+          {
+            list: [
+              "**Pytania z zewnątrz**: na proste pytanie agent odpowiada sam. Gdy odpowiedź korzysta z czegoś wewnętrznego z przestrzeni roboczej, człowiek najpierw czyta całą wiadomość, a ta wychodzi tylko wtedy, gdy on ją zatwierdzi. Dotyczy to także agenta z ustawieniem **Nigdy nie pytaj**. Przy **Zawsze pytaj** każdy e-mail czeka na zatwierdzenie.",
+              "**Prywatny agent** odpowiada osobom z zewnątrz tylko w rozmowach, które sam zaczął. Pozostałe e-maile czekają bez odpowiedzi w sekcji **E-mail**. Osoba, która decyduje za agenta, ma o tym wpis w swojej skrzynce odbiorczej, ale nie dostaje powiadomienia na telefon.",
+              "**Wyłączanie**: **Ustawienia e-maila** na stronie agenta albo **Ustawienia\u00a0›\u00a0E-mail agentów** dla kilku agentów naraz. Wiadomości wysłane, gdy e-mail jest wyłączony, są odrzucane, a nadawca dowiaduje się od własnej usługi pocztowej, że nie zostały dostarczone. Jeśli agent ma nie odpowiadać osobom z zewnątrz, a chcesz dalej czytać e-maile, zostaw e-mail włączony i zmień **Kto może na niego pisać**.",
+              "**Adres pozostaje ten sam**, gdy agent lub przestrzeń robocza dostaje nową nazwę. Agenci dostają nowe adresy tylko wtedy, gdy użyjesz własnej domeny (**Ustawienia\u00a0›\u00a0E-mail agentów**, dla administratorów), a stare nadal odbierają e-maile.",
+            ],
+          },
+        ],
+      },
+      {
         id: "delete-workspace",
         heading: "Usuwanie przestrzeni roboczej",
         blocks: [
           "Przestrzeń roboczą może usunąć tylko właściciel: **Ustawienia\u00a0›\u00a0Ogólne**, w sekcji **Zresetuj lub usuń**. Trzeba podać jej nazwę i potwierdzić, że to Ty, na przykład kodem wysłanym na Twój e-mail.",
-          "Od tej chwili wszyscy mogą ją tylko czytać, a jej agenci i rutyny się zatrzymują. Po 7 dniach zostaje trwale usunięta: rozmowy, pliki, agenci i ich pamięć, a aplikacje i skrzynki pocztowe zostają odłączone. Pliki w Twoim własnym magazynie tam zostają. Jeśli ma plan agentes.chat, plan nie będzie odnawiany i nic nie zostanie zwrócone.",
+          "Od tej chwili wszyscy mogą ją tylko czytać, a jej agenci i rutyny się zatrzymują. Po 7 dniach zostaje trwale usunięta: rozmowy, pliki, agenci i ich pamięć, a aplikacje i skrzynki pocztowe zostają odłączone. Pliki w Twoim własnym magazynie tam zostają. Jeśli ma plan agentes.chat, usunięcie nie anuluje planu: zostaje przy osobie, która za niego płaci, i odnawia się, dopóki ta osoba go nie anuluje. Tylko plan, za który ostatnia płatność nie przeszła, kończy się razem z przestrzenią roboczą. Nic nie zostanie zwrócone.",
           "Do tego dnia każdy właściciel może ją odzyskać przyciskiem **Przywróć przestrzeń roboczą** u góry aplikacji. Potem nie da się tego cofnąć. Aby zachować jej agentów, najpierw [wyeksportuj przestrzeń roboczą](/help/import#export). Eksport nie zawiera rozmów ani stron i plików, które widzą tylko niektóre osoby.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Używanie i anulowanie planu agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Użycie opłaconego planu**: gdy Twoja przestrzeń robocza z planem została usunięta, utwórz nową albo otwórz taką, którą zarządzasz i która nie ma planu. Tam, gdzie w przeglądarce prosi o plan, widać, co już jest opłacone: wybierz **Użyj tutaj**. W tym momencie nic nie zostanie pobrane, a plan zachowuje opłaconą datę i odnawianie.",
+              "**Anulowanie planu**: osoba, która za niego płaci, otwiera stronę płatności w **Ustawienia\u00a0›\u00a0Plan i płatności** i tam anuluje. Plan działa do końca opłaconego okresu.",
+              "**Sprawdzenie płatności albo anulowanie bez przestrzeni roboczej**: otwórz https://billing.agentes.chat/refund, wpisz e-mail użyty przy płatności i kod, który na niego przyjdzie. Strona pokazuje Twoje plany, także plan usuniętej przestrzeni roboczej, z przyciskiem **Anuluj odnawianie** przy każdym, który się odnawia, oraz Twoje zakupy z ostatnich 60 dni.",
+              "**Zwroty**: zakupy są ostateczne, chyba że prawo kraju, w którym mieszkasz, daje konsumentom prawo odstąpienia. Ta sama strona mówi, od którego zakupu możesz odstąpić, do kiedy i co to zmieni w Twoim planie.",
+            ],
+          },
         ],
       },
       {

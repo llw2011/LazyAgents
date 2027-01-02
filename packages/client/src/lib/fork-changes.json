@@ -1,6 +1,73 @@
 {
-  "head": "c3042dfa5c",
+  "head": "2c5edb05ea",
   "releases": [
+    {
+      "version": "0.0.1-beta.32",
+      "date": "2027-01-02",
+      "note": "0.0.1-beta.32 and mobile 0.1.13 (upstream main 2d8eaf0ad7 merged: 391 commits, two-step sign-in, calls with more agents, Android Auto)",
+      "changes": [
+        {
+          "date": "2027-01-01",
+          "kind": "fix",
+          "scope": "brand",
+          "text": "the home team widget opens lazyagents://agents; Play scripts default to com.llw.lazyagents"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fork",
+          "text": "What's new lists the sync's fix commits"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "test",
+          "text": "expectations for the fork (LazyAgents name and lazyagents://, no Cloud/affiliates/telemetry/problem reports, fork updater, PHONE_CALLS_SINCE 0.1.10, approvals risky), upstream test copies where the merge kept old ones"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fix",
+          "scope": "i18n",
+          "text": "upstream words the merge lost or mis-renamed (Agentes in es/pt-BR, X-Agentes-Signature, a LazyAgents plan), dead fork keys removed, settings map regenerated"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fix",
+          "text": "merge regressions (engine import-order cycles, runner follows released CLIs, Codex per-account model reset, web sign-in server line and help dialog, phone onboarding, geometry shifts, OpenRouter attribution, .env.example)"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fix",
+          "scope": "brand",
+          "text": "new upstream words say LazyAgents (sign-in and two-step emails, recovery codes, tray sound, browser panel)"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fix",
+          "scope": "engine",
+          "text": "surfaces/turn reads SHOW_BLOCK_TOOL at first use (import cycle blocks -> approvals -> gateway -> turn without account-contacts)"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "fork",
+          "text": "record the 2027-01-01 upstream sync (synced 2d8eaf0ad7, dropped features, What's new)"
+        },
+        {
+          "date": "2027-01-01",
+          "kind": "upstream",
+          "text": "sync upstream agentes.chat main (2d8eaf0ad7, 391 commits past 2ed8102f5a)"
+        },
+        {
+          "date": "2026-12-28",
+          "kind": "docs",
+          "text": "rewrite the README in plain words, English with a Chinese copy, from the real fork record (differences, what's left out, the upstream sync point); upstream's copyright and credit kept"
+        },
+        {
+          "date": "2026-12-28",
+          "kind": "chore",
+          "scope": "fork",
+          "text": "What's new for 0.0.1-beta.31 and mobile 0.1.12-ota.1"
+        }
+      ]
+    },
     {
       "version": "0.0.1-beta.31",
       "date": "2026-12-28",
@@ -984,13 +1051,13 @@
   "fork": {
     "upstream": "agentes-chat/agentes-chat",
     "synced": {
-      "sha": "2ed8102f5a",
+      "sha": "2d8eaf0ad7",
       "label": "main",
-      "date": "2026-12-27"
+      "date": "2027-01-01"
     },
     "checked": {
-      "sha": "2ed8102f5a",
-      "date": "2026-12-27"
+      "sha": "2d8eaf0ad7",
+      "date": "2027-01-01"
     },
     "labels": {
       "section": {
@@ -1167,8 +1234,28 @@
           "en": "New workspaces ask when risky"
         },
         "text": {
-          "zh": "上游新工作区默认“从不询问批准”。LazyAgents 保持“有风险才问”（迁移 0541）。",
-          "en": "Upstream starts new workspaces at “never ask”. LazyAgents keeps “ask when risky” (migration 0541)."
+          "zh": "上游新工作区默认“从不询问批准”。LazyAgents 保持“有风险才问”（迁移 0584）。",
+          "en": "Upstream starts new workspaces at “never ask”. LazyAgents keeps “ask when risky” (migration 0584)."
+        }
+      },
+      {
+        "title": {
+          "zh": "迁移编号接在上游之后（2027-01-01）",
+          "en": "Migrations numbered after upstream's (2027-01-01)"
+        },
+        "text": {
+          "zh": "Codex 账号模型和“新工作区有风险才问”两条迁移改为 0583、0584，接在上游 0582 之后；旧的 0549、0550 记录由启动检查自动退役（SQL 不变）。",
+          "en": "The Codex account models and “new workspaces ask when risky” migrations are now 0583 and 0584, after upstream's 0582; the old 0549 and 0550 records are retired by the boot check (SQL unchanged)."
+        }
+      },
+      {
+        "title": {
+          "zh": "语音服务地址只用自己的",
+          "en": "Voice service is this fork's own"
+        },
+        "text": {
+          "zh": "通话只走 VOICE_SERVICE_URL（自建服务），没有内置 agentes.chat 地址，也没有 Server ID。",
+          "en": "Calls go only through VOICE_SERVICE_URL (your own service): no built-in agentes.chat address and no Server ID."
         }
       }
     ],
@@ -1281,6 +1368,76 @@
         "why": {
           "zh": "本 fork 没有 Cloud，服务器只按地址显示。",
           "en": "This fork has no Cloud; a server shows by its address."
+        }
+      },
+      {
+        "what": {
+          "zh": "自托管服务器通过 agentes.chat 语音服务通话（Server ID，#3999）",
+          "en": "Calls through agentes.chat's hosted voice service (Server ID, #3999)"
+        },
+        "why": {
+          "zh": "服务器要带着自己的 ID 和密钥向 agentes.chat 的服务询问，属于连接上游托管服务。本 fork 只用自己的 VOICE_SERVICE_URL；CALLS_SERVICE_URL 也删了。",
+          "en": "The server would ask agentes.chat's hosted service with its own id and secret, which is a link to upstream's hosted services. This fork uses only its own VOICE_SERVICE_URL, and CALLS_SERVICE_URL is gone."
+        }
+      },
+      {
+        "what": {
+          "zh": "Cloud 推荐计划（Affiliates）菜单项",
+          "en": "Cloud affiliates menu item"
+        },
+        "why": {
+          "zh": "只是去 agentes.chat Cloud 的推荐计划，本 fork 没有 Cloud。",
+          "en": "It only leads to agentes.chat Cloud's affiliate program; this fork has no Cloud."
+        }
+      },
+      {
+        "what": {
+          "zh": "设置里的“使用统计”“问题报告”卡片和手机上的 AI 共享之外的分析开关",
+          "en": "Usage statistics and problem report cards in Settings, and the analytics switches"
+        },
+        "why": {
+          "zh": "遥测和问题报告已在本 fork 移除。",
+          "en": "Telemetry and problem reports are removed in this fork."
+        }
+      },
+      {
+        "what": {
+          "zh": "“新版本”提示（读上游 GitHub 发布）",
+          "en": "The newer-version hint (reads upstream's GitHub releases)"
+        },
+        "why": {
+          "zh": "本 fork 从自己的发布更新（设置 › 服务器更新、手机更新区）。",
+          "en": "This fork updates from its own releases (Settings › Server updates, the phone's update section)."
+        }
+      },
+      {
+        "what": {
+          "zh": "举报消息发给 agentes.chat 团队的分支（Cloud / 反馈中转）",
+          "en": "The branch of reporting a message that reaches the agentes.chat team (Cloud or feedback relay)"
+        },
+        "why": {
+          "zh": "举报只给本服务器的管理员看；中转已移除。",
+          "en": "A report goes to this server's admins only; the relay is removed."
+        }
+      },
+      {
+        "what": {
+          "zh": "帮助页：完整自托管指南和“Lodi，你的右手”页面",
+          "en": "Help pages: the full self-hosting guide and the “Lodi, your right hand” page"
+        },
+        "why": {
+          "zh": "上游自托管指南写了 Cloud、遥测和 agentes.chat 安装地址；本 fork 用自己的安装指南。右手页面本 fork 之前就没有。",
+          "en": "Upstream's guide talks about Cloud, telemetry and the agentes.chat install address; this fork has its own install guide. The right-hand page was already absent."
+        }
+      },
+      {
+        "what": {
+          "zh": "引导里的 Cloud 价格句和“用量已记录”说明",
+          "en": "Onboarding's Cloud price sentence and usage note"
+        },
+        "why": {
+          "zh": "属于 Cloud 计费和遥测。",
+          "en": "They belong to Cloud billing and telemetry."
         }
       }
     ],

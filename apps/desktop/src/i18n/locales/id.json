@@ -23,8 +23,10 @@
       "turnOnAdd": "Aktifkan LazyAgents. Tidak ada di daftar? Klik +, lalu pilih LazyAgents di Aplikasi.",
       "automation": "Di bawah LazyAgents, aktifkan app yang ingin dikendalikan agen.",
       "reopen": "Saat macOS bertanya, pilih Keluar & Buka Ulang: LazyAgents terbuka lagi di sini dan agen lanjut sendiri.",
-      "back": "Kembali ke sini dan klik Sudah saya izinkan."
+      "back": "Kembali ke sini dan klik Sudah saya izinkan.",
+      "backOn": "Kembali ke sini. Agen lanjut sendiri."
     },
+    "stillOff": "Sudah aktif? macOS mungkin masih menyimpan versi app sebelumnya. Di daftar, pilih LazyAgents dan klik −, lalu klik + dan pilih LazyAgents di Aplikasi.",
     "panes": {
       "screen": "Perekaman Layar",
       "screen15": "Perekaman Layar & Audio Sistem",
@@ -452,7 +454,8 @@
     "fail": {
       "computer": "{{device}} ini tidak dapat terhubung ke LazyAgents.",
       "start": "LazyAgents tidak berjalan di {{device}} ini.",
-      "database": "Database tidak berhasil disiapkan.",
+      "database": "Database tidak berhasil disiapkan. Coba lagi. Jika terjadi lagi, pastikan {{device}} ini masih punya ruang disk kosong.",
+      "databaseSlow": "Penyiapan database memakan waktu lebih dari 30 menit, jadi penyiapan dihentikan. Tutup program lain di {{device}} ini dan coba lagi.",
       "account": "Akunmu tidak berhasil dibuat."
     },
     "reason": {

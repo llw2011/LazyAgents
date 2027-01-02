@@ -18,7 +18,7 @@ import { personCanPost } from "./routine-state";
 import { ACTIVE_RUN_STATUSES, takeInbox } from "./run-inbox";
 import { placeAfter } from "./run-scope";
 import { runState } from "./run-state";
-import { addRunStep, continuableEnd, creditStopSql, INTERRUPTED_BY_RESTART, replyThreadOf } from "./runs";
+import { addRunStep, CARRIES_ON, continuableEnd, creditStopSql, INTERRUPTED_BY_RESTART, replyThreadOf } from "./runs";
 import { assertAgentsOn } from "./standing";
 import { ranBefore } from "./tools/gateway";
 import { announceWork, progressNoteText, reopenWork, updatesThreadOf } from "./works";
@@ -77,7 +77,8 @@ export async function continueRun(
   const cutOff = !skipped && (stopped.status === "done" || stopped.error === INTERRUPTED_BY_RESTART);
   // Long work its AI provider cut off (ADR 0121): its end, posted home, is where it goes on from.
   const providerCut = stopped.status === "failed" && !cutOff;
-  if (!(byPerson || providerCut || skipped || cutOff) || !stopped.transcript) throw notContinuable();
+  if (!(byPerson || providerCut || skipped || cutOff)) throw notContinuable();
+  if (!stopped.transcript || stopped.transcript.pruned) throw notContinuable();
   const [work] = stopped.workId
     ? await db
         .select()
@@ -183,6 +184,7 @@ export async function continueRun(
       .onConflictDoNothing()
       .returning({ id: agentRuns.id });
     if (!inserted) return false;
+    await addRunStep(tx, { id: newRunId, orgId }, "context", { [CARRIES_ON]: stopped.id });
     if (work) await reopenWork(tx, work);
     if (providerCut) await addRunStep(tx, stopped, "context", { continuedRunId: newRunId });
     // A skipped note says who asked for the answer, in its own words ("Ana pediu para eu responder mesmo assim").
@@ -422,6 +424,7 @@ export async function restartAfterStopAndSend(
         .onConflictDoNothing()
         .returning({ id: agentRuns.id });
       if (!inserted) return false;
+      await addRunStep(tx, { id: newRunId, orgId: stopped.orgId }, "context", { [CARRIES_ON]: stopped.id });
       // The stopped run's unread messages move to the new run (taken: nothing is handed on twice).
       // Already handed on (the message is no longer there): nothing to restart; undo the insert.
       const unread = await takeInbox(tx, stopped.id);

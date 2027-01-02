@@ -8,6 +8,7 @@ import { LOCALE_CODES } from "@agenteschat/i18n/locale";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, ENG_ID, ORG_ID, seedState, withChatPrefs, withRightHand } from "./fake-api";
 import { renderApp, screen, settle, showIn } from "./render";
+import { told } from "./told";
 
 afterEach(() => cleanup());
 
@@ -85,7 +86,7 @@ describe("the outside chat app's row in Contas vinculadas", () => {
     const active = link({ status: "active", expiresAt: null, confirmedAt: new Date().toISOString() });
     await linkedAccounts({ name: "Example Social", reply: "app", links: [active] });
     expect(document.getElementById("notice-surface-example-social-help")?.textContent).toBe(
-      "Seu braço direito recebe aqui os posts que mencionam nossa conta no Example Social. As respostas ficam no agentes.chat.",
+      "Seu braço direito recebe aqui os posts que mencionam nossa conta no Example Social. As respostas ficam no LazyAgents.",
     );
     expect(document.getElementById("notice-surface-nudge-help")).toBeNull();
   });
@@ -244,6 +245,8 @@ describe("the outside chat app's row in Contas vinculadas", () => {
       within(dialog).getByRole("img", { name: "QR code que abre o Example Chat com o seu código digitado" }),
     ).toBeTruthy();
     expect(dialog.textContent).toContain("Seu código KQ7M-3XP1");
+    // Whoever sends it is the one linked: no agent asked about this page is given it.
+    expect(told(dialog)).not.toContain("KQ7M");
     expect(dialog.textContent).toMatch(/Vale por (10:00|9:5\d)/);
     expect(
       within(dialog)
@@ -1027,7 +1030,7 @@ describe("the linked email's undo", () => {
     expect(calls(state, "surfaces.undo")).toHaveLength(1);
     expect(screen().getByRole("heading", { name: "Example Chat desvinculado." })).toBeTruthy();
     expect(document.body.textContent).toContain("+55 (11) 90000-0001 não alcança mais a sua conta.");
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" })).toBeTruthy();
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" })).toBeTruthy();
   });
 
   test("already ended, a link that no longer works, and too many tries", async () => {

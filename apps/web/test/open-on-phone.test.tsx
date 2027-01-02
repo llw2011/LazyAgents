@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { encode } from "uqr";
 import { createFakeApi, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle, showIn } from "./render";
+import { told } from "./told";
 
 afterEach(() => {
   cleanup();
@@ -96,7 +97,7 @@ describe("Abrir no celular", () => {
     const dialog = await openPhoneDialog(state);
     expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app LazyAgents" })).toBeNull();
     expect(dialog.textContent).toContain("o celular não chega a ele");
-    expect(dialog.textContent).toContain("Acessar pelo celular e pela equipe");
+    expect(dialog.textContent).toContain("Acesso de outros aparelhos");
     expect(within(dialog).queryByRole("button", { name: "Abrir Servidor neste Mac" })).toBeNull();
     cleanup();
     // In the app that runs it, on that computer: the switch's tab one click away, its path gone from the words.
@@ -133,6 +134,8 @@ describe("Abrir no celular", () => {
     expect(state.calls.filter((c) => c.method === "account.phoneSignIn")).toHaveLength(2);
     expect(within(dialog).queryByRole("img", { name: "QR code para entrar no app LazyAgents" })).toBeNull();
     expect(dialog.textContent).toContain("ABCD-EFGH");
+    // Whoever has it signs in as this person: no agent asked about this page is given it.
+    expect(told(dialog)).not.toContain("ABCD");
     expect(dialog.textContent).toMatch(/Vale por [23]:\d\d/);
     expect(
       within(dialog)

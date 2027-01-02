@@ -71,6 +71,20 @@ export const ptBR: Words = {
     next: "Se você espera essa pessoa, mande um novo convite.",
     button: "Mandar um novo convite",
     why: (org) => `Você recebeu este e-mail porque criou este convite, ou cuida dos membros da ${org}.`,
+    full: {
+      seats: {
+        headline: "Alguém espera uma vaga",
+        body: (email) => [{ b: email }, " abriu o convite para o seu workspace, e não há vaga."],
+        next: "Quem administra o workspace pode abrir uma vaga, e aí o mesmo link funciona.",
+      },
+      link: {
+        headline: "Um link de convite chegou ao limite",
+        body: () =>
+          "Alguém abriu um link de convite para o seu workspace, e ele já deixou entrar todas as pessoas que podia.",
+        next: "Aumente o limite e o mesmo link volta a valer.",
+      },
+      button: "Abrir convites",
+    },
     personal: {
       body: (email) =>
         email
@@ -107,9 +121,9 @@ export const ptBR: Words = {
     subject: "Recebemos sua inscrição no Programa de Parceiros",
     preheader: "Avisamos quando a primeira turma abrir.",
     headline: "Recebemos sua inscrição",
-    body: "Você está na lista de espera do Programa de Parceiros do agentes.chat. A primeira turma ainda não abriu e não tem data.",
+    body: "Você está na lista de espera do Programa de Parceiros do LazyAgents. A primeira turma ainda não abriu e não tem data.",
     next: "Vamos analisar seu perfil. Quando a primeira turma abrir, avisamos neste endereço e pelo WhatsApp.",
-    why: "Você recebeu este e-mail porque este endereço foi informado em uma inscrição no Programa de Parceiros do agentes.chat. Se não foi você, ignore este e-mail.",
+    why: "Você recebeu este e-mail porque este endereço foi informado em uma inscrição no Programa de Parceiros do LazyAgents. Se não foi você, ignore este e-mail.",
   },
   earlyAccess: {
     subject: "Seu convite para o LazyAgents chegou",
@@ -334,6 +348,84 @@ export const ptBR: Words = {
     noSupport: "Vale por 10 minutos. Se não foi você, não passe para ninguém e avise quem cuida deste servidor.",
     why: "Você recebeu este e-mail porque alguém pediu um código para entrar na sua conta do LazyAgents.",
   },
+  twoStep: {
+    preheader: "Se não foi você, confira sua conta agora.",
+    on: {
+      subject: "A verificação em duas etapas está ligada",
+      body: (email) => ["A conta ", { b: email }, " agora pede um código do seu app autenticador quando você entra."],
+    },
+    off: {
+      subject: "A verificação em duas etapas está desligada",
+      body: (email) => ["A conta ", { b: email }, " não pede mais um segundo código quando você entra."],
+    },
+    codes: {
+      subject: "Você tem novos códigos de recuperação",
+      body: (email) => [
+        "Novos códigos de recuperação foram criados para a conta ",
+        { b: email },
+        ". Os antigos não funcionam mais.",
+      ],
+    },
+    recovery: {
+      subject: "Um código de recuperação foi usado para entrar",
+      body: (email, left) => [
+        "Alguém entrou na conta ",
+        { b: email },
+        ` com um código de recuperação. Códigos que restam: ${left}.`,
+      ],
+    },
+    ending: {
+      subject: "A verificação em duas etapas vai ser desligada",
+      body: (email, day) => [
+        "Alguém que abre este e-mail disse que perdeu o app autenticador e os códigos de recuperação da conta ",
+        { b: email },
+        ". A verificação em duas etapas desliga em ",
+        { nobr: `${day}.` },
+      ],
+      keep: "Não foi você, ou achou o app? Abra Sua conta antes desse dia e aperte Manter ligada. Se não foi você, troque também sua senha.",
+    },
+    locked: {
+      subject: "Códigos errados travaram sua segunda etapa",
+      body: (email) => [
+        "Alguém passou da primeira etapa para entrar na conta ",
+        { b: email },
+        " e digitou 10 códigos errados. Essa pessoa não entrou. Por 15 minutos nenhum código funciona, nem o certo.",
+      ],
+      notYou:
+        "Não foi você? Alguém pode saber sua senha. Crie uma nova: se você estiver fora da conta, aperte Esqueci a senha na página de entrada.",
+      why: "Você recebeu este e-mail por causa de códigos errados na segunda etapa da sua conta do LazyAgents.",
+    },
+    provider: {
+      subject: (provider) => `${provider} agora entra na sua conta`,
+      body: (email, provider) => [
+        "A conta ",
+        { b: email },
+        ` agora abre com ${provider}, que tem sua própria segunda etapa. Esse login não pede o código do seu app.`,
+      ],
+      notYou: (provider) => `Não foi você? Desvincule ${provider} em Sua conta e troque sua senha.`,
+    },
+    code: {
+      subject: (code) => `${code} é seu código para desligar a verificação em duas etapas`,
+      preheader: "Digite na página de entrada. Vale por 10 minutos.",
+      headline: "Perdeu o app e os códigos de recuperação?",
+      body: (email) => [
+        "Digite este código na página de entrada para desligar a verificação em duas etapas da conta ",
+        { b: email },
+        ". Ela desliga 7 dias depois.",
+      ],
+      why: "Você recebeu este e-mail porque alguém entrando na sua conta do LazyAgents disse que perdeu o app autenticador.",
+    },
+    codeOn: {
+      subject: (code) => `${code} é seu código para configurar a verificação em duas etapas`,
+      preheader: "Digite no LazyAgents. Vale por 10 minutos.",
+      headline: "Configurar a verificação em duas etapas",
+      body: (email) => ["Digite este código para configurar a verificação em duas etapas da conta ", { b: email }, "."],
+      why: "Você recebeu este e-mail porque sua conta pediu para configurar a verificação em duas etapas no LazyAgents.",
+    },
+    notYou: "Não foi você? Troque sua senha e confira a verificação em duas etapas em Sua conta.",
+    button: "Abrir Sua conta",
+    why: "Você recebeu este e-mail porque a verificação em duas etapas mudou na sua conta do LazyAgents.",
+  },
   emailChange: {
     code: {
       subject: (code) => `${code} é seu código para mudar seu e-mail`,
@@ -376,6 +468,11 @@ export const ptBR: Words = {
       " apagou o workspace ",
       { b: org },
       `. Ele está só para leitura agora e some de vez em ${day} às ${time}.`,
+    ],
+    plan: (url) => [
+      "O plano que você paga continua com você e segue renovando, a não ser que você já tenha cancelado ou que o último pagamento tenha falhado. Use em outro workspace ou cancele a renovação em ",
+      { a: "Seus pagamentos", url },
+      ".",
     ],
     button: "Restaurar o workspace",
     member: "Se foi um engano, peça para um dono restaurar.",
@@ -603,6 +700,19 @@ export const ptBR: Words = {
         },
       },
     },
+  },
+  /** A sign-in from a browser or app new to the account (ADR 0353). */
+  newSignIn: {
+    subject: "Nova entrada na sua conta do LazyAgents",
+    preheader: "De um navegador ou app que sua conta ainda não tinha usado.",
+    headline: "Nova entrada na sua conta",
+    body: "Alguém entrou na sua conta por um navegador ou app que ela ainda não tinha usado.",
+    facts: { when: "Quando", using: "Com", place: "De" },
+    notYou: "Não foi você? Saia dos outros aparelhos e crie uma senha nova. Os dois ficam atrás deste botão.",
+    button: "Ver entradas recentes",
+    why: "Você recebeu este e-mail porque alguém entrou na sua conta do LazyAgents por um navegador ou app novo.",
+    phoneApp: "App de celular",
+    desktopApp: "App de computador",
   },
   githubLinked: {
     subject: "Uma conta do GitHub foi vinculada à sua conta do LazyAgents",

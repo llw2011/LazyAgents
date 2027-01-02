@@ -164,7 +164,7 @@ test("the Lodi package shows its avatars, reviews everything with a box and an e
   // With Luma out, Beto is the last one in: his line says why his box can't be unchecked.
   const luma = review.getByRole("checkbox", { name: "Incluir Luma" });
   await click(luma);
-  const items = () => [...document.querySelectorAll(".agent-package__item")].map((item) => item.textContent ?? "");
+  const items = () => [...document.querySelectorAll(".pick-row")].map((item) => item.textContent ?? "");
   expect(items().filter((item) => item.includes("Um pacote precisa de ao menos um agente"))).toEqual([
     expect.stringContaining("Beto"),
   ]);
@@ -291,7 +291,8 @@ test("a broken archive offers the guide without offering installation or sign-in
   const card = within(screen().getByRole("group", { name: "Pacote de agentes" }));
   const link = card.getByRole("link", { name: "Como criar um arquivo .agentes" });
   expect(link.getAttribute("href")).toBe("http://localhost:3000/help/agent-packages");
-  expect(link.getAttribute("rel")).toContain("noreferrer");
+  // This fork opens a help page in its Help dialog, over the page: no new tab.
+  expect(link.getAttribute("target")).toBeNull();
   expect(card.queryByRole("button", { name: /Instalar|Conectar/ })).toBeNull();
   expect(calls()).toHaveLength(0);
 });
@@ -354,7 +355,7 @@ test("retrying a package sign-in through the computer still asks for just the na
   setNavigateAway((url) => left.push(url));
   api.customConnectors.connect = async (_orgId, input) => {
     asked.push(input);
-    return { status: "oauth", authorizeUrl: "https://auth.example.com/authorize" };
+    return { status: "oauth", authorizeUrl: "https://auth.example.com/authorize", ifRefused: "computer" };
   };
   await click(screen().getByRole("button", { name: "Conectar · Notion" }));
   const connect = () => within(screen().getByRole("dialog")).getByRole("button", { name: "Conectar" });

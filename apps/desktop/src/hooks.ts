@@ -111,6 +111,16 @@ export function useUpdateCheck(auto: boolean): UpdateCheck {
   const version = info?.version ?? null;
   const arch = info?.arch ?? null;
   const os = info?.os ?? null;
+  const shown = useRef(true);
+  const asking = useRef<AbortController>(undefined);
+  // A check on its way ends with what shows it.
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      asking.current?.abort();
+    };
+  }, []);
 
   const check = useCallback(async (): Promise<UpdateState | null> => {
     if (!version || !arch || !os) return null;
@@ -124,15 +134,16 @@ export function useUpdateCheck(auto: boolean): UpdateCheck {
       });
       // The updater's latest.json on this fork's GitHub releases; null: nothing newer.
       const found = latestOf(await Promise.race([host.checkUpdate(), timeout]));
+      if (!shown.current) return null;
       setLatest(found);
       setCheckedAt(Date.now());
       return updateStateOf(version, found);
     } catch {
-      setFailed(true);
+      if (shown.current) setFailed(true);
       return null;
     } finally {
       clearTimeout(timer);
-      setChecking(false);
+      if (shown.current) setChecking(false);
     }
   }, [version, arch, os, host]);
 

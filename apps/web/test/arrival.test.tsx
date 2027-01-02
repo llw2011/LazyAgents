@@ -19,7 +19,7 @@ afterEach(() => {
 /** The welcome wizard's first step, named after the workspace and the person (ADR 0160, addendum of 2026-11-26). */
 const WELCOME = "Boas-vindas à Acme, Walter";
 const READY = "Tudo pronto para começar";
-const CONNECT = "Conecte uma IA para o seu time pensar";
+const CONNECT = "Conectar uma IA para o time";
 
 const click = (el: Element) => act(async () => fireEvent.click(el));
 const type = (el: Element, value: string) => act(async () => fireEvent.change(el, { target: { value } }));
@@ -38,13 +38,13 @@ const withoutAi = (state = seedState()) => {
 };
 /** Its right hand with the first-run list it starts with, nothing done (ADR 0162). */
 const withList = (state = seedState()) => withRightHand(state, { setup: { role: null, done: [] } });
-/** Send feedback in the person's menu, or null where there is none (Radix menus open from the keyboard here). */
+/** Send feedback in the Help menu, or null where there is none (Radix menus open from the keyboard here). */
 const feedbackItem = async () => {
-  const account = screen().getByRole("button", { name: /^Conta: / });
-  account.focus();
+  const help = screen().getByRole("button", { name: "Ajuda" });
+  help.focus();
   await act(async () => {
-    fireEvent.keyDown(account, { key: "Enter" });
-    fireEvent.keyUp(account, { key: "Enter" });
+    fireEvent.keyDown(help, { key: "Enter" });
+    fireEvent.keyUp(help, { key: "Enter" });
   });
   await settle(2);
   return screen().queryByRole("menuitem", { name: "Enviar feedback" });
@@ -65,8 +65,11 @@ const toLast = async () => {
 };
 
 describe("the welcome wizard, right after the onboarding", () => {
-  test("from the address once: its seven steps with Back and Next, then Connect an AI with its choices as cards", async () => {
-    const { router } = await open(withoutAi(), "?arrival=1");
+  test("from the address once: its seven steps with Back and Next, then Connect an AI for the team, its choices as cards", async () => {
+    const state = withoutAi();
+    // Walter made the workspace: its agents are his to wake.
+    for (const a of state.agents) a.ownerUserId = "u-walter";
+    const { router } = await open(state, "?arrival=1");
     expect(screen().getByRole("dialog", { name: WELCOME })).toBe(wizard());
     // The mark is dropped as it opens, and this browser keeps that it was shown here.
     expect(router.state.location.search).not.toHaveProperty("arrival");
@@ -102,7 +105,6 @@ describe("the welcome wizard, right after the onboarding", () => {
     await press(/^Próximo/);
     await press(/^Começar/, 6);
     const connect = screen().getByRole("dialog", { name: CONNECT });
-    expect(within(connect).getByText("O seu time está pronto")).toBeTruthy();
     // Every other dialog keeps the kit's plain scrim.
     expect(document.querySelector(".ac-dialog__scrim.wiz-scrim")).toBeNull();
     expect(document.querySelector(".ac-dialog__scrim")).not.toBeNull();
@@ -183,7 +185,7 @@ describe("the welcome wizard, right after the onboarding", () => {
     expect(wizard().querySelector(".wiz__text")).toBeNull();
     // Feedback on: where to send it.
     expect(wizard().querySelector(".wiz-betaline")?.textContent).toBe(
-      "Conte o que faltar em Enviar feedback, no menu que abre no seu nome.",
+      "Conte o que faltar em Enviar feedback, no menu Ajuda (?) no canto inferior esquerdo.",
     );
     // A row's way there closes the wizard and opens its own place, never Connect after it.
     await press("Conectar", 8);
@@ -425,5 +427,62 @@ describe("feedback about what was clicked", () => {
     ).toBeTruthy();
     expect(form.textContent).not.toContain("time do agentes.chat");
     expect(state.calls.some((c) => c.method === "system.sendFeedback")).toBe(false);
+  });
+
+  test("a picture dragged from the computer onto the form is added as one picked or pasted", async () => {
+    const { state } = await open(seedState({ authConfig: { feedback: true } }));
+    await openFeedbackForm();
+    const form = screen().getByRole("dialog", { name: "O que faltou, quebrou ou incomodou?" });
+    const box = within(form).getByRole("textbox");
+    const shot = new File(["x"], "captura.png", { type: "image/png" });
+    const carrying = (files: File[]) => ({ dataTransfer: { types: ["Files"], files, dropEffect: "none" } });
+    // Over it: the layer says what a release does, and the browser's own drop (the file's path as text) is held back.
+    await act(async () => fireEvent.dragEnter(box, carrying([shot])));
+    const over = form.querySelector(".arrival-feedback__drop");
+    expect(over?.textContent).toContain("Solte para anexar");
+    expect(fireEvent.dragOver(box, carrying([shot]))).toBe(false);
+    await act(async () => {
+      expect(fireEvent.drop(box, carrying([shot]))).toBe(false);
+    });
+    await settle(4);
+    expect(form.querySelector(".arrival-feedback__drop")).toBeNull();
+    expect(within(form).getByText("captura.png")).toBeTruthy();
+    expect((box as HTMLTextAreaElement).value).toBe("");
+    expect(state.calls.filter((c) => c.method === "system.uploadFeedbackFile")).toHaveLength(1);
+    // The same limits as the picker: anything but a picture or a video is refused before it is uploaded.
+    await act(async () => fireEvent.dragEnter(box, carrying([])));
+    await act(async () => {
+      fireEvent.drop(box, carrying([new File(["x"], "notas.pdf", { type: "application/pdf" })]));
+    });
+    await settle(2);
+    expect(state.calls.filter((c) => c.method === "system.uploadFeedbackFile")).toHaveLength(1);
+    // Text dragged in from elsewhere is the browser's, not a file.
+    expect(fireEvent.dragOver(box, { dataTransfer: { types: ["text/plain"], files: [] } })).toBe(true);
+  });
+
+  test("the whole card takes a dragged picture, with the layer outside the scrolling body", async () => {
+    const { state } = await open(seedState({ authConfig: { feedback: true } }));
+    await openFeedbackForm();
+    const form = screen().getByRole("dialog", { name: "O que faltou, quebrou ou incomodou?" });
+    const top = form.querySelector(".arrival-hero") as HTMLElement;
+    const lede = form.querySelector(".arrival-lede") as HTMLElement;
+    const shot = new File(["x"], "captura.png", { type: "image/png" });
+    const carrying = { dataTransfer: { types: ["Files"], files: [shot], dropEffect: "none" } };
+    await act(async () => fireEvent.dragEnter(top, carrying));
+    // The body scrolls, so a layer inside it would be cut on a long form.
+    expect(form.querySelector(".arrival-feedback__drop")?.closest(".ac-dialog__body")).toBeNull();
+    // From one part of the card to the next it stays; off the card it goes.
+    await act(async () => fireEvent.dragEnter(lede, carrying));
+    await act(async () => fireEvent.dragLeave(top, carrying));
+    expect(form.querySelector(".arrival-feedback__drop")).toBeTruthy();
+    await act(async () => fireEvent.dragLeave(lede, carrying));
+    expect(form.querySelector(".arrival-feedback__drop")).toBeNull();
+    await act(async () => fireEvent.dragEnter(top, carrying));
+    await act(async () => {
+      expect(fireEvent.drop(top, carrying)).toBe(false);
+    });
+    await settle(4);
+    expect(within(form).getByText("captura.png")).toBeTruthy();
+    expect(state.calls.filter((c) => c.method === "system.uploadFeedbackFile")).toHaveLength(1);
   });
 });

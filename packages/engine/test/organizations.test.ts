@@ -88,6 +88,7 @@ describe("permissions", () => {
         standing: { state: "active", reason: null, notice: "shown", deletionDueAt: null },
         start: { page: "home", channelId: null },
         paysPlan: false,
+        twoStepRequired: false,
         showActivity: false,
         agentStyle: null,
         chatPrefs: {},
@@ -108,7 +109,7 @@ describe("permissions", () => {
       .select({ level: schema.organizationSettings.approvalsLevel, mode: schema.organizationSettings.mode })
       .from(schema.organizationSettings)
       .where(eq(schema.organizationSettings.orgId, two.id));
-    expect(row).toEqual({ level: "never", mode: "team" });
+    expect(row).toEqual({ level: "risky", mode: "team" });
   });
 });
 

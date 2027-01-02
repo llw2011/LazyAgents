@@ -1,23 +1,27 @@
-import type { ErrorTags } from "@agenteschat/adapters";
+import { type ErrorTags, ROUTE_LIMITS } from "@agenteschat/adapters";
 import { and, type Database, desc, type Executor, eq, inArray, isNull, lt, ne, or, schema, sql } from "@agenteschat/db";
 import { modelInfo } from "@agenteschat/providers";
 import { recordAgentActions } from "../agent-actions";
 import { handleOf } from "../agents";
+import { openedByRuns, tellOpened } from "../asked-for";
 import { othersEditAgent } from "../audience";
 import { mailFed, runAuthorityById, steeredByOthers } from "../authority";
 import { cliWorkCall, runCliWork } from "../cli-work";
 import { isConfidentialRun, threadIsConfidential } from "../confidential";
 import { callLine, type LearnSignal, type RunCall, runCalls } from "../continuation";
+import { MissingCredentialError } from "../errors";
 import { cutText } from "../format";
 import { oneLine } from "../mail/text";
 import { ownTyped } from "../message-origin";
 import { noticeWriter } from "../notices";
-import { enqueue } from "../outbox";
+import { BusyJobError, enqueue } from "../outbox";
 import { conversationHasOthers, runItselfReadOutside, runReadOutsideById } from "../outside";
 import { askedFromOutside } from "../outsider";
 import { lineLocale, personBehindCall, typedPersonBehindCall } from "../requester";
 import { isRightHand } from "../right-hand";
 import { lodiPrefsOf } from "../right-hand-prefs";
+import { othersWordsBehind } from "../right-hand-reach";
+import { answerOnPlan } from "../router-plan";
 import { addRunStep } from "../runs";
 import type { ToolContext } from "../tools/types";
 import { asOneEntry, ENTRY_RULE, lastEntries } from "../untrusted";
@@ -35,7 +39,14 @@ import {
   savedReceiptLine,
 } from "./items";
 import { changeSkillAsAgent } from "./learned-skills";
-import { type ContextDeps, isTrustedMessage, judgeOf, memoryJudging, resolveSummaryModel } from "./summaries";
+import {
+  type ContextDeps,
+  isTrustedMessage,
+  judgeOf,
+  memoryJudging,
+  resolveSummaryModel,
+  summaryModelReady,
+} from "./summaries";
 
 const {
   agentQuestions,
@@ -136,20 +147,22 @@ export const readsOutside = (c: RunCall) =>
  * How far what a run learns is trusted (ADR 0120): high only with a person behind it whose request they typed in our
  * apps (`typedPersonBehindCall`, ADR 0250: not one posted with a token or bridged in) and no outside content read so far (the web, a page, mail, a connected app, a computer brain's own fetches, a screen, or
  * a conversation relaying any of these: `runReadOutside`, ADR 0117). Everything else stays low: data, never shared,
- * never promoted.
+ * never promoted. `others`: somebody else's words are behind the run (`othersWordsBehind`: a message passed on, or
+ * anything that keeps the right hand from its person's reach), which count as read outside.
  */
 export async function learnTrust(
-  ctx: Pick<ToolContext, "orgId" | "runId" | "triggerMessageId"> & { db: Database },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "runId" | "triggerMessageId"> & { db: Database },
   conversation = true,
 ) {
   const readOutside = conversation ? runReadOutsideById : runItselfReadOutside;
-  const [person, calls, relayed] = await Promise.all([
+  const [person, others, calls, relayed] = await Promise.all([
     typedPersonBehindCall(ctx),
+    ctx.runId ? othersWordsBehind(ctx.db, ctx) : false,
     ctx.runId ? runCalls(ctx.db, { id: ctx.runId, orgId: ctx.orgId }) : Promise.resolve([] as RunCall[]),
     ctx.runId ? readOutside(ctx.db, ctx.orgId, ctx.runId) : Promise.resolve(false),
   ]);
-  const outside = relayed || calls.some(readsOutside);
-  return { trust: person && !outside ? ("high" as const) : ("low" as const), person, outside };
+  const outside = relayed || others || calls.some(readsOutside);
+  return { trust: person && !outside ? ("high" as const) : ("low" as const), person, outside, others };
 }
 
 /**
@@ -252,7 +265,7 @@ export async function ownWords(
  * not typed by them, someone else's words in the run) is no such promise.
  */
 export async function ownReadsBlockOwnWords(
-  ctx: Pick<ToolContext, "orgId" | "runId" | "triggerMessageId"> & { db: Database },
+  ctx: Pick<ToolContext, "orgId" | "agentId" | "runId" | "triggerMessageId"> & { db: Database },
 ): Promise<boolean> {
   if (!ctx.runId) return false;
   if ((await learnTrust(ctx, false)).outside) return true;
@@ -498,7 +511,8 @@ export interface LearnResult {
     | "model_failed"
     | "right_hand"
     | "learning_off"
-    | "confidential";
+    | "confidential"
+    | "asked_for";
   saved: { id: string; action: string; trust: string; scopeType: string }[];
   rejected: { content: string; reason: "no_sources" | "secret" | "refused" }[];
   skills: { slug: string; action: string }[];
@@ -507,6 +521,7 @@ export interface LearnResult {
 /** Earlier messages of the conversation a learning job reads, at most. */
 const LEARN_MESSAGES = 20;
 const LEARN_INPUT_CHARS = 30_000;
+const LEARN_PLAN_WAIT_MS = 20 * 60_000;
 const ACTIVE = ["queued", "running", "waiting_approval", "waiting_input"] as const;
 
 /**
@@ -551,6 +566,9 @@ export async function learnRun(
   if (busy) return { ...out, skipped: "busy" };
   // Queued by a turn that ended before the thread turned confidential (ADR 0190): the job reads the whole run.
   if (await threadIsConfidential(db, run.orgId, run.threadRootId)) return { ...out, skipped: "confidential" };
+  // It read what its person takes no part in because they asked for it by name (`asked-for.ts`): a memory would bring
+  // it up unasked.
+  if ((await openedByRuns(db, run.orgId, [run.id])).size > 0) return { ...out, skipped: "asked_for" };
   const [agent] = await db.select().from(agents).where(eq(agents.id, run.agentId));
   if (!agent || agent.archivedAt) return { ...out, skipped: "missing" };
   // The right hand learns like every agent, but answers everyone: what it learns stays where it was said, and a person
@@ -637,41 +655,74 @@ export async function learnRun(
     `Already in memory: ${known.map((k) => k.title || k.subject).join("; ") || "nothing"}.`,
   ].join("\n");
 
-  let model: string;
-  try {
-    model = await resolveSummaryModel(deps, run.orgId);
-  } catch {
-    return { ...out, skipped: "no_model" };
+  const system = (await isPersonalWorkspace(deps.db, run.orgId)) ? LEARN_SYSTEM_PERSONAL : LEARN_SYSTEM;
+  let rawText: string | null = null;
+  let usedKey = false;
+  if (await summaryModelReady(deps, run.orgId)) {
+    let model: string;
+    try {
+      model = await resolveSummaryModel(deps, run.orgId);
+    } catch {
+      return { ...out, skipped: "no_model" };
+    }
+    try {
+      const result = await deps.gateway.complete({
+        orgId: run.orgId,
+        agentId: agent.id,
+        runId: run.id,
+        kind: "summary",
+        model,
+        system,
+        messages: [{ role: "user", content: `<turn>\n${lastEntries(text, LEARN_INPUT_CHARS)}\n</turn>` }],
+        maxTokens: 3000,
+        effort: "low",
+        outputSchema: LEARN_SCHEMA,
+      });
+      rawText = result.text;
+      usedKey = true;
+    } catch (error) {
+      if ((error as { retryable?: unknown } | null)?.retryable === true) throw error;
+      if (!(error instanceof MissingCredentialError)) {
+        const provider = modelInfo(model)?.provider ?? "unknown";
+        reportLearnFailure(deps, "learn_call", error, {
+          org_id: run.orgId,
+          agent_id: agent.id,
+          run_id: run.id,
+          provider,
+          model,
+          account: "api_key",
+        });
+        return { ...out, skipped: "model_failed" };
+      }
+    }
   }
-  let result: Awaited<ReturnType<typeof deps.gateway.complete>>;
-  try {
-    result = await deps.gateway.complete({
-      orgId: run.orgId,
-      agentId: agent.id,
-      runId: run.id,
-      kind: "summary",
-      model,
-      system: (await isPersonalWorkspace(deps.db, run.orgId)) ? LEARN_SYSTEM_PERSONAL : LEARN_SYSTEM,
-      messages: [{ role: "user", content: `<turn>\n${lastEntries(text, LEARN_INPUT_CHARS)}\n</turn>` }],
-      maxTokens: 3000,
-      effort: "low",
-      outputSchema: LEARN_SCHEMA,
-    });
-  } catch (error) {
-    // A rate limit or an overload: the outbox tries again later.
-    if ((error as { retryable?: unknown } | null)?.retryable === true) throw error;
-    const provider = modelInfo(model)?.provider ?? "unknown";
-    reportLearnFailure(deps, "learn_call", error, {
-      org_id: run.orgId,
-      agent_id: agent.id,
-      run_id: run.id,
-      provider,
-      model,
-      account: "api_key",
-    });
-    return { ...out, skipped: "model_failed" };
+  if (!usedKey) {
+    if (!deps.plans) return { ...out, skipped: "no_model" };
+    const person = runTrust.person ?? (await runAuthorityById(db, run.orgId, run.id)).personId ?? agent.ownerUserId;
+    if (!person) return { ...out, skipped: "no_model" };
+    const prompt = `<turn>\n${lastEntries(text, Math.min(LEARN_INPUT_CHARS, ROUTE_LIMITS.prompt - 20))}\n</turn>`;
+    const answer = await answerOnPlan(
+      { db, hub: deps.plans },
+      run.orgId,
+      { userId: person, agentIds: [], thinkingAgentId: agent.id },
+      { system, prompt, schema: LEARN_SCHEMA },
+    ).catch(() => "failed" as const);
+    if (answer === "busy") {
+      const since = (run.finishedAt ?? run.updatedAt ?? run.createdAt).getTime();
+      if (Date.now() - since < LEARN_PLAN_WAIT_MS) {
+        await db
+          .update(agentLearningDays)
+          .set({ jobs: sql`greatest(${agentLearningDays.jobs} - 1, 0)` })
+          .where(and(eq(agentLearningDays.agentId, agent.id), eq(agentLearningDays.day, today())));
+        throw new BusyJobError("every plan is busy", 60_000);
+      }
+      return { ...out, skipped: "busy" };
+    }
+    if (answer === "none") return { ...out, skipped: "no_model" };
+    if (answer === "failed") return { ...out, skipped: "model_failed" };
+    rawText = JSON.stringify(answer.json);
   }
-  const parsed = parseLearnOutput(result.text);
+  const parsed = parseLearnOutput(rawText ?? "");
   const now = new Date().toISOString();
   // Who holds what reaches every channel from a public one; from a DM, a private channel or a task it stays there.
   const [where] = parsed.items.some((i) => i.kind === "access" || i.kind === "how_to")
@@ -836,11 +887,11 @@ export async function learnRun(
     if (!loaded.includes(slug)) continue;
     try {
       const change = await changeSkillAsAgent(
-        { db, pubsub: deps.pubsub, judge: judgeOf(deps) },
+        { db, pubsub: deps.pubsub, judge: judgeOf(deps), context: deps },
         ctx,
         slug,
         fix.body,
-        runTrust.trust,
+        runTrust,
       );
       out.skills.push({ slug, action: change.action });
     } catch {
@@ -894,7 +945,12 @@ async function conversationOf(db: Database, run: typeof agentRuns.$inferSelect) 
     )
     .orderBy(desc(messages.createdAt))
     .limit(LEARN_MESSAGES + 6);
-  const list = rows.reverse();
+  // An earlier answer with what was asked for by name (`asked-for.ts`) is no more to learn from than its own run.
+  const told = await tellOpened(
+    { db, orgId: run.orgId, agentId: run.agentId },
+    rows.map((m) => m.id),
+  );
+  const list = rows.filter((m) => !told.has(m.id)).reverse();
   const people = [...new Set(list.flatMap((m) => (m.authorUserId ? [m.authorUserId] : [])))];
   const team = [...new Set(list.flatMap((m) => (m.authorAgentId ? [m.authorAgentId] : [])))];
   const [names, handles] = await Promise.all([

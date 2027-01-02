@@ -91,21 +91,21 @@ export const RETIRED_FORK_MIGRATIONS = [
     tag: "0470_codex_account_models",
     hash: "ee9a9827eabb079a009d7a172aa8a78d868ec5b3ad533a8a25ce5bfaf64d6e99",
     createdAt: 1797480000000,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   // 0.0.1-beta.22: the same column as `0517`, a number upstream then gave to `run_foreign_key_indexes`.
   {
     tag: "0517_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798014406786,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   // 0.0.1-beta.23: the same column as `0517`, numbered `0526`, a number upstream then gave to `agent_mail` (desktop-v0.9.27).
   {
     tag: "0526_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798047395144,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   // 0.0.1-beta.24: the same column numbered `0540`, and the fork's default `0541`, numbers upstream then gave to
   // `machine_holds_restart` and `public_link_ended`.
@@ -113,39 +113,52 @@ export const RETIRED_FORK_MIGRATIONS = [
     tag: "0540_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798189396950,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   {
     tag: "0541_new_workspaces_ask_risky",
     hash: "42a3052cfc41c2dccc9ed5e71eb4c1fbb1bbfb09d6e9380f26c0d04fc2af6f64",
     createdAt: 1798189456950,
-    redoneBy: "0550_new_workspaces_ask_risky",
+    redoneBy: "0584_new_workspaces_ask_risky",
   },
   // 0.0.1-beta.25 and .26: `0544` and `0545`, numbers upstream then gave to `call_seat_dropped` and `connection_preset`.
   {
     tag: "0544_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798237135837,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   {
     tag: "0545_new_workspaces_ask_risky",
     hash: "42a3052cfc41c2dccc9ed5e71eb4c1fbb1bbfb09d6e9380f26c0d04fc2af6f64",
     createdAt: 1798237195837,
-    redoneBy: "0550_new_workspaces_ask_risky",
+    redoneBy: "0584_new_workspaces_ask_risky",
   },
   // 0.0.1-beta.27: `0548` and `0549`, numbers upstream then gave to `widget_words_by` (and the next one).
   {
     tag: "0548_codex_account_models",
     hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
     createdAt: 1798273440232,
-    redoneBy: "0549_codex_account_models",
+    redoneBy: "0583_codex_account_models",
   },
   {
     tag: "0549_new_workspaces_ask_risky",
     hash: "42a3052cfc41c2dccc9ed5e71eb4c1fbb1bbfb09d6e9380f26c0d04fc2af6f64",
     createdAt: 1798273500232,
-    redoneBy: "0550_new_workspaces_ask_risky",
+    redoneBy: "0584_new_workspaces_ask_risky",
+  },
+  // Renumbered again after upstream's `0582_right_hand_own_rights` (2027-01-01 sync): the same two migrations, `0549` and `0550`.
+  {
+    tag: "0549_codex_account_models",
+    hash: "238a9d000ed83d2095b93faffdcdd8dc033375106b3f546d61803af2c1bf743f",
+    createdAt: 1798295643168,
+    redoneBy: "0583_codex_account_models",
+  },
+  {
+    tag: "0550_new_workspaces_ask_risky",
+    hash: "42a3052cfc41c2dccc9ed5e71eb4c1fbb1bbfb09d6e9380f26c0d04fc2af6f64",
+    createdAt: 1798295703168,
+    redoneBy: "0584_new_workspaces_ask_risky",
   },
 ] as const;
 

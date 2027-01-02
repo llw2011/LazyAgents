@@ -4,8 +4,9 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useOpenAgentPanel } from "@/components/agent-panel-context";
 import { ProgramNotes } from "@/components/ai/ProgramWayOut";
-import { PlanHold, usePlanHold } from "@/components/ai/plan-hold";
+import { usePlanHold } from "@/components/ai/plan-hold";
 import { useConnectAi } from "@/components/connect-ai-context";
+import { PlanHold } from "@/components/HoldPlanButton";
 import { useOrg } from "@/components/org-context";
 import { useWhoThinks } from "@/components/who-thinks-context";
 import type { AiChoiceExtra } from "./AiChoice";
@@ -13,7 +14,7 @@ import { AiChoiceDialog } from "./AiChoiceDialog";
 
 /**
  * "Who thinks for Ada", the one dialog every place opens for one agent (its page, a DM's header, its profile card, a
- * failed run, Team): the account, the model and the effort. "Add AI" and signing an account in again take its place, and
+ * failed run, Team): the account, the model, the effort and the speed. "Add AI" and signing an account in again take its place, and
  * "More options" leads to the rest (`BrainDialog`).
  */
 export function WhoThinksDialog({

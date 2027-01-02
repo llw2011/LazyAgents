@@ -20,7 +20,6 @@ import {
   serviceAccountEmail,
 } from "@agenteschat/client/lib/plugins";
 import {
-  AffixInput,
   Alert,
   Button,
   Dialog,
@@ -38,6 +37,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import { CopyLine } from "@/components/CopyLine";
 import { FileField } from "@/components/FileField";
 import { FlowTitle } from "@/components/FlowTitle";
 import { useCopied } from "@/components/invite/copied";
@@ -758,7 +758,7 @@ function DeviceSignIn({
 /** A code to type, large, in the two halves it's read in (WhatsApp's on the phone, HeyGen's on its page). */
 function PairCode({ code, label }: { code: string; label: string }) {
   return (
-    <div className="plugin-pair" role="img" aria-label={`${label}: ${code}`}>
+    <div className="plugin-pair" role="img" aria-label={`${label}: ${code}`} data-private="">
       <span>{code.slice(0, 4)}</span>
       <span className="plugin-pair__dash" aria-hidden="true">
         –
@@ -785,34 +785,6 @@ function InviteLine({ email, agentName }: { email: string; agentName: string }) 
     >
       <CopyLine value={email} />
     </Field>
-  );
-}
-
-/**
- * A value to copy as it is: in the kit's one-line field, read only, Copy inside its end. A long address scrolls in the
- * field, whole, and is copied whole.
- */
-function CopyLine({ value }: { value: string }) {
-  const { t } = useTranslation();
-  const [copied, copy] = useCopied();
-  return (
-    <AffixInput
-      readOnly
-      value={value}
-      className="plugin-copy"
-      onFocus={(e) => e.currentTarget.select()}
-      action={
-        <Button size="sm" variant="ghost" onClick={() => copy("value", value)}>
-          <SwapLabel
-            icon="copy"
-            altIcon="check"
-            label={t("common.copy")}
-            alt={t("common.copied")}
-            showAlt={copied === "value"}
-          />
-        </Button>
-      }
-    />
   );
 }
 

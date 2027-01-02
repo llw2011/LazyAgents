@@ -42,7 +42,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Abrir al iniciar sesión** se activa solo después de la configuración.",
               "En una Mac, elige tu cuenta en **Iniciar sesión automáticamente como**, en **Configuración del Sistema\u00a0›\u00a0Usuarios y grupos**, para que la app se abra después de reiniciar. FileVault desactiva el inicio de sesión automático.",
               "En una Mac, activa **Iniciar automáticamente tras un corte de energía** en **Configuración del Sistema\u00a0›\u00a0Energía**.",
-              "Una Mac se mantiene despierta mientras el servidor funciona y **Accede desde tu teléfono y tu equipo** está activado. En Windows y Linux, desactiva la suspensión en la configuración de energía del sistema.",
+              "Una Mac se mantiene despierta mientras el servidor funciona y **Acceso desde otros dispositivos** está activado. En Windows y Linux, desactiva la suspensión en la configuración de energía del sistema.",
             ],
           },
         ],
@@ -67,7 +67,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "reach",
         heading: "Desde tu teléfono y tu equipo",
         blocks: [
-          "**Accede desde tu teléfono y tu equipo** pone LazyAgents en Tailscale, una red privada para tus dispositivos: tu teléfono y las personas que invites se unen a ella, y nadie más puede acceder a LazyAgents. Tailscale es gratis: https://tailscale.com/download. Si está desactivado, LazyAgents solo funciona en esta computadora.",
+          "**Acceso desde otros dispositivos** pone LazyAgents en Tailscale, una red privada para tus dispositivos: tu teléfono y las personas que invites se unen a ella, y nadie más puede acceder a LazyAgents. Tailscale es gratis: https://tailscale.com/download. Si está desactivado, LazyAgents solo funciona en esta computadora.",
           "Si esta computadora ya comparte otra cosa en el puerto 443 de Tailscale, LazyAgents usa el 8443, y su dirección termina en `:8443`.",
         ],
       },
@@ -75,7 +75,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "password",
         heading: "Iniciar sesión desde otros dispositivos",
         blocks: [
-          "El propietario empieza sin contraseña: la app inicia tu sesión en esta computadora. Para entrar desde un navegador en otra computadora, crea una en **Configuración\u00a0›\u00a0Tu cuenta**. Mientras no la tengas, **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora** te lo recuerda, y **Crear una contraseña** abre esa página. La app del teléfono se conecta escaneando el código QR de **En tu teléfono**, en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora**. Para eso, **Accede desde tu teléfono y tu equipo** tiene que estar activado.",
+          "El propietario empieza sin contraseña: la app inicia tu sesión en esta computadora. Para entrar desde un navegador en otra computadora, crea una en **Configuración\u00a0›\u00a0Tu cuenta**. Mientras no la tengas, **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora** te lo recuerda, y **Crear una contraseña** abre esa página. La app del teléfono se conecta escaneando el código QR de **En tu teléfono**, en **Configuración\u00a0›\u00a0Esta computadora\u00a0›\u00a0Servidor en esta computadora**. Para eso, **Acceso desde otros dispositivos** tiene que estar activado.",
           "Cuando el propietario borra su cuenta, en **Configuración\u00a0›\u00a0Tu cuenta**, desaparece para siempre 7 días después, y los espacios de trabajo en los que solo estaba él se van con ella. Hasta entonces, inicia sesión y pulsa **Restaurar cuenta** para recuperarla. Cuando ya no está, si no queda ninguna cuenta, la app abre la ventana de bienvenida para crear un nuevo propietario. Si otras personas todavía tienen cuenta, cada una inicia sesión con su propio correo.",
         ],
       },
@@ -412,7 +412,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "Uso, costos e historial de actividad",
             ],
           },
-          "Para usar el archivo, abre **Configuración › Importar y exportar** en el otro espacio de trabajo y suelta el .zip. Así llega todo menos la wiki y los archivos, que se quedan en el .zip. El archivo de la app del teléfono es un .json, sin la wiki ni los archivos.",
+          "Para usar el archivo, abre **Configuración › Importar y exportar** en el otro espacio de trabajo y suelta el .zip. Así llega todo menos la wiki y los archivos, que se quedan en el .zip.",
         ],
       },
     ],
@@ -485,7 +485,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Una vez, o siempre",
         blocks: [
           "Aprobar cubre una acción exacta, con sus valores. Si el agente cambia algo, vuelve a preguntar.",
-          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** está en el menú **⋯** de la solicitud, no en la tarjeta misma. Aparece solo mientras el agente esté en **Solo lo arriesgado**, también para merge y deploy, pero nunca en envíos de un buzón de correo (los decide su dueño), en solicitudes que el agente eligió hacerle a alguien, ni cuando algo de fuera inició la ejecución, como el webhook de una rutina. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Aplicaciones** en la página del agente, o a los ajustes de la rutina.",
+          "**Aprobar siempre** deja que el agente haga ese tipo de acción de ahora en adelante, con cualquier valor, sin preguntar. En la solicitud de una rutina, **Siempre en esta rutina** hace lo mismo solo para esa rutina. **Aprobar siempre** está en el menú **⋯** de la solicitud, no en la tarjeta misma. Aparece solo mientras el agente esté en **Solo lo arriesgado**, también para merge y deploy, pero nunca en envíos de un buzón de correo (los decide su dueño), en solicitudes que el agente eligió hacerle a alguien, ni cuando algo de fuera inició la ejecución, como el webhook de una rutina. **Siempre en esta rutina** no aparece para merge, deploy, rollback y similares. Para deshacerlo, ve a **Aplicaciones** en la página del agente, en **Hace sin preguntar**, o a los ajustes de la rutina.",
         ],
       },
       {
@@ -670,7 +670,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "Los nombres y roles de tus agentes, el comienzo de sus instrucciones y las herramientas que pueden usar",
               "Los elementos de memoria que compara",
               "La tarea de un agente y el comienzo de los resultados de sus herramientas",
-              "El objetivo de una misión y los comandos que un agente quiere ejecutar para ella",
+              "Los comandos que un agente quiere ejecutar",
               "Las herramientas que ofrece una app conectada",
               "La página o pantalla que usa un agente, capturas de pantalla incluidas",
             ],
@@ -925,7 +925,7 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Bandeja de entrada**: Todo lo que espera tu respuesta. Usa el filtro **Mejoras de los agentes** para ver qué cambió y por qué.",
               "**Inicio**: Tu día: lo que te espera y lo que hacen tus agentes",
               "**Aprobaciones**: Lo que los agentes te piden permitir",
-              "**Hilos**: Conversaciones que se ramifican, y misiones",
+              "**Hilos**: Los hilos que sigues o en los que te mencionaron",
               "**Tareas**: El trabajo del equipo, para personas y agentes",
               "**Wiki**: Lo que sabe el equipo, escrito para todos",
               "**Drive**: Archivos, informes y tablas",
@@ -977,7 +977,6 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Configuración\u00a0›\u00a0Notificaciones**: Lo que te llega como aviso aquí. La bandeja de entrada guarda todo.",
               "**Configuración\u00a0›\u00a0Apps de LazyAgents**: El mismo workspace en la computadora y en el teléfono, con tu cuenta.",
               "**Configuración\u00a0›\u00a0General**: Nombre, zona horaria y lo que todos los agentes saben del espacio de trabajo.",
-              "**Configuración\u00a0›\u00a0Mano derecha**: El asistente que arma el equipo con cada persona, en su DM.",
               "**Configuración\u00a0›\u00a0Miembros**: Quién está en el espacio de trabajo.",
               "**Configuración\u00a0›\u00a0Invitaciones**: Quién puede entrar y qué recibe.",
               "**Configuración\u00a0›\u00a0Roles**: Cada rol suma permisos, canales y agentes.",
@@ -1028,12 +1027,41 @@ export const helpEs: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "agents-email",
+        heading: "El correo de tus agentes",
+        blocks: [
+          "En agentes.chat Cloud, y en un servidor donde quien lo administra haya configurado esta función, cada agente tiene su propia dirección de correo. Está en la página del agente, en **Correo**, junto con los correos que llegaron, los que envió el agente y su spam.",
+          {
+            list: [
+              "**Preguntas de fuera**: el agente responde las sencillas por su cuenta. Cuando una respuesta usa algo de dentro del espacio de trabajo, una persona lee antes el correo completo, y solo sale con su aprobación. Esto vale también para un agente configurado en **No preguntar nunca**. Con **Preguntar siempre**, todos los correos esperan aprobación.",
+              "**Un agente privado** responde a personas de fuera solo en las conversaciones que empezó él. Los demás correos esperan sin respuesta en **Correo**, y una línea en la bandeja de entrada de quien decide por el agente lo indica, sin ningún aviso en su teléfono.",
+              "**Desactivarlo**: **Configuración del correo** en esa página, o **Configuración\u00a0›\u00a0Correo de los agentes** para varios agentes a la vez. Los correos enviados mientras está desactivado se rechazan, y el propio servicio de correo de quien escribe le avisa de que no se entregaron. Para seguir leyendo los correos sin que el agente responda a personas de fuera, deja el correo activado y cambia **Quién puede escribirle**.",
+              "**La dirección sigue siendo la misma** cuando el agente o el espacio de trabajo cambia de nombre. Solo un dominio propio les da direcciones nuevas a los agentes (**Configuración\u00a0›\u00a0Correo de los agentes**, para administradores), y las anteriores siguen recibiendo correos.",
+            ],
+          },
+        ],
+      },
+      {
         id: "delete-workspace",
         heading: "Eliminar un espacio de trabajo",
         blocks: [
           "Solo un propietario puede eliminar un espacio de trabajo: **Configuración\u00a0›\u00a0General**, en **Reiniciar o eliminar**. Pide el nombre del espacio de trabajo y una prueba de que eres tú, como un código enviado a tu correo.",
-          "Desde ese momento todos solo pueden leerlo, y sus agentes y rutinas se detienen. 7 días después se elimina para siempre: sus conversaciones, archivos, agentes y la memoria de ellos, con sus apps y buzones desconectados. Los archivos en tu propio almacenamiento se quedan ahí. Si tiene un plan de agentes.chat, el plan deja de renovarse y no se reembolsa nada.",
+          "Desde ese momento todos solo pueden leerlo, y sus agentes y rutinas se detienen. 7 días después se elimina para siempre: sus conversaciones, archivos, agentes y la memoria de ellos, con sus apps y buzones desconectados. Los archivos en tu propio almacenamiento se quedan ahí. Si tiene un plan de agentes.chat, eliminarlo no cancela el plan: se queda con quien lo paga y se renueva hasta que esa persona lo cancele. Solo un plan cuyo último pago no se concretó termina con el espacio de trabajo. No se reembolsa nada.",
           "Hasta ese día, cualquier propietario puede recuperarlo con **Restaurar espacio de trabajo**, en la parte de arriba de la app. Después no se puede deshacer. Para conservar sus agentes, [exporta el espacio de trabajo](/help/import#export) antes. La exportación no tiene conversaciones, ni páginas o archivos que solo ven algunas personas.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "Usar o cancelar un plan de agentes.chat",
+        blocks: [
+          {
+            list: [
+              "**Usar un plan que ya pagaste**: si se eliminó un espacio de trabajo tuyo que tenía plan, crea otro o abre uno que administres y que no tenga plan. Donde pide un plan, en la web, aparece lo que ya pagaste: elige **Usar aquí**. En ese momento no se cobra nada, y el plan conserva su fecha pagada y su renovación.",
+              "**Cancelar un plan**: quien lo paga abre la página de facturación en **Configuración\u00a0›\u00a0Plan y facturación** y cancela allí. El plan funciona hasta el final del periodo ya pagado.",
+              "**Ver tus pagos, o cancelar sin ningún espacio de trabajo**: abre https://billing.agentes.chat/refund, escribe el correo con el que pagaste y el código que se envía a él. La página muestra tus planes, también el de un espacio de trabajo eliminado, con **Cancelar la renovación** en cada uno que se renueva, y tus compras de los últimos 60 días.",
+              "**Reembolsos**: las compras son definitivas, salvo donde la ley del país en que vives da a los consumidores el derecho a desistir. La misma página dice de qué compra puedes desistir, hasta cuándo y qué cambia eso en tu plan.",
+            ],
+          },
         ],
       },
       {

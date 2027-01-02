@@ -209,7 +209,7 @@ describe("the page that connects the browser it opens in", () => {
     expect(heading()).toBe("Browser connected");
     expect(offered()).toBeUndefined();
     expect(link("Open the app")).toBe(
-      `agenteschat://desktop/signed-in?server=${encodeURIComponent(SERVER)}&org=${ORG_ID}&agent=${GUIDE}`,
+      `lazyagents://desktop/signed-in?server=${encodeURIComponent(SERVER)}&org=${ORG_ID}&agent=${GUIDE}`,
     );
   });
 
@@ -236,14 +236,14 @@ describe("the page that connects the browser it opens in", () => {
     const late = await open(path(invite({ until: Date.now() - 1000 })), false);
     expect(late.heading()).toBe("This request expired.");
     expect(offered()).toBeUndefined();
-    expect(link("Open the app")).toBe("agenteschat://desktop/signed-in");
+    expect(link("Open the app")).toBe("lazyagents://desktop/signed-in");
   });
 
   test("from the extension, signed out: the desktop app goes on with it, and signing in here comes back to it", async () => {
     const { heading } = await open("/?open=browser", false);
-    expect(heading()).toBe("Go on in the app");
+    expect(heading()).toBe("Continue in the app");
     expect(link("Open the app")).toBe(
-      `agenteschat://desktop/signed-in?server=${encodeURIComponent(SERVER)}&open=browser`,
+      `lazyagents://desktop/signed-in?server=${encodeURIComponent(SERVER)}&open=browser`,
     );
     expect(link("Sign in here")).toBe(`/login?${new URLSearchParams({ redirect: "/?open=browser" })}`);
   });

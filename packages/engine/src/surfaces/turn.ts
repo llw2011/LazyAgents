@@ -12,7 +12,9 @@ import { surfaceOfRun } from "./deliveries";
  * go out with options to tap (`surfaces/questions.ts`), so `ask_choices`, `start_poll` and `propose_event` run here.
  */
 
-const CARD_TOOLS = new Set([
+// LazyAgents: read at the first call, not at load. Without upstream's account-contacts, `blocks.ts` can be mid-load
+// when this module runs (blocks -> approvals -> tools/gateway -> here), and `SHOW_BLOCK_TOOL` isn't set yet.
+const cardTools = () => [
   SHOW_BLOCK_TOOL,
   "offer_connect_ai",
   "propose_agent",
@@ -29,10 +31,14 @@ const CARD_TOOLS = new Set([
   "offer_contact_us",
   "offer_install_skill",
   "propose_team",
-]);
+];
+let CARD_TOOLS: Set<string> | undefined;
 
 /** Whether the tool shows a card, which a surface can't. */
-export const surfaceRefuses = (tool: Pick<ToolDefinition, "name">) => CARD_TOOLS.has(tool.name);
+export const surfaceRefuses = (tool: Pick<ToolDefinition, "name">) => {
+  CARD_TOOLS ??= new Set(cardTools());
+  return CARD_TOOLS.has(tool.name);
+};
 
 /** Card tools that, on the surface turn itself, send a page of ours with the reply instead (`surfaceConnectView`). */
 const PAGE_TOOLS = new Set(["offer_connect_ai", "offer_connect_app"]);

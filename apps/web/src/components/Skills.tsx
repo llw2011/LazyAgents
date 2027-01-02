@@ -11,16 +11,15 @@ import {
 } from "@agenteschat/client/lib/files";
 import { formatPercent } from "@agenteschat/client/lib/format";
 import { can } from "@agenteschat/client/lib/permissions";
+import { teamSkillsLocked } from "@agenteschat/client/lib/right-hand";
 import {
   githubRepoLink,
+  githubSkillLink,
   hiddenRepoOf,
   hiddenRepoText,
   pickableCount,
   pickSkills,
-  type SkillPendingView,
-  type SkillText,
   searchRepos,
-  skillPendingViews,
   skillPickOf,
   skillViaText,
   skippedSkillText,
@@ -30,13 +29,10 @@ import {
   Button,
   Checkbox,
   CheckboxPill,
-  Chip,
   Dialog,
   DialogBody,
   DialogFooter,
   DialogSearchList,
-  Diff,
-  diffLines,
   Field,
   Icon,
   InfoHint,
@@ -241,7 +237,8 @@ export function InstallSkillDialog({
   const connections = useConnections(org.id, open && connected);
   const dir = useDirectory(org.id);
   // Only a live agent the server would turn it on for: not one archived or gone since its card.
-  const forName = forAgentId ? dir.agentById.get(forAgentId)?.name : undefined;
+  const cardAgent = forAgentId ? dir.agentById.get(forAgentId) : undefined;
+  const forName = personal || !teamSkillsLocked(cardAgent) ? cardAgent?.name : undefined;
   /** "Fica ligada para Ada": on by default, shown (and sent) only while the link is the card's own. */
   const [turnOn, setTurnOn] = useState(true);
   /** A .zip on its way: the share of it sent, from the moment it's read for sending until the server answers. */
@@ -293,7 +290,6 @@ export function InstallSkillDialog({
   const [flow, setFlow] = useState<FlowState | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const github = catalog.data?.connectors.find((c) => c.id === "github");
-  const githubOk = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+/.test(url.trim());
   const writeOk = form.name.trim() && form.description.trim() && form.body.trim();
   const done = (skill: unknown) => {
     const s = skill as SkillDetail;
@@ -412,15 +408,18 @@ export function InstallSkillDialog({
     setError(null);
     const onError = (e: Error) => setError(errorText(t, e));
     if (tab === "github") {
-      if (!githubOk) return setError(t("skills.githubInvalid"));
-      if (!choices || zipSent !== null) return read(url.trim());
+      // With its `https://` or without, alone or in a sentence: the field then shows the link that is read.
+      const link = githubSkillLink(url);
+      if (!link) return setError(t("skills.githubInvalid"));
+      setUrl(link);
+      if (!choices || zipSent !== null) return read(link);
       if (picked.size === 0) return setError(t("skills.pickMissing"));
       action.mutate(
         {
           type: "importPicked",
-          url: url.trim(),
+          url: link,
           paths: choices.map((c) => c.path).filter((p) => picked.has(p)),
-          forAgentId: sendFor(url),
+          forAgentId: sendFor(link),
           ...mine,
         },
         { onSuccess: installedPicked, onError },
@@ -843,90 +842,5 @@ function ConnectedRepos({ onPick, onBack }: { onPick: (fullName: string) => void
         <Button onClick={onBack}>{t("common.back")}</Button>
       </DialogFooter>
     </>
-  );
-}
-
-/** A line diff of two texts: what it is for (when it changed) over its SKILL.md; one line when nothing differs. */
-export function TextDiff({ before, after }: { before: SkillText; after: SkillText }) {
-  const { t } = useTranslation();
-  const labels = { addedLabel: t("proposals.added"), removedLabel: t("proposals.removed") };
-  const description = before.description !== after.description;
-  if (!description && before.body === after.body) return <p className="small muted">{t("skills.diff.same")}</p>;
-  return (
-    <>
-      {description && (
-        <Diff
-          {...labels}
-          aria-label={t("skills.description")}
-          lines={diffLines([before.description], [after.description])}
-        />
-      )}
-      {before.body !== after.body && (
-        <Diff
-          {...labels}
-          code
-          aria-label={t("skills.body")}
-          lines={diffLines(before.body.split("\n"), after.body.split("\n"))}
-        />
-      )}
-    </>
-  );
-}
-
-/**
- * What the waiting update changes: the ways to read it (`skillPendingViews`) as tabs, then each file that runs, new
- * or changed, with its diff (or why it isn't shown).
- */
-export function PendingDiff({ skill: s }: { skill: SkillDetail }) {
-  const { t } = useTranslation();
-  const views = skillPendingViews(s);
-  const [tab, setTab] = useState<SkillPendingView["id"]>(views[0]?.id ?? "link");
-  if (!s.pending) return <p className="small muted">{t("skills.diff.unavailable")}</p>;
-  const labels = { addedLabel: t("proposals.added"), removedLabel: t("proposals.removed") };
-  return (
-    <div className="skill-diff">
-      {views.length > 1 ? (
-        <Tabs
-          variant="segmented"
-          value={tab}
-          onValueChange={setTab}
-          label={t("skills.diff.label")}
-          items={views.map((v) => ({ value: v.id, label: t(`skills.diff.${v.id}`) }))}
-        >
-          {views.map((v) => (
-            <TabPanel key={v.id} value={v.id}>
-              <TextDiff before={v.before} after={v.after} />
-            </TabPanel>
-          ))}
-        </Tabs>
-      ) : (
-        views[0] && <TextDiff before={views[0].before} after={views[0].after} />
-      )}
-      {s.pending.files.length > 0 && (
-        <>
-          <h4 className="ac-eyebrow">{t("skills.diff.files")}</h4>
-          {s.pending.files.map((f) => (
-            <div key={f.path} className="skill-diff__file">
-              <span className="skill-file">
-                <code>{f.path}</code>
-                <Chip icon="code">
-                  {t(f.before === null && !f.large ? "skills.diff.newFile" : "skills.diff.changedFile")}
-                </Chip>
-              </span>
-              {f.large || f.after === null ? (
-                <p className="small muted">{t("skills.diff.large")}</p>
-              ) : (
-                <Diff
-                  {...labels}
-                  code
-                  aria-label={f.path}
-                  lines={diffLines(f.before?.split("\n") ?? [], f.after.split("\n"))}
-                />
-              )}
-            </div>
-          ))}
-        </>
-      )}
-    </div>
   );
 }

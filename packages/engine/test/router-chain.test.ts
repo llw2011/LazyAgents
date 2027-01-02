@@ -2,7 +2,9 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type MachineReplies, type MachineRequest, type RealtimeEvent, ROUTE_PROTOCOL } from "@agenteschat/adapters";
 import { eq, schema } from "@agenteschat/db";
 import {
+  addChannelMember,
   createAgent,
+  createChannel,
   createCredential,
   createJobHandlers,
   drainOutbox,
@@ -12,6 +14,7 @@ import {
   type MachineCaller,
   MachineRequestError,
   type MachineStatus,
+  openDm,
   postPersonMessage,
   receiptsFor,
   smallModelFor,
@@ -200,7 +203,7 @@ describe("the author's own plan", () => {
     expect(await decisionOf(m.id)).toMatchObject({ strategy: "rule:default", selectedAgentIds: [f.agent.id] });
   });
 
-  test("a coding plan's key, a runner too old for routes, the Cloud: no call", async () => {
+  test("a coding plan's key, a runner too old for routes: no call", async () => {
     const { hub, accountId, handlers } = await plansOnly();
     await f.db.update(schema.machineAccounts).set({ provider: "zai" }).where(eq(schema.machineAccounts.id, accountId));
     await post(f.owner.id, "alguém viu o relatório?");
@@ -212,13 +215,6 @@ describe("the author's own plan", () => {
     await post(f.owner.id, "alguém viu o relatório?");
     await drain(old.handlers);
     expect(old.hub.calls).toHaveLength(0);
-    await f.close();
-
-    const cloud = await plansOnly(fakeHub(), "https://app.agentes.chat");
-    const m = await post(f.owner.id, "alguém viu o relatório?");
-    await drain(cloud.handlers);
-    expect(cloud.hub.calls).toHaveLength(0);
-    expect(await decisionOf(m.id)).toMatchObject({ strategy: "rule:default", error: null });
   });
 
   test("a computer that won't route, on Windows or with Claude Code switched off: no call, no 'picking'", async () => {
@@ -324,6 +320,49 @@ describe("the author's own plan", () => {
       expect(await decisionOf(m.id)).toMatchObject({ strategy: "rule:reply", selectedAgentIds: [f.agent.id] });
     }
   });
+
+  for (const busy of ["a reply in its DM", "a background task"])
+    test(`a mention and a reply in a private channel start a run while the agent is on ${busy}`, async () => {
+      const { bruna, handlers } = await plansOnly();
+      const secret = await createChannel(f.db, f.owner.id, f.org.id, { name: "vendas", visibility: "private" });
+      await addChannelMember(f.db, f.owner.id, f.org.id, secret.id, { userId: bruna.id });
+      await addChannelMember(f.db, f.owner.id, f.org.id, secret.id, { agentId: f.agent.id });
+      const dm = await openDm(f.db, f.owner.id, f.org.id, { agentId: f.agent.id });
+      const ask = await insertMessage(f.db, {
+        orgId: f.org.id,
+        channelId: dm.id,
+        author: { type: "person", userId: f.owner.id },
+        body: "posta o relatório em vendas",
+      });
+      await f.db.insert(schema.agentRuns).values({
+        orgId: f.org.id,
+        agentId: f.agent.id,
+        channelId: dm.id,
+        threadRootId: ask.id,
+        triggerMessageId: ask.id,
+        trigger: "dm",
+        hop: 1,
+        status: "running",
+        background: busy === "a background task",
+      });
+      const report = await insertMessage(f.db, {
+        orgId: f.org.id,
+        channelId: secret.id,
+        author: { type: "agent", agentId: f.agent.id, runId: null, hop: 1, stretchId: null },
+        body: "Relatório da semana publicado.",
+      });
+      for (const extra of [{ body: "@dev falta abril" }, { replyTo: report.id }, { threadId: report.id }]) {
+        const m = await postPersonMessage({ db: f.db, pubsub: f.pubsub }, bruna.id, f.org.id, secret.id, {
+          body: "falta o gráfico de abril",
+          ...extra,
+        });
+        await drainOutbox(f.db, handlers);
+        const started = await f.db.select().from(schema.agentRuns).where(eq(schema.agentRuns.triggerMessageId, m.id));
+        expect(started.map((r) => [r.agentId, r.channelId])).toEqual([[f.agent.id, secret.id]]);
+        // Ends it alone: the work in the DM goes on.
+        await f.db.update(schema.agentRuns).set({ status: "done" }).where(eq(schema.agentRuns.triggerMessageId, m.id));
+      }
+    });
 
   test("in a thread too: a reply to one agent's message goes to that agent, whoever spoke last", async () => {
     const { hub, handlers } = await plansOnly();

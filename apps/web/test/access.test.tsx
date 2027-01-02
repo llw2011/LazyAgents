@@ -12,11 +12,11 @@ import {
   levelOf,
   levelsOf,
   resourcesOf,
+  toolLabel,
   toolsAt,
 } from "@agenteschat/client/lib/access-levels";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import type { TFunction } from "i18next";
-import { toolLabel } from "@/components/AccessLevels";
 import { createI18n } from "@/i18n";
 import { ADA_ID, ATLAS_ID, createFakeApi, type FakeState, ORG_ID, seedState } from "./fake-api";
 import { fakeAccessTree } from "./fakes/access";
@@ -382,11 +382,11 @@ describe("Configurações → Agentes e acesso: the agents, each with the apps i
     const row = () =>
       dialog().getByRole("radiogroup", { name: "Nível em Rodar código", hidden: true }).closest("li")?.textContent;
     await openAgent(/^Ada/);
-    expect(row()).toContain("age só pelas ferramentas do agentes.chat");
+    expect(row()).toContain("age só pelas ferramentas do LazyAgents");
     await click(dialog().getByRole("button", { name: "Fechar" }));
     await settle(4);
     await openAgent(/^Atlas/);
-    expect(row()).not.toContain("ferramentas do agentes.chat");
+    expect(row()).not.toContain("ferramentas do LazyAgents");
   });
 
   test("no app in the workspace yet: the agent opens on the way to one, its built-in tools at hand", async () => {

@@ -12,7 +12,6 @@ import { askNewWorkspace, offersNewWorkspaceHere } from "@/lib/new-workspace";
 import { openOrgs } from "@/lib/org-choice";
 import {
   ALLOW_HTTP,
-  serverUrl,
   signedInServers,
   usePlace,
   usePlaceAccounts,
@@ -22,6 +21,7 @@ import {
 import { serverOf } from "@/lib/server-choice";
 import { useOrg, useOrgMaybe } from "@/providers/org";
 import {
+  GROUPED_ROW,
   GroupedFooter,
   GroupedHeader,
   GroupedList,
@@ -30,6 +30,7 @@ import {
   Locked,
   PersonAvatar,
   SheetScreen,
+  SheetTitle,
   useToast,
 } from "@/ui";
 import { AuthField } from "@/ui/auth/AuthField";
@@ -37,7 +38,6 @@ import { AuthScaffold } from "@/ui/auth/AuthScaffold";
 import { Button } from "@/ui/Button";
 import { router } from "@/ui/navigation";
 import { Text } from "@/ui/Text";
-import { SheetHeader } from "../new/parts";
 import { OrgAvatar } from "../shared/OrgAvatar";
 import { goBack, PushedHeader } from "../shared/parts";
 import { usePersonPhoto } from "../shared/photo";
@@ -151,7 +151,7 @@ export function useOpenWorkspaceRow() {
 export function WorkspaceMark({
   org,
   group,
-  size = 30,
+  size = GROUPED_ROW.lead,
 }: {
   org: Pick<OrgSummary, "mode" | "role" | "logo" | "accent">;
   /** The group it is listed in, which may be another server's or account's: the place the app is on by default. */
@@ -284,9 +284,7 @@ export function AddWorkspacePage() {
   const me = useMe().data;
   return (
     <SheetScreen fit>
-      {/* The sheets' bar: × closes it (over the list in Você, or with the workspaces' sheet already gone), the title
-          centered. */}
-      <SheetHeader title={t("mobile.me.addWorkspace")} />
+      <SheetTitle title={t("mobile.me.addWorkspace")} />
       <GroupedList>
         {offersNewWorkspaceHere(server, me) ? (
           <GroupedRow

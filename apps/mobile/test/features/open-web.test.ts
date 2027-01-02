@@ -31,6 +31,7 @@ const ON_THE_WEB: Record<string, string> = {
   "src/features/links/open-web.ts": "the way itself: what has no screen here",
   "app/(app)/(main)/link.tsx": "a link the app was opened with and has no screen for",
   "src/features/me/AccountPage.tsx": "changing the email without the code sent to the old one",
+  "src/features/me/TwoStepPage.tsx": "signing in again, where neither a password nor an email can prove it's them",
   "src/features/me/open-help.ts": "the install guide this server serves",
   "src/features/right-hand/SettingsScreen.tsx": "the install guide this server serves",
   "src/features/settings/ComputersScreen.tsx": "the install guide this server serves",

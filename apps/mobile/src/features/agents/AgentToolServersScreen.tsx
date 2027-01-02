@@ -10,14 +10,19 @@ import {
   ownMcpToolsLine,
 } from "@agenteschat/client/lib/computer";
 import { errorText } from "@agenteschat/client/lib/errors";
+import { isRightHand } from "@agenteschat/client/lib/right-hand";
+import { AGENT_PAGE, toolServersOn } from "@agenteschat/i18n/agent-page";
 import { useTranslation } from "react-i18next";
 import { EmptyState, GroupedFooter, GroupedHeader, GroupedList, GroupedRow, SkeletonList, useToast } from "@/ui";
 import { router } from "@/ui/navigation";
+import { RightHandServersScreen } from "../right-hand/ToolServers";
 import { Gap, SettingsPage } from "../settings/parts";
+import { LoadFailed } from "../shared/FirstUse";
 import { useDirectory, useOrgId } from "../shared/hooks";
 import { pickOne } from "../shared/PickerSheet";
 import { errorHaptic } from "../shared/parts";
 import { vaultHref } from "../vault/logic";
+import { AgentMissing } from "./AgentMissing";
 
 type Change = { on?: boolean; keys?: string[]; hidden?: string[] };
 
@@ -31,6 +36,16 @@ export const openAgentTools = (agentId: string, server?: string) =>
  * row to add another. On an older program there, every server or none.
  */
 export function AgentToolServersScreen({ agentId, server }: { agentId: string; server?: string }) {
+  const agent = useDirectory().agentById.get(agentId);
+  // The right hand's are each person's own.
+  return agent && isRightHand(agent) ? (
+    <RightHandServersScreen name={agent.name} />
+  ) : (
+    <OwnServersScreen agentId={agentId} {...(server ? { server } : {})} />
+  );
+}
+
+function OwnServersScreen({ agentId, server }: { agentId: string; server?: string }) {
   const { t } = useTranslation();
   const toast = useToast();
   const orgId = useOrgId();
@@ -43,10 +58,14 @@ export function AgentToolServersScreen({ agentId, server }: { agentId: string; s
   if (!agent || !value || target?.kind !== "machine") {
     return (
       <SettingsPage title={t("agentPage.toolServers.add")}>
-        {pc.isLoading || dir.loading ? (
+        {!agent ? (
+          <AgentMissing />
+        ) : pc.isLoading ? (
           <SkeletonList rows={3} />
+        ) : pc.isError && !pc.data ? (
+          <LoadFailed error={pc.error} onRetry={() => void pc.refetch()} />
         ) : (
-          <EmptyState icon="plug" title={t("mobile.agentEdit.missing")} />
+          <EmptyState icon="plug" title={t("common.gone")} />
         )}
       </SettingsPage>
     );
@@ -57,7 +76,7 @@ export function AgentToolServersScreen({ agentId, server }: { agentId: string; s
     errorHaptic();
     toast({ title: errorText(t, err), icon: "x" });
   };
-  if (!value.servers) {
+  if (!value.servers || AGENT_PAGE.everyToolServer.shows({ toolServers: toolServersOn(pc.data) })) {
     return (
       <SettingsPage title={title}>
         <Gap />
@@ -65,7 +84,6 @@ export function AgentToolServersScreen({ agentId, server }: { agentId: string; s
           <GroupedRow
             icon="plug"
             label={t("agentPage.computer.ownMcp.title")}
-            labelLines={2}
             hint={{
               name: t("common.about", { label: t("agentPage.computer.ownMcp.title") }),
               text: t("agentPage.computer.ownMcp.hint", { machine, name: agent.name }),
@@ -137,13 +155,10 @@ export function AgentToolServersScreen({ agentId, server }: { agentId: string; s
                 })}
           />
         ))}
-        {used.length === 0 ? (
-          <GroupedRow faint label={t("agentPage.toolServers.none", { name: agent.name })} labelLines={2} />
-        ) : null}
+        {used.length === 0 ? <GroupedRow faint label={t("agentPage.toolServers.none", { name: agent.name })} /> : null}
         {addable.length > 0 ? (
           <GroupedRow
             icon="plus"
-            accent
             label={t("agentPage.toolServers.add")}
             disabled={set.isPending}
             onPress={() =>
@@ -194,7 +209,6 @@ function ServerDetail({
           ) : (
             <GroupedRow
               icon="lock"
-              accent
               label={t("agentPage.toolServers.openVault")}
               onPress={() => router.push(vaultHref.list as never)}
             />
@@ -219,7 +233,6 @@ function ServerDetail({
               <GroupedRow
                 key={tool}
                 label={tool}
-                labelLines={2}
                 toggle={on}
                 // Hiding is open to whoever manages the agent; showing one again only to the computer's owner.
                 disabled={pending || (!on && !value.canAdd)}
@@ -260,7 +273,6 @@ function ServerDetail({
             {choices.length > 0 ? (
               <GroupedRow
                 icon="plus"
-                accent
                 label={t("agentPage.computer.ownMcp.keys.add")}
                 disabled={pending}
                 onPress={() =>

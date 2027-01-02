@@ -49,6 +49,7 @@ import {
 } from "./fake-api";
 import { type FakeApps, SERVER_URL } from "./fakes/apps";
 import { renderApp, screen, settle } from "./render";
+import { told } from "./told";
 
 afterEach(() => cleanup());
 
@@ -330,8 +331,8 @@ describe("Configurações › Apps de IA (ADR 0119)", () => {
       "https://chatgpt.com/plugins",
     );
     const chatgpt = screen().getByRole("dialog").textContent ?? "";
-    expect(chatgpt).toContain("Clique em + e depois em Add custom MCP server.");
-    expect(chatgpt).toContain("Marque “I understand and want to continue” e clique em Create as a plugin.");
+    expect(chatgpt).toContain("Aperte + e depois Add custom MCP server.");
+    expect(chatgpt).toContain("Marque “I understand and want to continue” e aperte Create as a plugin.");
     expect(chatgpt).not.toContain("Ainda não testamos");
     await click(dialog().getByRole("button", { name: "Voltar para os apps" }));
 
@@ -373,7 +374,7 @@ describe("Configurações › Apps de IA (ADR 0119)", () => {
       "Visual Studio": SIGN_IN,
       Continue: TOKEN,
       "Copilot CLI": FIRST,
-      "Outro app": "Ele abre esta página para você entrar.",
+      "Outro app": "Ele abre uma página para você entrar.",
     };
     const names = [...document.querySelectorAll(".apps-client__name")].map((n) => n.textContent ?? "");
     expect(names).toEqual(Object.keys(auth));
@@ -470,6 +471,8 @@ describe("Configurações › Apps de IA (ADR 0119)", () => {
     });
     await settle(4);
     expect(screen().getByRole("dialog").textContent).toContain("agp_FAKEFAKE");
+    // Whoever has it reads this workspace as this person: no agent asked about this page is given it.
+    expect(told()).not.toContain("agp_");
     expect(screen().getByRole("dialog").textContent).toContain("Fechar sem copiar? O token não aparece de novo");
     expect(dialog().getByRole("button", { name: "Fechar sem copiar" })).toBeTruthy();
     await click(dialog().getByRole("button", { name: "Copiar token" }));

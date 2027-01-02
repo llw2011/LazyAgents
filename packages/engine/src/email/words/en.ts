@@ -31,7 +31,7 @@ export const atHost = (lead: string, word: string, host: string): Text =>
   host.length > 36 ? [`${lead} ${word} `, { nobr: `${host}.` }] : [`${lead} `, { nobr: `${word} ${host}.` }];
 
 export const en = {
-  /** Who sent it: agentes.chat, or a self-hosted server named by its host. */
+  /** Who sent it: LazyAgents, or a self-hosted server named by its host. */
   sentBy: (host: string | null): Text =>
     host ? atHost("Sent by the LazyAgents server", "at", host) : "Sent by LazyAgents.",
   fallback: "Button not working? Copy this address into your browser:",
@@ -114,6 +114,24 @@ export const en = {
     next: "If you expect them, send a new invitation.",
     button: "Send a new invitation",
     why: (org: string) => `You got this email because you created this invitation, or manage the members of ${org}.`,
+    /** It opened, with no room for them: the workspace has no seat, or the link took all its people. */
+    full: {
+      seats: {
+        headline: "Someone is waiting for a seat",
+        body: (email: string): Text => [
+          { b: email },
+          " opened their invitation to your workspace, and there's no seat left.",
+        ],
+        next: "Whoever runs the workspace can add a seat, and then the same link works.",
+      },
+      link: {
+        headline: "An invitation link has reached its limit",
+        body: (_email: string): Text =>
+          "Someone opened an invitation link to your workspace, and it already let in all the people it may.",
+        next: "Raise its limit and the same link works again.",
+      },
+      button: "Open invitations",
+    },
     personal: {
       body: (email: string): Text =>
         email
@@ -151,9 +169,9 @@ export const en = {
     subject: "We got your Partner Program application",
     preheader: "We'll let you know when the first cohort opens.",
     headline: "We got your application",
-    body: "You're on the waiting list for the agentes.chat Partner Program. The first cohort isn't open yet and has no date.",
+    body: "You're on the waiting list for the LazyAgents Partner Program. The first cohort isn't open yet and has no date.",
     next: "We'll look at your profile. When the first cohort opens, we'll let you know at this address and on WhatsApp.",
-    why: "You got this email because this address was entered in an application to the agentes.chat Partner Program. If it wasn't you, ignore this email.",
+    why: "You got this email because this address was entered in an application to the LazyAgents Partner Program. If it wasn't you, ignore this email.",
   },
   earlyAccess: {
     subject: "Your invitation to LazyAgents is here",
@@ -174,23 +192,23 @@ export const en = {
   },
   budget: {
     subject: {
-      warning: "An agent passed 80% of its monthly budget",
+      warning: "An agent passed 80% of their monthly budget",
       exhausted: "An agent stopped: monthly budget reached",
     },
     preheader: {
-      warning: "At 100% it stops until the month turns or the limit goes up.",
-      exhausted: "It won't answer until the month turns or the limit goes up.",
+      warning: "At 100% they stop until the month turns or the limit goes up.",
+      exhausted: "They won't answer until the month turns or the limit goes up.",
     },
-    headline: { warning: "An agent passed 80% of its budget", exhausted: "An agent reached its budget" },
+    headline: { warning: "An agent passed 80% of their budget", exhausted: "An agent reached their budget" },
     used: (pct: string, org: string) => `Used ${pct} of this month's budget · ${org}`,
-    warning: "At 100% it stops and says so in the channel. An admin can change the limit on the agent's page.",
-    exhausted: "It won't answer until the month turns, or until an admin raises the limit.",
+    warning: "At 100% they stop and say so in the channel. An admin can change the limit on the agent's page.",
+    exhausted: "They won't answer until the month turns, or until an admin raises the limit.",
     button: "See the budget",
     why: (org: string) => `You got this email because you own this agent, or are an admin of ${org}.`,
     /** A personal workspace's (ADR 0159): one person and their own agents, no admin to ask. */
     personal: {
-      warning: "At 100% it stops and tells you. You can change the limit on the agent's page.",
-      exhausted: "It won't answer until the month turns, or until you raise the limit on the agent's page.",
+      warning: "At 100% they stop and tell you. You can change the limit on the agent's page.",
+      exhausted: "They won't answer until the month turns, or until you raise the limit on the agent's page.",
       why: () => "You got this email because this agent is one of yours.",
     },
   },
@@ -244,7 +262,7 @@ export const en = {
     headline: "Your agents' computer is ready",
     /** The picture's alt text: the computer, with the agents around it. */
     computer: "Your agents' computer",
-    body: (org: string): Text => [{ b: org }, "'s computer is on and set up, with a user of its own for each agent."],
+    body: (org: string): Text => [{ b: org }, "'s computer is on and set up, with a separate user for each agent."],
     next: "Next steps",
     steps: {
       ai: [
@@ -252,14 +270,14 @@ export const en = {
         "Sign in with your Claude or ChatGPT plan, another AI's coding plan, or an API key. Your agents think with it.",
       ] as Step,
       task: ["Give a first task.", "In #general, call an agent with @ and say what you need."] as Step,
-      watch: ["Watch them work.", "On an agent's page, press Open to see its computer live."] as Step,
-      create: ["Create an agent.", "It works on this computer from the start."] as Step,
+      watch: ["Watch them work.", "On an agent's page, press Open to see their computer live."] as Step,
+      create: ["Create an agent.", "They work on this computer from the start."] as Step,
     },
     button: { ai: "Connect an AI", task: "Give a first task", create: "Create an agent" },
     why: (org: string) => `You got this email because you own ${org} on LazyAgents.`,
     /** A personal workspace's (ADR 0159): the person's computer for their agents, who they talk to directly. */
     personal: {
-      body: (): Text => "Your agents' computer is on and set up, with a user of its own for each agent.",
+      body: (): Text => "Your agents' computer is on and set up, with a separate user for each agent.",
       steps: {
         task: ["Give a first task.", "Open a conversation with one of your agents and say what you need."] as Step,
       },
@@ -388,6 +406,93 @@ export const en = {
       "It works for 10 minutes. If it wasn't you, don't share it and tell the people who run this server." as Text,
     why: "You got this email because someone asked to sign in to your LazyAgents account with a code.",
   },
+  /** Two-step sign-in (ADR 0352): what changed (`two_step`), and the code of who lost the app (`two_step_code`). */
+  twoStep: {
+    preheader: "If it wasn't you, check your account now.",
+    on: {
+      subject: "Two-step sign-in is on",
+      body: (email: string): Text => [
+        "The account ",
+        { b: email },
+        " now asks for a code from your authenticator app when you sign in.",
+      ],
+    },
+    off: {
+      subject: "Two-step sign-in is off",
+      body: (email: string): Text => [
+        "The account ",
+        { b: email },
+        " no longer asks for a second code when you sign in.",
+      ],
+    },
+    codes: {
+      subject: "You have new recovery codes",
+      body: (email: string): Text => [
+        "New recovery codes were made for the account ",
+        { b: email },
+        ". The old ones no longer work.",
+      ],
+    },
+    recovery: {
+      subject: "A recovery code was used to sign in",
+      body: (email: string, left: number): Text => [
+        "Someone signed in to the account ",
+        { b: email },
+        ` with a recovery code. Codes left: ${left}.`,
+      ],
+    },
+    ending: {
+      subject: "Two-step sign-in will turn off",
+      body: (email: string, day: string): Text => [
+        "Someone who can open this mailbox said they lost the authenticator app and the recovery codes of the account ",
+        { b: email },
+        ". Two-step sign-in turns off on ",
+        { nobr: `${day}.` },
+      ],
+      keep: "Wasn't you, or found the app? Open Your account before that day and press Keep it on. If it wasn't you, change your password too." as Text,
+    },
+    locked: {
+      subject: "Wrong codes locked your second step",
+      body: (email: string): Text => [
+        "Someone passed the first step of the sign-in to the account ",
+        { b: email },
+        " and then typed 10 wrong codes. They didn't get in. For 15 minutes no code works, not even a right one.",
+      ],
+      notYou:
+        "Wasn't you? Someone may know your password. Set a new one: if you're signed out, press Forgot my password on the sign-in page." as Text,
+      why: "You got this email because of wrong codes at the second step of your LazyAgents account.",
+    },
+    provider: {
+      subject: (provider: string) => `${provider} can now sign in to your account`,
+      body: (email: string, provider: string): Text => [
+        "The account ",
+        { b: email },
+        ` can now be opened with ${provider}, which has its own second step. It won't ask for the code from your app.`,
+      ],
+      notYou: (provider: string): Text => `Wasn't you? Unlink ${provider} in Your account and change your password.`,
+    },
+    code: {
+      subject: (code: string) => `${code} is your code to turn off two-step sign-in`,
+      preheader: "Type it on the sign-in page. It works for 10 minutes.",
+      headline: "Lost your app and recovery codes?",
+      body: (email: string): Text => [
+        "Type this code on the sign-in page to turn off two-step sign-in for the account ",
+        { b: email },
+        ". It turns off 7 days later.",
+      ],
+      why: "You got this email because someone signing in to your LazyAgents account said they lost the authenticator app.",
+    },
+    codeOn: {
+      subject: (code: string) => `${code} is your code to set up two-step sign-in`,
+      preheader: "Type it in LazyAgents. It works for 10 minutes.",
+      headline: "Set up two-step sign-in",
+      body: (email: string): Text => ["Type this code to set up two-step sign-in for the account ", { b: email }, "."],
+      why: "You got this email because your account asked to set up two-step sign-in on LazyAgents.",
+    },
+    notYou: "Wasn't you? Change your password and check two-step sign-in in Your account." as Text,
+    button: "Open Your account",
+    why: "You got this email because two-step sign-in changed on your LazyAgents account.",
+  },
   emailChange: {
     code: {
       subject: (code: string) => `${code} is your code to change your email`,
@@ -409,7 +514,7 @@ export const en = {
       body: "One step left: confirm that this address is yours. Your account signs in with it from then on.",
       button: "Confirm new email",
       small: "The link works for an hour. If it wasn't you, ignore this email.",
-      why: "You got this email because someone asked to use this address for an LazyAgents account.",
+      why: "You got this email because someone asked to use this address for a LazyAgents account.",
     },
     changed: {
       subject: "Your LazyAgents email changed",
@@ -424,7 +529,7 @@ export const en = {
       ],
       notYou: "Wasn't you? Press the button within 7 days." as Text,
       button: "This wasn't me",
-      why: "You got this email because this address was the email of an LazyAgents account.",
+      why: "You got this email because this address was the email of a LazyAgents account.",
     },
   },
   deleting: {
@@ -436,6 +541,12 @@ export const en = {
       " deleted the workspace ",
       { b: org },
       `. It's read-only now and goes for good on ${day} at ${time}.`,
+    ],
+    /** To whoever pays for its plan. `a`: the title of the billing service's page it opens. */
+    plan: (url: string): Text => [
+      "The plan you pay for stays yours and goes on renewing, unless you've canceled it or its last payment failed. Use it in another workspace, or cancel the renewal at ",
+      { a: "Your payments", url },
+      ".",
     ],
     button: "Restore the workspace",
     member: "If it's a mistake, ask an owner to restore it." as Text,
@@ -572,7 +683,7 @@ export const en = {
       { b: by },
       " let more people talk to ",
       { b: agent },
-      `. Their conversations with it use your ${plan} plan and its limits.`,
+      `. Those conversations use your ${plan} plan and its limits.`,
     ],
     was: "Before",
     now: "Now",
@@ -581,21 +692,21 @@ export const en = {
     you: "You",
     button: "See who can talk",
     why: (org: string) =>
-      `You got this email because an agent of yours in ${org} thinks with your plan and someone else changed who can talk to it.`,
+      `You got this email because an agent of yours in ${org} thinks with your plan and someone else changed who can talk to that agent.`,
     personal: {
       why: () =>
-        "You got this email because an agent of yours thinks with your plan and someone else changed who can talk to it.",
+        "You got this email because an agent of yours thinks with your plan and someone else changed who can talk to that agent.",
     },
   },
   planWaiting: {
     subject: "Your team is waiting",
-    preheader: "Your workspace is ready. It needs an LazyAgents plan to start.",
+    preheader: "Your workspace is ready. It needs a LazyAgents plan to start.",
     headline: "Your team is waiting",
     body: (agents: number, channels: number, routines: number): Text => {
       const a = plural("en", agents, { one: "1 agent", other: `${agents} agents` });
       const c = plural("en", channels, { one: "1 channel", other: `${channels} channels` });
       const r = plural("en", routines, { one: "1 routine", other: `${routines} routines` });
-      return `${routines > 0 ? `${a}, ${c} and ${r}` : `${a} and ${c}`} are ready. They need an LazyAgents plan to start.`;
+      return `${routines > 0 ? `${a}, ${c} and ${r}` : `${a} and ${c}`} are ready. They need a LazyAgents plan to start.`;
     },
     button: "See LazyAgents plans",
     why: (org: string) => `You got this email because you run ${org} on LazyAgents.`,
@@ -606,7 +717,7 @@ export const en = {
       body: (agents: number, _channels: number, routines: number): Text => {
         const a = plural("en", agents, { one: "1 agent", other: `${agents} agents` });
         const r = plural("en", routines, { one: "1 routine", other: `${routines} routines` });
-        return `Ready to go: ${routines > 0 ? `${a} and ${r}` : a}. All that's missing is an LazyAgents plan.`;
+        return `Ready to go: ${routines > 0 ? `${a} and ${r}` : a}. All that's missing is a LazyAgents plan.`;
       },
       why: () => "You got this email because this workspace on LazyAgents is yours.",
     },
@@ -670,6 +781,19 @@ export const en = {
         },
       },
     },
+  },
+  /** A sign-in from a browser or app new to the account (ADR 0353). */
+  newSignIn: {
+    subject: "New sign-in to your LazyAgents account",
+    preheader: "From a browser or app your account hadn't used before.",
+    headline: "New sign-in to your account",
+    body: "Your account was signed in from a browser or app it hadn't used before." as Text,
+    facts: { when: "When", using: "With", place: "From" },
+    notYou: "Not you? Sign out your other devices, then set a new password. Both are behind this button." as Text,
+    button: "See recent sign-ins",
+    why: "You got this email because your LazyAgents account was signed in from a new browser or app.",
+    phoneApp: "Phone app",
+    desktopApp: "Desktop app",
   },
   /** An outside chat surface linked to the account (ADR 0187), or unlinked by it. */
   githubLinked: {
@@ -768,11 +892,11 @@ export const en = {
       preheader: "Type it in the chat to create your account. It works for 10 minutes.",
       body: (surface: string, display: string): Text => [
         { b: display },
-        ` on ${surface} asked to create an LazyAgents account with this address. If that's you, type this code in the chat there.`,
+        ` on ${surface} asked to create a LazyAgents account with this address. If that's you, type this code in the chat there.`,
       ],
       small: "It works for 10 minutes. Don't give it to anyone. If it wasn't you, ignore this email.",
       why: (surface: string) =>
-        `You got this email because someone on ${surface} typed this address to create an LazyAgents account.`,
+        `You got this email because someone on ${surface} typed this address to create a LazyAgents account.`,
     },
     /** The same code to an account with no workspace yet: typing it makes the person's workspace and links it. */
     codeAccount: {
@@ -818,7 +942,7 @@ export const en = {
       handed_over: "A person now has your request and will answer you.",
     },
     /**
-     * Who answers (agentes.chat, or the people who run a self-hosted server, named by its host), and that an AI
+     * Who answers (LazyAgents, or the people who run a self-hosted server, named by its host), and that an AI
      * assistant wrote it when one did, in one sentence.
      */
     from: (host: string | null, ai: boolean): Text =>

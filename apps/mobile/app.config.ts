@@ -12,17 +12,18 @@ import otaRelease from "./ota-release.json";
  * - `ANDROID_VERSION_CODE`: the build's version code, set by the Android workflow (EAS numbers its own builds).
  * - `APPLE_TEAM_ID`: the Apple team that signs the iOS app and its share extension (a build setting, never in the
  *   repo).
+ * - `RINGS_FULL_SCREEN`: "0" builds an Android app that doesn't ask to show a call over the lock screen
+ *   (`USE_FULL_SCREEN_INTENT`, ADR 0298), which then rings there as a notification alone. Google Play takes a build
+ *   that asks only once its use is declared in the Play Console, by each Play account for its own app.
+ * - `ANDROID_AUTO`: "0" builds an Android app that Android Auto ignores (ADR 0354, ./plugins/with-android-auto).
+ *   Without it, Google Play reviews a release to everyone as a car app as well.
  * - `IOS_BUILD_NUMBER`: the build's number on iOS, set by the iOS workflow.
  *
  * The New Architecture is the only one since SDK 55, so there is no `newArchEnabled` flag any more
  * (the SDK 58 config type no longer has it). Edge-to-edge on Android is likewise always on.
  */
 const variant = process.env.APP_VARIANT ?? "production";
-/**
- * Whether a call rings over the lock screen on Android (ADR 0298): Google Play wants its use declared before a build
- * may ask for it (`USE_FULL_SCREEN_INTENT`). Without it a call rings as a banner. `true` once production's is.
- */
-const RINGS_FULL_SCREEN = variant === "preview";
+const RINGS_FULL_SCREEN = process.env.RINGS_FULL_SCREEN !== "0";
 const suffix = variant === "production" ? "" : `.${variant}`;
 // No default server: the person types theirs on first launch. A build for one team may name it (its universal links
 // and App Links then open the app).
@@ -113,7 +114,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: variant === "production" ? "LazyAgents" : `LazyAgents ${variant}`,
     slug: "lazyagents",
     scheme: "lazyagents",
-    version: "0.1.12",
+    version: "0.1.13",
     // Upright everywhere (the plugin below); only the agent's screen, in control, lies down (`useSideways`).
     orientation: "default",
     // The icon the app ships with (ADR 0179): the agent leaning in, Espiando, on the night sky (packages/client's
@@ -135,6 +136,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       usesAppleSignIn: true,
       associatedDomains: linkHost ? [`applinks:${linkHost}`] : [],
       config: { usesNonExemptEncryption: false },
+      // The clock and the battery take the look the app asks of them (`StatusBar`) through its controllers alone: iOS 27
+      // hears an app built with its SDK no other way (patches/expo-screen-orientation).
+      infoPlist: { UIViewControllerBasedStatusBarAppearance: true },
     },
     android: {
       package: `com.llw.lazyagents${suffix}`,
@@ -164,7 +168,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // Location only while in use (expo-location below): never in the background, never as a foreground service.
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
-        // Nor from a library's manifest, while it isn't declared.
+        // Nor from a library's manifest, in a build that doesn't ask.
         ...(RINGS_FULL_SCREEN ? [] : ["android.permission.USE_FULL_SCREEN_INTENT"]),
       ],
       intentFilters: linkHost
@@ -305,7 +309,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         // removed by ./plugins/with-android-no-location-service).
         "expo-location",
         {
-          locationWhenInUsePermission: "To share your location with an agent, only when you tap Share on its request.",
+          locationWhenInUsePermission: "To share your location with an agent, only when you tap Share on their request.",
           locationAlwaysAndWhenInUsePermission: false,
           locationAlwaysPermission: false,
           motionUsagePermission: false,
@@ -334,8 +338,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           widgets: [
             {
               name: "DashboardWidget",
-              displayName: "Dashboard widget",
-              description: "See the latest data from a dashboard.",
+              displayName: "Your team and dashboards",
+              description: "Your agents at work, or the latest data from a dashboard.",
               ios: { supportedFamilies: ["systemSmall", "systemMedium"] },
               android: null,
             },
@@ -345,6 +349,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       // The Apple Watch app and its complications (ADR 0279): two watchOS targets built from apps/mobile/watch, the app
       // embedded in this one. The iPhone hands it the session (modules/watch-link).
       "./plugins/with-watch-app",
+      // A message's notification read aloud and answered by voice in Android Auto (ADR 0354, modules/push-faces).
+      "./plugins/with-android-auto",
       // The sender's face on a push, in place of the app's icon (ADR 0071, addendum of 2026-12-10): a notification
       // service extension built from apps/mobile/notification-service, which reads the faces the app saves in the app
       // group (modules/push-faces), and the Communication Notifications entitlement.

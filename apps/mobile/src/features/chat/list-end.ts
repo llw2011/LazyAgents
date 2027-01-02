@@ -10,7 +10,7 @@ import {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import { scheduleOnUI } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import type { RoomMove } from "./dock-follow";
 import { composerLift, listKeyboardRoom } from "./dock-height";
 
@@ -47,6 +47,8 @@ export interface ListEnd {
   floor: SharedValue<number>;
   /** The dock's height in the list's room, moving the list along or not (`createDockFollow`). */
   move: (height: number, how: RoomMove) => void;
+  /** Runs `run` once the scroll view has the room last given to `move`. */
+  roomIn: (run: () => void) => void;
   /** All the list keeps under its last message with the dock this tall: the keyboard's room too, as it is now. */
   roomWith: (height: number) => number;
   /** The keyboard is on its way in or out. */
@@ -60,7 +62,7 @@ export interface ListEnd {
 /**
  * Where the conversation's list ends: always where the composer starts, whatever the keyboard did.
  *
- * Both follow the keyboard library, along two paths. The dock rides its values (`KeyboardStickyView`): a move's end
+ * Both follow the keyboard library, along two paths. The dock rides its values (`composerLift`): a move's end
  * from the system's notification as the move starts, then every change from UIKit's keyboard layout guide, the keys'
  * real top (iOS 26 and later). The list's keyboard room (`KeyboardChatScrollView`) changes only on those
  * notifications. iOS changes the keyboard's height without one: the suggestion row leaves once a message is sent (40
@@ -203,6 +205,15 @@ export function useListEnd({
     [dock, end, floor, gap, room],
   );
   const move = useCallback((height: number, how: RoomMove) => scheduleOnUI(put, height, how), [put]);
+  // The scroll view takes the new room as the frame it changed in ends: the frame after that one finds it there.
+  const roomIn = useCallback(
+    (run: () => void) =>
+      scheduleOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => requestAnimationFrame(() => scheduleOnRN(run)));
+      }),
+    [],
+  );
   const roomWith = useCallback((height: number) => room.get() + gap.get() + height, [room, gap]);
   const keyboardMoves = useCallback(() => moving.get(), [moving]);
   useAnimatedReaction(
@@ -219,5 +230,5 @@ export function useListEnd({
   const dragSettled = useCallback(() => {
     if (!keysDragged.get()) dragging.set(false);
   }, [dragging, keysDragged]);
-  return { end, floor, move, roomWith, keyboardMoves, dragStarted, dragSettled };
+  return { end, floor, move, roomIn, roomWith, keyboardMoves, dragStarted, dragSettled };
 }

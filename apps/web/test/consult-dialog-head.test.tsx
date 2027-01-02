@@ -82,7 +82,16 @@ test("the right hand asked: one quiet line says whom it worked for and whose AI 
   expect(dialog.textContent).toContain("por Walter · Grok");
   expect(dialog.textContent).not.toContain("Grok de Walter");
   expect(dialog.textContent).toContain(
-    "A IA do plano tentou usar uma ferramenta fora do agentes.chat. Para tentar de novo, fale com Ada.",
+    "A IA do plano tentou usar uma ferramenta fora do LazyAgents. Para tentar de novo, fale com Ada.",
   );
   expect(dialog.textContent).not.toContain("sem uma IA disponível");
+});
+
+test("with the question out, the line under it says who is at it with their face in its aura, right before the name", async () => {
+  const dialog = await openTalk();
+  const line = dialog.querySelector(".cn-line") as HTMLElement;
+  expect(line.textContent).toContain("Atlas está trabalhando");
+  const who = line.querySelector(".ac-who") as HTMLElement;
+  expect(who.querySelector(":scope > b")?.textContent).toBe("Atlas");
+  expect(who.querySelector(":scope > .ac-avatar .ac-aura")).not.toBeNull();
 });

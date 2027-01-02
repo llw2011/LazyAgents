@@ -7,6 +7,7 @@ import { formatUserCode, locationText, normalizeUserCode } from "@agenteschat/cl
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createFakeApi, fakeDevicesOf, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
+import { told } from "./told";
 
 afterEach(() => cleanup());
 
@@ -45,6 +46,7 @@ describe("/conectar: confirm a computer's code", () => {
   test("shows the code, the computer and the warning; Conectar joins the chosen organization", async () => {
     const { state, router } = await open();
     expect(document.querySelector(".auth__codeValue")?.textContent).toBe("K7Q·4ZP");
+    expect(told()).not.toContain("K7Q");
     const page = document.querySelector(".connect-page") as HTMLElement;
     expect(page.textContent).toContain("MacBook do Walter");
     expect(page.textContent).toContain("macOS · walter-mbp");
@@ -139,7 +141,7 @@ describe("/conectar: confirm a computer's code", () => {
     expect(calls(state, "machines.denyDevice")).toEqual([[CODE]]);
     expect(calls(state, "machines.confirmDevice")).toEqual([]);
     expect(document.body.textContent).toContain("Se não foi você quem abriu, ninguém ganhou acesso.");
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" }).getAttribute("href")).toBe("/");
   });
 
   test("an unknown or expired code says so and asks to start again on the computer", async () => {
@@ -147,7 +149,7 @@ describe("/conectar: confirm a computer's code", () => {
     expect(screen().getByText("Código expirado.")).toBeTruthy();
     expect(document.body.textContent).toContain("Comece de novo no computador.");
     expect(screen().queryByRole("button", { name: "Conectar" })).toBeNull();
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" }).getAttribute("href")).toBe("/");
   });
 
   test("a code that expires while the page is open, or is gone when confirming", async () => {
@@ -202,7 +204,7 @@ describe("/conectar: confirm a computer's code", () => {
     expect(screen().getByText("Falta o código.")).toBeTruthy();
     expect(document.body.textContent).toContain("Abra o link que aparece no computador.");
     expect(document.body.textContent).not.toContain("Conectar este computador?");
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" }).getAttribute("href")).toBe("/");
   });
 
   test("someone who may connect computers nowhere: the page says so first, with no form to send", async () => {
@@ -217,7 +219,7 @@ describe("/conectar: confirm a computer's code", () => {
     expect(screen().queryByRole("button", { name: "Conectar" })).toBeNull();
     expect(screen().queryByRole("button", { name: "Não fui eu" })).toBeNull();
     expect(document.body.textContent).not.toContain("Só confirme se você acabou de abrir isso");
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" }).getAttribute("href")).toBe("/");
   });
 
   test("code helpers: normalized, shown as K7Q·4ZP; location text", () => {

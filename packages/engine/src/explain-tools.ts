@@ -11,10 +11,10 @@ import { cutText } from "./format";
 import { inStandby, machineOnline } from "./machines";
 import { getMembership } from "./organizations";
 import { personBehindCall } from "./requester";
-import { rightHandReader } from "./right-hand";
+import { lodiReach } from "./right-hand-reach";
 import { ROUTINE_CODE_TEXT } from "./routine-state";
 import { listRoutineRuns, routineSeer } from "./routines";
-import { runErrorDetail } from "./runs";
+import { askedByRunOf, runErrorDetail } from "./runs";
 import type { JsonSchema } from "./tools/json-schema";
 import type { ToolContext, ToolDefinition } from "./tools/types";
 import { untrustedBlock } from "./untrusted";
@@ -161,6 +161,7 @@ export function explainTools(deps: { ai?: Pick<AiStatusDeps, "gateway" | "machin
             name: routines.name,
             agentId: routines.agentId,
             createdByUserId: routines.createdByUserId,
+            target: routines.target,
             pausedReason: routines.pausedReason,
             active: routines.active,
             failuresInRow: routines.failuresInRow,
@@ -174,7 +175,7 @@ export function explainTools(deps: { ai?: Pick<AiStatusDeps, "gateway" | "machin
               or(eq(routines.active, false), gt(routines.failuresInRow, 0)),
             ),
           ),
-        routineSeer(db, orgId, person),
+        routineSeer(db, orgId, person, askedByRunOf(ctx)),
       ]);
 
       const lines = [`${agent.name} (@${agent.handle})${owner[0] ? `, responsible person ${owner[0]}` : ""}.`];
@@ -228,7 +229,7 @@ export function explainTools(deps: { ai?: Pick<AiStatusDeps, "gateway" | "machin
           : `Channels: ${shown
               .map(
                 (s) =>
-                  `#${s.name} (${s.autoReply ? "answers on its own" : 'only when mentioned. Way out: turn on "On its own" here (propose_settings_change reply_mode)'}${leads.has(s.id) ? ", responsible for the channel" : ""})`,
+                  `#${s.name} (${s.autoReply ? "answers on its own" : 'only when mentioned. Way out: turn on "On their own" here (propose_settings_change reply_mode)'}${leads.has(s.id) ? ", responsible for the channel" : ""})`,
               )
               .join(", ")}.`,
       );
@@ -284,7 +285,7 @@ export function explainTools(deps: { ai?: Pick<AiStatusDeps, "gateway" | "machin
           .select()
           .from(routines)
           .where(and(eq(routines.orgId, orgId), isNull(routines.deletedAt))),
-        routineSeer(db, orgId, person),
+        routineSeer(db, orgId, person, askedByRunOf(ctx)),
       ]);
       const seen = rows.filter(sees);
       const lower = asked.toLowerCase();
@@ -355,7 +356,7 @@ const EMAIL_CHARS = 20_000;
 
 /**
  * `explain_agent` where agents have their own email (ADR 0333): it says the agent's address, and reads its email for
- * the person behind the call, only where they alone read the answer (`rightHandReader`) and only what its page would
+ * the person behind the call, only where they alone get the answer (`lodiReach`) and only what its page would
  * show them (`listAgentEmail`).
  */
 export function explainsEmail(tool: ToolDefinition): ToolDefinition {
@@ -384,12 +385,12 @@ export function explainsEmail(tool: ToolDefinition): ToolDefinition {
           ? { ...said, content: `${said.content}\nIts own email address: ${own.address} (${own.state}).` }
           : said;
       }
-      const reader = await rightHandReader(ctx);
-      if (!reader)
+      const reach = await lodiReach(ctx);
+      if (!reach?.alone)
         return { content: "An agent's email is read only for a person in their own chat with you.", isError: true };
       if (!named) return { content: `No agent ${String(input.agent)} here.`, isError: true };
       try {
-        return { content: await emailText(ctx, reader, named.id, asked), outside: true };
+        return { content: await emailText(ctx, reach.personId, named.id, asked), outside: true };
       } catch (error) {
         if (error instanceof ForbiddenError || error instanceof NotFoundError || error instanceof ValidationError)
           return { content: error.message, isError: true };

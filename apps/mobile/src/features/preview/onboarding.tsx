@@ -5,6 +5,7 @@ import { MAIL_BRANDS } from "@agenteschat/client/lib/mail";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Platform } from "react-native";
 import { AskAiView, AskListView, MoreAisView } from "@/features/onboarding/AskSheet";
 import { appsLine, stepProgress, zoneLabel } from "@/features/onboarding/logic";
 import {
@@ -19,6 +20,7 @@ import {
 import { areaAgent, type StepApp } from "@/features/onboarding/steps";
 import { agentLook } from "@/features/shared/logic";
 import { useSheet } from "@/features/shared/SheetHost";
+import { planNextKey } from "@/lib/store-rules";
 import { type HeaderAction, useHeaderActionOptions } from "@/ui/headerActions";
 import { router } from "@/ui/navigation";
 import { usePreviewLocale } from "./locale";
@@ -138,7 +140,6 @@ export function PreviewOnboardingName() {
     <NameScreen
       progress={stepProgress(t, STEPS, "name")}
       title={t("onboarding.workspace.title")}
-      subtitle={t("mobile.onb.nameSeen")}
       agent={APP_AGENT}
       agentMode="idle"
       name={name}
@@ -150,7 +151,7 @@ export function PreviewOnboardingName() {
       onLogo={() => {}}
       zone={zoneLabel(ZONE, i18n.language)}
       onZone={() => {}}
-      hint={t("mobile.onb.nameFrom", { domain: DOMAIN })}
+      hint={null}
       pending={false}
       // A picture of the step, not of the keyboard over it.
       autoFocus={false}
@@ -247,6 +248,9 @@ export function PreviewOnboardingAgent() {
   );
 }
 
+/** As the first run says it to the workspace's owner on this phone. */
+const PLAN_NEXT = planNextKey(true, "payment", Platform.OS);
+
 export function PreviewOnboardingPlan() {
   const { t, i18n } = useTranslation();
   const agent = areaAgent(AREA);
@@ -255,7 +259,7 @@ export function PreviewOnboardingPlan() {
       progress={stepProgress(t, STEPS, "plan")}
       agent={agent}
       places={nextAreas(false, AREA).slice(0, 4)}
-      words={planWords(t, { area: AREA, name: FIRST_AREAS[AREA].name, org: ORG, personal: false, mayPay: true })}
+      words={planWords(t, { area: AREA, name: FIRST_AREAS[AREA].name, org: ORG, personal: false, next: PLAN_NEXT })}
       appsLine={appsLine(t, i18n.language, ["Gmail"])}
       pending={false}
       onEnter={() => {}}

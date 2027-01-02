@@ -5,7 +5,7 @@ setupDom();
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ApiError, type InvitationPreview, NetworkError, type SignInOptions } from "@agenteschat/client";
+import { ApiError, type InvitationPreview, keys, NetworkError, type SignInOptions } from "@agenteschat/client";
 import { applyStyles, seen, styleOf } from "@agenteschat/ui/testing";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { createBetterAuthClient } from "@/auth/better-auth";
@@ -13,6 +13,7 @@ import { rememberSignIn } from "@/components/SocialButtons";
 import { setNavigateAway } from "@/lib/navigate";
 import { STORAGE_KEYS, storage } from "@/lib/storage";
 import { appCss } from "./app-css";
+import { fakeBillingService } from "./billing-service";
 import { ADA_ID, createFakeApi, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
 import { createFakeAuth } from "./fake-auth";
 import { installTurnstile, removeTurnstile } from "./fake-turnstile";
@@ -412,92 +413,6 @@ describe("Entrar (e-mail primeiro)", () => {
     }
   });
 
-  test("the cloud beside the language picks another server: the Cloud or one's own", async () => {
-    const asked: string[] = [];
-    const fetchSpy = spyOn(globalThis, "fetch").mockImplementation((async (url: string) => {
-      asked.push(String(url));
-      if (String(url).startsWith("https://agentes.example.com/"))
-        return new Response(JSON.stringify({ name: "agentes.chat", api: 1, minApi: 1 }), { status: 200 });
-      throw new TypeError("Failed to fetch");
-    }) as unknown as typeof fetch);
-    const went: string[] = [];
-    const assign = spyOn(window.location, "assign").mockImplementation((to: string | URL) => {
-      went.push(String(to));
-    });
-    try {
-      await renderApp("/login", { api: authApi(ACCOUNT).api, auth: createFakeAuth().auth });
-      await settle(4);
-      // The web's Cloud: no line, only the cloud beside the language.
-      expect(document.querySelector(".auth__place")).toBeNull();
-      const corner = document.querySelector(".auth__lang") as HTMLElement;
-      await act(async () => fireEvent.click(within(corner).getByRole("button", { name: "Trocar de servidor" })));
-      await settle(2);
-      const where = () => screen().getByRole("dialog", { name: "Onde fica o seu workspace?" });
-      let sheet = where();
-      const cloud = within(sheet).getByRole("radio", { name: /agentes\.chat Cloud/ });
-      expect(cloud.getAttribute("aria-checked")).toBe("true");
-      expect(cloud.textContent).toContain("Recomendado");
-      expect(cloud.textContent).toContain("O computador dos agentes fica sempre ligado");
-      // No radio dot: the chosen card's border says it.
-      expect(sheet.querySelector(".ac-optrow__dot")).toBeNull();
-      await act(async () => fireEvent.click(within(sheet).getByRole("radio", { name: /No seu servidor/ })));
-      expect(sheet.textContent).toContain("Os agentes param quando ele desliga");
-      expect(sheet.textContent).toContain("Grátis · código aberto");
-      // "Ainda não tem um?": a server for a team, or the app on one's own computer, in the sheet's place.
-      const getOne = async () => {
-        await act(async () => fireEvent.click(within(where()).getByRole("button", { name: "Veja como ter o seu" })));
-        await settle(2);
-        expect(screen().queryByRole("dialog", { name: "Onde fica o seu workspace?" })).toBeNull();
-        return screen().getByRole("dialog", { name: "Ter o seu próprio servidor" });
-      };
-      let get = await getOne();
-      expect(within(get).getByRole("link", { name: "Baixar o app" }).getAttribute("href")).toBe(
-        "https://agentes.chat/download",
-      );
-      expect(within(get).getByRole("link", { name: "Como funciona" }).getAttribute("href")).toBe(
-        "http://localhost:3000/docs/self-hosting",
-      );
-      expect(within(get).getByRole("link", { name: "Ver o passo a passo" }).getAttribute("href")).toBe(
-        "http://localhost:3000/docs/self-hosting",
-      );
-      // Back: the sheet again, as it was left.
-      await act(async () => fireEvent.click(within(get).getByRole("button", { name: "Voltar" })));
-      await settle(2);
-      expect(screen().queryByRole("dialog", { name: "Ter o seu próprio servidor" })).toBeNull();
-      expect(
-        within(where())
-          .getByRole("radio", { name: /No seu servidor/ })
-          .getAttribute("aria-checked"),
-      ).toBe("true");
-      get = await getOne();
-      await act(async () => fireEvent.click(within(get).getByRole("button", { name: "Use o Cloud" })));
-      await settle(2);
-      sheet = where();
-      expect(
-        within(sheet)
-          .getByRole("radio", { name: /agentes\.chat Cloud/ })
-          .getAttribute("aria-checked"),
-      ).toBe("true");
-      await act(async () => fireEvent.click(within(sheet).getByRole("radio", { name: /No seu servidor/ })));
-      const field = within(sheet).getByLabelText("Endereço do servidor");
-      await act(async () => fireEvent.change(field, { target: { value: "not an address" } }));
-      await act(async () => fireEvent.click(within(sheet).getByRole("button", { name: "Conectar" })));
-      await settle(2);
-      expect(sheet.textContent).toContain("Isso não é um endereço.");
-      await act(async () => fireEvent.change(field, { target: { value: "nowhere.example.org" } }));
-      await act(async () => fireEvent.click(within(sheet).getByRole("button", { name: "Conectar" })));
-      await settle(4);
-      expect(sheet.textContent).toContain("Não achamos o agentes.chat em nowhere.example.org.");
-      await act(async () => fireEvent.change(field, { target: { value: "agentes.example.com" } }));
-      await act(async () => fireEvent.click(within(sheet).getByRole("button", { name: "Conectar" })));
-      await settle(4);
-      expect(went).toEqual(["https://agentes.example.com/login"]);
-    } finally {
-      fetchSpy.mockRestore();
-      assign.mockRestore();
-    }
-  });
-
   test("a misspelled webmail domain gets a one-click fix", async () => {
     const { api } = authApi(ACCOUNT);
     await renderApp("/login", { api, auth: createFakeAuth().auth });
@@ -561,19 +476,12 @@ describe("Entrar (e-mail primeiro)", () => {
     }
   });
 
-  test("on agentes.chat Cloud a blocked account reads why by the block's kind, and how to contest it", async () => {
-    const contest = "Para contestar, escreva para legal@agentes.chat.";
+  // This fork has no agentes.chat Cloud: a blocked account reads the plain line, whatever block's kind the server sends,
+  // and never a way to contest it with the upstream team.
+  test("a blocked account reads the plain line, with no upstream address to contest it", async () => {
     for (const [block, says] of [
-      [
-        { kind: "abuse", cloud: true },
-        `Esta conta está bloqueada. As nossas verificações a ligaram a uma conta encerrada por abuso (Termos, seção 5). ${contest}`,
-      ],
-      [
-        { kind: "legal", cloud: true },
-        "Esta conta está bloqueada enquanto guardamos os dados dela por uma questão legal. Para perguntar sobre isso, escreva para legal@agentes.chat.",
-      ],
-      [{ kind: "other", cloud: true }, `Esta conta não pode entrar. ${contest}`],
-      // A self-hosted server: the line it always had.
+      [{ kind: "abuse", cloud: true }, "Esta conta não pode entrar."],
+      [{ kind: "legal", cloud: true }, "Esta conta não pode entrar."],
       [{}, "Esta conta não pode entrar."],
     ] as const) {
       const signIn = {
@@ -639,7 +547,7 @@ describe("Entrar a caminho de algum lugar: a página diz para onde", () => {
 
     // An AI app's sign-in (ADR 0119): back to its consent page.
     await renderApp(at("/autorizar?req=0192"), { api, auth: createFakeAuth().auth });
-    expect(lead()).toBe("Para conectar um app ao agentes.chat.");
+    expect(lead()).toBe("Para conectar um app ao LazyAgents.");
   });
 
   test("a link that no longer works, an unknown one, or anywhere else: no line under the question", async () => {
@@ -1334,15 +1242,59 @@ describe("Aceitar convite", () => {
     expect(lead()).toBe(
       "Seu convite continua valendo. Peça a quem convidou você para abrir uma vaga, e você entra por este mesmo link.",
     );
-    expect(document.querySelector(".invite button, .invite input")).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    // The main button tells who invited, never a sign-up that ends outside the team. Who has an account signs in under it.
+    expect(document.querySelector(".invite input")).toBeNull();
+    const main = (el: HTMLElement) => el.className.includes("primary");
+    expect(main(screen().getByRole("button", { name: "Avisar Ana" }))).toBe(true);
+    const signIn = screen().getByRole("link", { name: "Já tem conta? Entrar" });
+    expect([signIn.getAttribute("href"), main(signIn)]).toEqual(["/login", false]);
+    cleanup();
+
+    // Already signed in: the app, under it too.
+    const inAs = seedState({ previews: { inv: { ...INVITED, full: true } } });
+    await renderApp("/invite/inv", { api: createFakeApi(inAs) });
+    await settle(4);
+    expect(screen().getByRole("button", { name: "Avisar Ana" })).toBeTruthy();
+    const app = screen().getByRole("link", { name: "Abrir o LazyAgents" });
+    expect([app.getAttribute("href"), main(app)]).toEqual(["/", false]);
+    cleanup();
+
+    await openInvite({ closed: true, paused: true, invitedBy: null, agents: [] });
+    expect(heading()).toBe("Este workspace não está recebendo ninguém agora.");
+    expect(lead()).toBe("Não há nada errado com o seu link. Fale com quem o enviou.");
     cleanup();
 
     await openInvite({ closed: true, invitedBy: null, agents: [] });
     expect(heading()).toBe("Este link não funciona mais.");
     expect(lead()).toBe("Peça um novo a quem mandou.");
     expect(document.querySelector(".invite button, .invite input")).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" }).getAttribute("href")).toBe("/login");
+  });
+
+  test("no room left: whoever invited is told, once, and the page says the same link works later", async () => {
+    for (const kind of ["email", "link"] as const) {
+      const state = seedState({ me: null, previews: { inv: { ...INVITED, kind, full: true } } });
+      await renderApp("/invite/inv", { api: createFakeApi(state) });
+      await settle(4);
+      await press("Avisar Ana");
+      expect(state.calls.filter((c) => c.method === "invites.requestNew").map((c) => c.args)).toEqual([["inv"]]);
+      expect(lead()).toBe("Pronto. Ana recebeu seu pedido por e-mail.");
+      expect(document.body.textContent).toContain("Quando houver lugar, este mesmo link funciona.");
+      expect(screen().getByRole("button", { name: "Pedido enviado" }).hasAttribute("disabled")).toBe(true);
+      cleanup();
+    }
+  });
+
+  test("no room left, on a server that sends no email: whom to ask, and no button nobody would hear", async () => {
+    const state = seedState({
+      me: null,
+      authConfig: { passwordReset: false },
+      previews: { inv: { ...INVITED, full: true } },
+    });
+    await renderApp("/invite/inv", { api: createFakeApi(state) });
+    await settle(4);
+    expect(screen().queryByRole("button", { name: "Avisar Ana" })).toBeNull();
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" })).toBeTruthy();
   });
 
   test("an invitation that no longer opens says what happened: used (open the workspace), or nothing to go on", async () => {
@@ -1382,17 +1334,17 @@ describe("Aceitar convite", () => {
     await renderApp("/invite/nope", { api: createFakeApi(seedState({ me: null })) });
     await settle(4);
     expect(heading()).toBe("Este convite não vale mais.");
-    expect(lead()).toBe("Pode ter sido cancelado. Fale com quem te convidou.");
+    expect(lead()).toBe("Pode ter sido cancelado, ou o workspace não existe mais. Fale com quem te convidou.");
     expect(document.querySelector(".invite button")).toBeNull();
     // Never a dead end: the sign-in, or the app for who is already signed in.
-    await act(async () => fireEvent.click(screen().getByRole("link", { name: "Entrar" })));
+    await act(async () => fireEvent.click(screen().getByRole("link", { name: "Já tem conta? Entrar" })));
     await settle(4);
     expect(heading()).toBe("Oi. Qual é o seu e-mail?");
     cleanup();
 
     await renderApp("/invite/nope", { api: createFakeApi(seedState()) });
     await settle(4);
-    expect(screen().getByRole("link", { name: "Abrir o agentes.chat" }).getAttribute("href")).toBe("/");
+    expect(screen().getByRole("link", { name: "Abrir o LazyAgents" }).getAttribute("href")).toBe("/");
   });
 
   test("expired: asks whoever invited for a new one, by name, where email goes out", async () => {
@@ -1402,6 +1354,7 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Ana pode mandar outro. Quer que eu peça?");
     expect(document.querySelector(".invite__org")?.textContent).toBe("Acme");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" })).toBeTruthy();
     await press("Pedir um novo convite");
     expect(state.calls.filter((c) => c.method === "invites.requestNew").map((c) => c.args)).toEqual([["old"]]);
     expect(lead()).toBe("Pronto. Ana recebeu seu pedido por e-mail.");
@@ -1437,7 +1390,7 @@ describe("Aceitar convite", () => {
     expect(heading()).toBe("Este convite expirou em 24 out.");
     expect(lead()).toBe("Peça um novo a Ana.");
     expect(screen().queryByRole("button", { name: "Pedir um novo convite" })).toBeNull();
-    expect(screen().getByRole("link", { name: "Entrar" }).getAttribute("href")).toBe("/login");
+    expect(screen().getByRole("link", { name: "Já tem conta? Entrar" }).getAttribute("href")).toBe("/login");
     expect(state.calls.some((c) => c.method === "invites.requestNew")).toBe(false);
   });
 });
@@ -1656,7 +1609,7 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     return { ...r, api, state };
   };
   const button = (name: string | RegExp) => screen().getByRole("button", { name });
-  const PURPOSE = "Para que você vai usar o agentes.chat?";
+  const PURPOSE = "Para que você vai usar o LazyAgents?";
   const NAME = "Como se chama o seu workspace?";
   async function click(el: HTMLElement, rounds = 4) {
     await act(async () => fireEvent.click(el));
@@ -1776,12 +1729,10 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     expect(button("Continuar").hasAttribute("disabled")).toBe(true);
   });
 
-  test("a workspace refused: why, with how to contest it on agentes.chat Cloud; elsewhere the plain line", async () => {
+  // This fork has no agentes.chat Cloud: a refusal reads the plain line, with no upstream address to contest it.
+  test("a workspace refused: the plain line, even where the server says Cloud", async () => {
     for (const [cloud, says] of [
-      [
-        true,
-        "Você não pode criar um workspace enquanto a sua conta ou um dos seus workspaces estiver com restrição. Para contestar, escreva para legal@agentes.chat.",
-      ],
+      [true, "Você não pode criar um workspace agora."],
       [false, "Você não pode criar um workspace agora."],
     ] as const) {
       const { api } = await start();
@@ -1859,11 +1810,11 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     await make();
     expect(screen().getByRole("heading", { name: NAME })).toBeTruthy();
     const said =
-      "Você já tem um workspace esperando um plano do agentes.chat. Escolha o plano dele antes de criar outro.";
+      "Você já tem um workspace esperando um plano do LazyAgents. Escolha o plano dele antes de criar outro.";
     expect(screen().getByRole("alert").textContent).toBe(said);
     // Said once, in place: no toast says it again.
     expect(document.body.textContent?.split(said)).toHaveLength(2);
-    await click(button("Ver planos do agentes.chat"), 6);
+    await click(button("Ver planos do LazyAgents"), 6);
     expect(calls(state, "orgs.billingLink")[0]?.args).toEqual(["org-unpaid", "new_workspace"]);
     expect(left).toEqual(["https://billing.example.com/link?t=new_workspace&theme=light"]);
   });
@@ -1882,9 +1833,41 @@ describe("Onboarding: the first question, then a team's name, which make the wor
     await settle(4);
     await click(screen().getByRole("radio", { name: /Para mim/ }), 8);
     await next();
-    expect(screen().getByRole("alert")).toBeTruthy();
+    // No hold in what this page read before being refused: the refusal is the newer word.
+    expect(screen().getByRole("alert").textContent).toContain("esperando um plano");
     await click(button(`Abrir ${mine.name}`), 8);
     expect(router.state.location.pathname.startsWith(`/org/${mine.id}`)).toBe(true);
+  });
+
+  test("its plan is there, its hold still lifting and then gone: it has one, with no way to another", async () => {
+    const restore = fakeBillingService({ name: "Equipe" });
+    try {
+      const state = seedState({ authConfig: { billingUrl: "https://billing.example.com" } });
+      const mine = state.me?.organizations[0];
+      if (!mine) throw new Error("no workspace");
+      mine.standing = { state: "hold", reason: "payment" };
+      const api = createFakeApi(state);
+      api.orgs.create = async () => {
+        throw new ApiError(403, "org.create_unpaid", "Waiting", { orgId: mine.id });
+      };
+      const { services } = await renderApp("/onboarding", { api });
+      await settle(4);
+      await click(screen().getByRole("radio", { name: /Para mim/ }), 8);
+      await next();
+      await settle(4);
+      const hasPlan = () => {
+        expect(screen().getByRole("alert").textContent).toBe(`${mine.name} já tem um plano.`);
+        expect(screen().queryByRole("button", { name: "Ver planos do LazyAgents" })).toBeNull();
+        expect(button(`Abrir ${mine.name}`)).toBeTruthy();
+      };
+      hasPlan();
+      mine.standing = { state: "active", reason: null };
+      await act(async () => services.queryClient.refetchQueries({ queryKey: keys.me }));
+      await settle(4);
+      hasPlan();
+    } finally {
+      restore();
+    }
   });
 
   test("the confirmation email: where it went, a new link, and once it's confirmed no line", async () => {

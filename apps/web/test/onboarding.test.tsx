@@ -37,7 +37,7 @@ import {
   seedState,
   withRightHand,
 } from "./fake-api";
-import { MAIL_PROVIDERS } from "./fakes/mail";
+import { GMAIL_PRESET, MAIL_PROVIDERS } from "./fakes/mail";
 import { renderApp, screen, settle, showIn } from "./render";
 
 /*
@@ -89,7 +89,7 @@ const footActs = () =>
 /** The geometry capture, where CI runs one (`check:geometry`). */
 const snapshot = () => (globalThis as { geometrySnapshot?: () => void }).geometrySnapshot?.();
 
-const PURPOSE = "Para que você vai usar o agentes.chat?";
+const PURPOSE = "Para que você vai usar o LazyAgents?";
 const NAME = "Como se chama o seu workspace?";
 const AREAS = "O que o seu primeiro agente vai fazer?";
 const AI = "Agora, a IA que você já assina";
@@ -241,13 +241,21 @@ const settingUp = (
  * The billing service: its public plan list (`null`: it can't be read), and what it takes off for the workspace
  * (`offer`, at `/offer.json`, answered with `offerStatus`). Returns what the browser asked it, and with which cookies.
  */
-const plans = (list: unknown | null, offer: unknown = null, offerStatus = 200, choice?: unknown) => {
+const plans = (
+  list: unknown | null,
+  offer: unknown = null,
+  offerStatus = 200,
+  choice?: unknown,
+  waiting?: unknown,
+  plan?: unknown,
+) => {
   const asked: { url: string; credentials: RequestCredentials | undefined }[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     asked.push({ url, credentials: init?.credentials });
     const asksOffer = url.includes("/offer.json");
-    const body = asksOffer ? { offer, ...(choice ? { choice } : {}) } : list;
+    const own = { offer, ...(choice ? { choice } : {}), ...(waiting ? { waiting } : {}), ...(plan ? { plan } : {}) };
+    const body = asksOffer ? own : list;
     return body === null
       ? new Response("", { status: 404 })
       : new Response(JSON.stringify(body), {
@@ -320,26 +328,6 @@ const refocus = async () => {
 };
 
 describe("what the workspace is for, first (ADR 0159)", () => {
-  test("where the law asks first, product analytics is a question, and its answer is kept", async () => {
-    const state = newcomer(false);
-    state.authConfig = {
-      ...state.authConfig,
-      analytics: { cookiePrefix: "pa_", cookieDomain: null, asks: true },
-      privacyUrl: "https://example.com/privacy",
-    };
-    if (state.me) Object.assign(state.me.user, { productAnalytics: false, productAnalyticsAsk: true });
-    await open(state, "/onboarding", 10);
-    const note = () => document.querySelector(".onb-usage")?.textContent;
-    expect(note()).toBe(
-      "Para melhorar o app, podemos registrar como você o usa, junto com o seu e-\u2060mail? Política de privacidadePermitirNão permitir",
-    );
-    await click(button("Não permitir"));
-    expect(note()).toBe("Registro de uso desativado. · Ativar");
-    await click(button("Ativar"));
-    expect(note()).toContain("registramos como você o usa");
-    expect(calls(state, "account.setProductAnalytics").map((c) => c.args[0])).toEqual([false, true]);
-  });
-
   test("two answers that say what each view is, a note that it can change, step 1 of 5 on agentes.chat Cloud (of 4 for me)", async () => {
     await open(newcomer(true), "/onboarding", 10);
     expect(heading()).toBe(PURPOSE);
@@ -375,6 +363,16 @@ describe("what the workspace is for, first (ADR 0159)", () => {
     await click(button(/^Continuar/), 16);
     expect(heading()).toBe(AREAS);
     expect(eyebrow()).toBe("Passo 2 de 3");
+  });
+
+  const costLine = () => box().querySelector(".onb__answer .onbx__lead")?.textContent;
+  test("no cost for whoever may not make a workspace here: Continue is off and there is nothing to buy", async () => {
+    plans(PLANS);
+    const state = newcomer(true);
+    if (state.me) state.me.user = { ...state.me.user, canCreateWorkspace: false };
+    await open(state, "/onboarding", 10);
+    expect(continueOff()).toBe(true);
+    expect(costLine()).toBeUndefined();
   });
 
   test("Enter on an answer presses the step's button, and the focus goes to the new step's title", async () => {
@@ -1070,7 +1068,7 @@ describe("meeting the first agent and connecting its apps (ADR 0264, ADR 0242)",
     expect(left).toEqual(["https://composio.example/connect/gmail"]);
     cleanup();
 
-    // Back from Google: the flow reopens on what the mailbox does, then who may use it, Iara writing.
+    // Back from Google: the flow asks which agent uses the mailbox, Iara picked and writing.
     mail.accounts = [
       {
         id: "mail-1",
@@ -1092,12 +1090,56 @@ describe("meeting the first agent and connecting its apps (ADR 0264, ADR 0242)",
     ];
     await renderApp("/onboarding?mail=connected&account=mail-1", { api });
     await settle(20);
-    expect(screen().getByRole("dialog", { name: "O que atende@acme.com.br faz" })).toBeTruthy();
-    await click(within(flow()).getByRole("button", { name: "Continuar" }), 8);
-    const iara = within(flow()).getByRole("radiogroup", { name: "Nível de Iara" });
-    expect(within(iara).getByRole("radio", { checked: true }).textContent).toBe("Ler e escrever");
-    const lodi = within(flow()).getByRole("radiogroup", { name: "Nível de Lodi" });
-    expect(within(lodi).getByRole("radio", { checked: true }).textContent).toBe("Sem acesso");
+    expect(screen().getByRole("dialog", { name: "Qual agente vai usar?" }).textContent).toContain(
+      "atende@acme.com.br conectado",
+    );
+    const picks = within(flow()).getAllByRole("checkbox", { name: /^(Iara|Lodi)/ });
+    expect(picks.map((c) => c.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(within(flow()).getByRole("button", { name: "Acesso de Iara: Ler e escrever" })).toBeTruthy();
+  });
+
+  test("on a server without Composio, Gmail connected by app password from the onboarding row shows as connected", async () => {
+    const state = settingUp({ area: "support" });
+    const api = createFakeApi(state);
+    const mail = fakeMailOf.get(api);
+    if (!mail) throw new Error("no mail fake");
+    mail.providers = { ...MAIL_PROVIDERS, composio: false, presets: [...MAIL_PROVIDERS.presets, GMAIL_PRESET] };
+    await renderApp("/onboarding", { api });
+    await settle(14);
+    expect(appRows()).toEqual([{ name: "Gmail", end: "Conectar", sub: null }]);
+    await click(within(box()).getByRole("button", { name: "Conectar" }), 8);
+    const flow = () => screen().getAllByRole("dialog").at(-1) as HTMLElement;
+    // Gmail's own app password form, not Google's sign-in.
+    expect(within(flow()).queryByRole("button", { name: "Conectar com Google" })).toBeNull();
+    await act(async () => {
+      fireEvent.change(within(flow()).getByLabelText("Endereço de e-mail"), {
+        target: { value: "atende@acme.com.br" },
+      });
+      fireEvent.change(within(flow()).getByLabelText("Senha de app"), { target: { value: "abcd-efgh-ijkl-mnop" } });
+    });
+    await click(within(flow()).getByRole("button", { name: "Conectar" }), 8);
+    expect(calls(state, "mail.connectImap").at(-1)?.args[1]).toEqual({
+      preset: "gmail",
+      address: "atende@acme.com.br",
+      password: "[redacted]",
+    });
+    // Connected by app password: an IMAP account on the gmail preset, not provider "gmail".
+    expect(mail.accounts.map((m) => ({ provider: m.provider, preset: m.preset }))).toEqual([
+      { provider: "imap", preset: "gmail" },
+    ]);
+    // Which agent uses it: Iara, picked. Done, and nothing else to answer.
+    expect(screen().getByRole("dialog", { name: "Qual agente vai usar?" }).textContent).toContain(
+      "atende@acme.com.br conectado",
+    );
+    await click(within(flow()).getByRole("button", { name: "Pronto" }), 10);
+    expect(screen().queryByRole("dialog", { name: "Qual agente vai usar?" })).toBeNull();
+    expect(calls(state, "mail.setAgent").length).toBeGreaterThan(0);
+    // The row says Connected, with the address (and when its routine runs).
+    const [row] = appRows();
+    expect(row).toMatchObject({ name: "Gmail", end: "Conectado" });
+    expect(row?.sub).toContain("atende@acme.com.br");
+    // Its routine came with it, and the row says when it runs.
+    expect(row?.sub).toContain("09:00");
   });
 
   test("Continue arms the first delivery, then keeps the step; on to the plan, its step marked as shown", async () => {
@@ -1135,7 +1177,7 @@ describe("meeting the first agent and connecting its apps (ADR 0264, ADR 0242)",
     expect(heading()).toBe(OTHER);
     expect(eyebrow()).toBe("Passo 4 de 4 · O seu primeiro agente");
     expect(continueOff()).toBe(true);
-    // Under "Apps it uses": no list to scroll past, only Search apps, led by a few apps' marks. It waits for the agent's
+    // Under "Apps they use": no list to scroll past, only Search apps, led by a few apps' marks. It waits for the agent's
     // name and work.
     const apps = box().querySelector(".onb-form .onb-apps") as HTMLElement;
     expect(apps.closest(".ac-field")?.textContent).toContain("Apps que ele usa");
@@ -1273,6 +1315,33 @@ describe("the plan (agentes.chat Cloud, ADR 0079)", () => {
     expect(calls(state, "orgs.billingLink").map((c) => c.args)).toEqual([[ORG_ID, "onboarding", "team"]]);
   });
 
+  test("a plan they already paid for takes the offer's place: its day, its renewal and one button, to the billing page", async () => {
+    const waiting = { plan: "team", until: "2027-08-20", renews: true, price: "$360" };
+    plans(PLANS, null, 200, undefined, waiting);
+    const state = settingUp({ held: true, step: "agents", area: "support" });
+    await open(state);
+    expect(heading()?.replaceAll("\u00a0", " ")).toBe("Seu plano Equipe está pago até 20 ago 2027");
+    expect(lead()).toBe("Nada é cobrado agora. Ele renova nessa data por $360.");
+    expect(box().querySelector(".onb-offer")).toBeNull();
+    expect(footNote()).toBe("Agora não");
+    expect(footActs()).toEqual([expect.stringMatching(/^Usar aqui/)]);
+    // No plan in the link: the billing page offers theirs first, and never a second one's Checkout.
+    await click(button(/^Usar aqui/), 6);
+    expect(calls(state, "orgs.billingLink").map((c) => c.args)).toEqual([[ORG_ID, "onboarding"]]);
+    await click(button("Agora não"));
+    expect(screen().getByRole("dialog").textContent).toContain("Usar aqui");
+    expect(screen().getByRole("dialog").textContent).toContain("Dá para usar o seu depois, no workspace.");
+  });
+
+  test("back once that plan is in this workspace: it says so and offers none, until the hold lifts", async () => {
+    plans(PLANS, null, 200, undefined, undefined, { name: "Equipe", next: { on: "2027-08-20", amount: "$360" } });
+    await open(settingUp({ held: true, step: "agents", area: "support" }));
+    expect(heading()).toBe("O time da Acme começa com a Iara");
+    expect(box().textContent).toContain("O plano Equipe já está neste workspace. Os agentes começam em instantes.");
+    expect(box().querySelector(".onb-offer")).toBeNull();
+    expect(footActs()).toEqual([]);
+  });
+
   test("on a phone, Not now goes under the step's button, never over it", async () => {
     plans(PLANS);
     const real = window.matchMedia.bind(window);
@@ -1396,7 +1465,7 @@ describe("the plan (agentes.chat Cloud, ADR 0079)", () => {
     await open(state);
     expect(heading()).toBe("O time da Acme começa com a Iara");
     expect(lead()).toBeUndefined();
-    expect(box().querySelector(".onb-offer__name")?.textContent).toContain("Um plano do agentes.chat");
+    expect(box().querySelector(".onb-offer__name")?.textContent).toContain("Um plano do LazyAgents");
     expect(box().querySelector(".onb-offer__fine")?.textContent).toBe("Agentes sem limite. Cancele em um clique.");
     expect(footActs()).toEqual([expect.stringMatching(/^Assinar o plano/)]);
     expect(screen().queryByRole("button", { name: "Ver todos os planos" })).toBeNull();
@@ -1603,7 +1672,7 @@ describe("Jev's key, for the server's owner with none (ADR 0073 §10)", () => {
     const state = await atAi({ ...noKey });
     expect(heading()).toBe(JEV);
     expect(lead()).toBe(
-      "O agentes.chat funciona melhor com o Jev, um modelo rápido da TypeSafe que toma as pequenas decisões do time.",
+      "O LazyAgents funciona melhor com o Jev, um modelo rápido da TypeSafe que toma as pequenas decisões do time.",
     );
     // On the box: the team, and Jev's mark at the end of their trail.
     expect(document.querySelector(".onbw__cast [data-mark='typesafe']")).toBeTruthy();
@@ -1945,6 +2014,7 @@ describe("the worst case, measured by CI's geometry in German and Russian too", 
   };
 
   test("the first question, a team's name, the work, its agent and Other, with the longest names", async () => {
+    plans(PLANS);
     const first = await open(newcomer(true, { name: PERSON }), "/onboarding", 10);
     expect(heading()).toBe(PURPOSE);
     await languages(first.services);

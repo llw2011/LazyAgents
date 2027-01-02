@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
@@ -6,10 +6,12 @@ setupDom();
 import { type AgentQuestion, ApiError, type AppNotification } from "@agenteschat/client";
 import { type SoundName, setSoundPlayer } from "@agenteschat/client/lib/sounds";
 import { applyStyles, seen } from "@agenteschat/ui/testing";
-import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { dispatchPushOpen, pushOpenPath } from "../src/lib/push-open";
+import { setSoundChoice } from "../src/lib/sounds";
 import { appCss } from "./app-css";
 import { ADA_ID, ATLAS_ID, createFakeApi, ENG_ID, type FakeState, fakeMachinesOf, ORG_ID, seedState } from "./fake-api";
+import { emailQuestion } from "./fakes/email-question";
 import { notification } from "./fakes/notifications";
 import { renderApp, screen, settle } from "./render";
 
@@ -228,6 +230,29 @@ describe("Notificações", () => {
     const line = (id: string) => row(id).querySelector(".ib-row__line")?.textContent;
     expect(line("Backup")).toBe("Atlas espera o computador para rodar uma rotina");
     expect(line("Resumo")).toBe("Esperando: a IA do agente não consegue rodar no computador");
+  });
+
+  test("an ask several people made names them all, whatever it is for", async () => {
+    const people = [
+      { type: "user" as const, id: "u-joao" },
+      { type: "user" as const, id: "u-marina" },
+    ];
+    const reasons = ["channel_agent", "webhook", "voice", "connector", "agent_ai"];
+    const ask = (reason: string, n: number) =>
+      notification({
+        id: `${reason}-${n}`,
+        kind: "admin_ask",
+        actors: people.slice(0, n),
+        count: n,
+        source: { agentId: ADA_ID, label: "Ada" },
+        latest: { reason, title: "GitHub" },
+      });
+    await go(seed(reasons.flatMap((r) => [ask(r, 1), ask(r, 2)])));
+    const line = (id: string) => row(id).querySelector(".ib-row__line")?.textContent;
+    for (const r of reasons) {
+      expect(line(`${r}-1`)).toStartWith("João pede ");
+      expect(line(`${r}-2`)).toMatch(/^João e .+ pedem /);
+    }
   });
 
   test("routines waiting on a plan: how many and when it comes back, its day when that isn't today", async () => {
@@ -695,6 +720,22 @@ describe("Notificações", () => {
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
   });
 
+  test("a question asked for an email is titled by the question alone, who wrote under it, the rest behind Details", async () => {
+    const { latest } = emailQuestion({ agentId: ADA_ID, channelId: `dm-${ADA_ID}`, createdAt: ago(5) });
+    const source = { channelId: `dm-${ADA_ID}`, dmId: `dm-${ADA_ID}`, questionId: "q-mail" };
+    const actors = [{ type: "agent" as const, id: ADA_ID }];
+    await go(seed([notification({ id: "n-mail", kind: "agent_question", waiting: true, actors, source, latest })]));
+    const question = "Do we ship to Portugal, and how long does it take?";
+    expect(row("n-mail").querySelector(".ib-row__line")?.textContent).toBe(question);
+    const item = await open("n-mail");
+    expect(item.querySelector(".rq__lead")?.textContent).toBe(question);
+    expect(item.textContent).toContain("Rui Prado <rui.prado@example.net>");
+    expect(item.textContent).not.toMatch(/Shipping to Portugal|The wiki has the prices/);
+    await click(within(item).getByRole("button", { name: "Detalhes do pedido" }));
+    expect(item.textContent).toContain("Assunto: Shipping to Portugal");
+    expect(item.textContent).toContain("The wiki has the prices, but not where we deliver.");
+  });
+
   test("a long message before a question opens whole from its preview", async () => {
     const report = `**A migração terminou.**\n\n${"Um parágrafo sobre as tabelas copiadas e os índices refeitos. ".repeat(12)}\n\nFim do resumo.`;
     await go(
@@ -951,6 +992,60 @@ describe("Notificações", () => {
     setSoundPlayer(null);
   });
 
+  test("in the desktop app, what the page left silent plays the system's sound with its notification, never both", async () => {
+    const w = window as { __agentesDesktop?: unknown; __TAURI_INTERNALS__?: unknown };
+    const notified: Record<string, unknown>[] = [];
+    w.__agentesDesktop = { version: "0.9.13" };
+    w.__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: { request?: Record<string, unknown> }) => {
+        if (args?.request?.kind === "notify") notified.push(args.request);
+        return cmd === "this_mac" ? { orgs: [] } : {};
+      },
+    };
+    // The window behind others: a reply plays nothing (only in front), a mention plays its sound.
+    const away = spyOn(document, "hasFocus").mockReturnValue(false);
+    const heard: SoundName[] = [];
+    setSoundPlayer((name) => heard.push(name));
+    try {
+      const { sockets } = await go();
+      const socket = sockets.last();
+      await act(async () => socket.open());
+      const push = (id: string, kind: AppNotification["kind"]) =>
+        act(async () =>
+          socket.push({
+            type: "event",
+            scope: "user",
+            event: {
+              type: "notification.upserted",
+              notification: notification({
+                id,
+                kind,
+                actors: [{ type: "user", id: "u-joao" }],
+                source: { dmId: "dm-1" },
+              }),
+            },
+          }),
+        );
+      await push("n-dm", "dm");
+      await push("n-mention", "mention");
+      // The second waits its turn behind the first.
+      await waitFor(() => expect(notified).toHaveLength(2), { timeout: 8000 });
+      expect(heard).toEqual(["mention"]);
+      expect(notified.map((r) => r.sound ?? null)).toEqual([true, null]);
+      // Every sound off on this device: no sound from the notification either.
+      setSoundChoice("off");
+      await push("n-dm-2", "dm");
+      await waitFor(() => expect(notified).toHaveLength(3), { timeout: 8000 });
+      expect(notified.map((r) => r.sound ?? null)).toEqual([true, null, null]);
+    } finally {
+      setSoundChoice("tactile");
+      setSoundPlayer(null);
+      away.mockRestore();
+      delete w.__agentesDesktop;
+      delete w.__TAURI_INTERNALS__;
+    }
+  });
+
   test("Marcar tudo como lido, then Desfazer marks the same ones unread", async () => {
     const { state } = await go();
     // The header's button, not a second one in the filters' menu.
@@ -1145,6 +1240,26 @@ describe("a plan almost at its weekly or monthly limit", () => {
   });
 });
 
+test("a department near its budget: said once, in percent; Abrir goes to Consumo by department", async () => {
+  const state = seed([
+    notification({
+      id: "n-dept",
+      kind: "department_budget",
+      source: { label: "Vendas" },
+      latest: { percent: 84, text: "Vendas usou 84% do orçamento deste mês." },
+      updatedAt: ago(3),
+    }),
+  ]);
+  state.agentGroups = [{ id: "g-sales", name: "Vendas", agentIds: [ADA_ID] }];
+  const { router } = await go(state);
+  expect(row("n-dept").textContent?.match(/84% do orçamento deste mês/g)).toHaveLength(1);
+  await open("n-dept");
+  await click(within(read()).getByRole("button", { name: "Abrir" }));
+  await settle(8);
+  expect(router.state.location.search).toMatchObject({ tab: "usage", by: "departments" });
+  expect(screen().getByRole("radio", { name: "Setores" }).getAttribute("aria-checked")).toBe("true");
+});
+
 describe("a team, an app to connect and a skill to install", () => {
   test("who asks for what, where and why; Abrir goes to the card in its conversation", async () => {
     const card = (id: string, action: string, label: string | undefined, text: string, source: object) =>
@@ -1182,6 +1297,44 @@ describe("a team, an app to connect and a skill to install", () => {
     await settle(8);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/c/${ENG_ID}`);
     expect(router.state.location.search).toMatchObject({ m: "m-app" });
+  });
+
+  test("an agent proposing a change on itself never repeats its own name on both sides", async () => {
+    const base = seedState();
+    const person = base.members[0];
+    if (!person) throw new Error("missing member");
+    const state = seed([
+      notification({
+        id: "self",
+        kind: "change_request",
+        waiting: true,
+        actors: [{ type: "agent", id: ADA_ID }],
+        source: { proposalId: "p-self", agentId: ADA_ID, label: "Ada" },
+        latest: {},
+        updatedAt: ago(2),
+      }),
+      notification({
+        id: "other",
+        kind: "change_request",
+        waiting: true,
+        actors: [{ type: "user", id: person.userId }],
+        source: { proposalId: "p-other", agentId: ADA_ID, label: "Ada" },
+        latest: {},
+        updatedAt: ago(1),
+      }),
+    ]);
+    const api = createFakeApi(state);
+    const { services } = await renderApp(`/org/${ORG_ID}/notifications`, { api });
+    await settle(6);
+    const line = (id: string) => row(id).querySelector(".ib-row__line")?.textContent;
+    expect(line("self")).toBe("Propostas de melhoria de Ada");
+    expect(line("other")).toBe(`${person.name} pede uma mudança em Ada`);
+    await act(async () => {
+      await services.i18n.changeLanguage("en");
+    });
+    await settle(2);
+    expect(line("self")).toBe("Improvement proposals from Ada");
+    expect(line("other")).toBe(`${person.name} asks for a change to Ada`);
   });
 });
 
@@ -1324,7 +1477,8 @@ describe("what the workspace itself tells: nobody's face, its own", () => {
     expect(button()).toBeNull();
   });
 
-  test("an agent held on agentes.chat Cloud: its name, then the hold's whole line, never its reason", async () => {
+  // This fork has no agentes.chat Cloud: a hold reads its plain line, never the Cloud's rules or an upstream address.
+  test("an agent held: its name, then the hold's whole line, never its reason", async () => {
     const held = notification({
       id: "n-held",
       kind: "org_standing",
@@ -1334,8 +1488,7 @@ describe("what the workspace itself tells: nobody's face, its own", () => {
     });
     await go(seed([held]));
     expect(row("n-held").querySelector(".nt-what")?.textContent).toBe("Ada está em pausa");
-    const line =
-      "Este agente está pausado. As nossas regras de rede viram sinais de abuso no tráfego dele (Termos, seção 5). Para contestar, escreva para legal@agentes.chat.";
+    const line = "Este agente está pausado por enquanto.";
     expect(row("n-held").querySelector(".ib-row__sub")?.textContent).toBe(line);
     // How to contest it is never cut off: the row keeps one line, the open item says it whole.
     expect(row("n-held").getAttribute("aria-label")).toBe("Ada está em pausa, não lida");
@@ -1347,34 +1500,21 @@ describe("what the workspace itself tells: nobody's face, its own", () => {
     expect(row("n-held").getAttribute("aria-label")).toBe("Ada está em pausa");
   });
 
-  test("the workspace held or suspended on agentes.chat Cloud reads as the restriction, never 'review'", async () => {
-    const contest = "Para contestar, escreva para legal@agentes.chat.";
+  // This fork has no agentes.chat Cloud: a workspace's hold reads its reason as a server of one's own says it, even
+  // where the notification says Cloud, and never an upstream address to contest it.
+  test("the workspace held or suspended reads its reason, never the Cloud's words", async () => {
     const standing = (id: string, latest: AppNotification["latest"]) =>
       notification({ id, kind: "org_standing", latest, updatedAt: ago(2) });
     await go(
       seed([
         standing("n-review", { statusTo: "hold", text: "review", cloud: true }),
-        standing("n-flagged", { statusTo: "hold", text: "review.phishing_impersonation", cloud: true }),
-        standing("n-new", { statusTo: "hold", text: "review.something_new", cloud: true }),
-        standing("n-hold", { statusTo: "hold", text: "Termos 5: phishing", cloud: true }),
-        standing("n-suspended", { statusTo: "suspended", text: "Termos 5: spam", cloud: true }),
         standing("n-self", { statusTo: "hold", text: "review" }),
       ]),
     );
-    // Each says its line whole once open.
     const line = async (id: string) => (await open(id)).querySelector(".ib-read__say")?.textContent;
-    const review =
-      "Pausado para uma análise de segurança, até a nossa equipe olhar o caso. As nossas verificações automáticas detectaram uma atividade que pode violar os nossos Termos (seção 5).";
-    expect(await line("n-review")).toBe(`${review} ${contest}`);
-    // What the automatic hold flagged, named; a category the app doesn't know reads as plain review.
-    expect(await line("n-flagged")).toBe(
-      `Pausado para uma análise de segurança, até a nossa equipe olhar o caso. As nossas verificações automáticas detectaram uma atividade que parece envolver phishing ou imitação de uma marca, o que os nossos Termos não permitem (seção 5). ${contest}`,
-    );
-    expect(await line("n-new")).toBe(`${review} ${contest}`);
-    expect(await line("n-hold")).toBe(`Este workspace está em espera: Termos 5: phishing. ${contest}`);
-    expect(await line("n-suspended")).toBe(`Este workspace está suspenso: Termos 5: spam. ${contest}`);
-    // A self-hosted server: the reason, as it always read.
+    expect(await line("n-review")).toBe("review");
     expect(await line("n-self")).toBe("review");
+    expect(document.body.textContent).not.toContain("legal@agentes.chat");
   });
 });
 

@@ -12,6 +12,7 @@ import {
 } from "@agenteschat/client/lib/devices";
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { deviceTarget } from "@/components/devices/DeviceNotice";
+import { rememberPublicUrl } from "@/lib/public-origin";
 import { createFakeApi, ENG_ID, fakeDevicesOf, fakeMachinesOf } from "./fake-api";
 import { notification } from "./fakes/notifications";
 import {
@@ -29,6 +30,7 @@ import {
   SAM,
 } from "./fixtures/devices";
 import { renderApp, screen, settle, showIn } from "./render";
+import { pointed, told } from "./told";
 
 let home: string | undefined;
 /** The address this page is open at: the desktop app takes a pair link of an https server only. */
@@ -40,6 +42,7 @@ const servedAt = (url: string) => {
 afterEach(() => {
   cleanup();
   setSystemTime();
+  rememberPublicUrl(null);
   if (home) domWindow().happyDOM.setURL(home);
 });
 
@@ -612,7 +615,7 @@ describe("Settings › Devices", () => {
     await show(`/org/${ORG_ID}/settings/devices/${MAC}`);
     const card = screen().getByRole("heading", { name: "Sam's MacBook Pro" }).closest(".ac-card") as HTMLElement;
     expect(card.querySelector(".dv-permission")?.textContent).toBe(
-      "1 agent can't run anything on Sam's MacBook ProTheir commands, tasks and browser don't start there. Restart the computer and, if it goes on, update agentes.chat on it.What it said: Failed to listen at ::1",
+      "1 agent can't run anything on Sam's MacBook ProTheir commands, tasks and browser don't start there. Restart the computer and, if it keeps happening, update LazyAgents on it.What it said: Failed to listen at ::1",
     );
     expect(within(card).getByText("Needs you")).toBeTruthy();
     cleanup();
@@ -737,6 +740,8 @@ describe("Settings › Devices", () => {
 
 describe("Connect a device", () => {
   test("a server: the one line, then the computer asking to join, then connected", async () => {
+    // As in the desktop app: the page at the server's address on this computer, its links at the one people open.
+    rememberPublicUrl("https://agents.example.org");
     const { state, devices, services } = await open(`/org/${ORG_ID}/settings/devices`);
     await click(screen().getByRole("button", { name: "Connect a device" }));
     const chooser = screen().getByRole("dialog", { name: "Connect a device" });
@@ -744,6 +749,11 @@ describe("Connect a device", () => {
     await click(within(chooser).getByRole("button", { name: /A server or VPS/ }));
     const dialog = screen().getByRole("dialog", { name: "Connect a server" });
     expect(dialog.querySelector("code")?.textContent).toBe("curl -fsSL https://agents.example.org/i/7KQ2-M9X1 | sh");
+    // The line lets a computer in: no agent asked about this page is given it, nor the address that has it.
+    expect(told(dialog)).not.toContain("7KQ2");
+    const script = within(dialog).getByRole("link", { name: "Read the script first" });
+    expect(script.getAttribute("href")).toBe("https://agents.example.org/i/7KQ2-M9X1");
+    expect(pointed(script)).toBe("");
     expect(dialog.textContent).toContain("Works once, for 10 minutes");
     expect(dialog.textContent).toContain("Waiting for the server…");
     await click(within(dialog).getByRole("radio", { name: "Windows" }));
@@ -845,7 +855,7 @@ describe("Connect a device", () => {
         `/org/${ORG_ID}/settings/devices/${MAC}`,
       );
       // Another Mac of mine can still be connected from here.
-      expect(within(dialog).getByRole("link", { name: "Open the agentes.chat app" })).toBeTruthy();
+      expect(within(dialog).getByRole("link", { name: "Open the LazyAgents app" })).toBeTruthy();
       devices.set({ ...list, devices: list.devices.map((d) => (d.id === MAC ? { ...d, ownerUserId: ANA } : d)) });
       await refetch(services);
       expect(dialog.textContent).not.toContain("Already connected");
@@ -928,7 +938,7 @@ describe("Connect a device", () => {
     await click(within(dialog).getByRole("button", { name: "Done" }));
     expect(stepsOf(dialog)).toEqual(["done folded", "current", "waiting folded", "waiting folded"]);
     // Ticked by hand: opened again from its title, it may be unticked.
-    await click(within(dialog).getByRole("button", { name: "Turn on Developer options" }));
+    await click(within(dialog).getByRole("button", { name: "Turn on Developer options (done)" }));
     expect(stepsOf(dialog)).toEqual(["done", "current folded", "waiting folded", "waiting folded"]);
     await click(within(dialog).getByRole("button", { name: "Not done yet" }));
     expect(stepsOf(dialog)).toEqual(["current", "waiting folded", "waiting folded", "waiting folded"]);
@@ -953,7 +963,7 @@ describe("Connect a device", () => {
     await refetch(services);
     // Seen, even before Allow: every step before it ticks by itself, and none may be unticked.
     expect(stepsOf(dialog)).toEqual(["done folded", "done folded", "done folded", "needs"]);
-    await click(within(dialog).getByRole("button", { name: "Turn on Developer options" }));
+    await click(within(dialog).getByRole("button", { name: "Turn on Developer options (done)" }));
     expect(within(dialog).queryByRole("button", { name: "Not done yet" })).toBeNull();
     await click(within(dialog).getByRole("button", { name: "Tap Allow on the phone" }));
     const allow = dialog.querySelector('.dv-step[data-state="needs"]');
@@ -1523,7 +1533,7 @@ describe("iPhones over Wi-Fi", () => {
     const step = () => dialog().querySelector('.dv-step[data-state="current"], .dv-step[data-state="needs"]');
     expect(step()?.textContent).toContain("iPhone connected");
     const offer = within(step() as HTMLElement).getByRole("list", {
-      name: "iPhones on the Wi-Fi of Sam's MacBook Pro",
+      name: "iPhones on Sam's MacBook Pro's Wi-Fi",
     });
     expect(offer.textContent).toContain("Also on this Mac's Wi-Fi: Ana's iPhone 14");
     // Never used before it's picked: nothing asks the Mac to.
@@ -2008,6 +2018,38 @@ describe("A device's page", () => {
     expect(internet.getAttribute("aria-checked")).toBe("false");
     expect(internet.hasAttribute("disabled")).toBe(true);
     expect(screen().queryByRole("button", { name: "Use this one" })).toBeNull();
+  });
+
+  test("a description changed elsewhere while its field has the caret: the field follows, and leaving it sends nothing", async () => {
+    const { state, devices, services } = await open(`/org/${ORG_ID}/settings/devices/${MAC}`);
+    const field = screen().getByRole<HTMLTextAreaElement>("textbox", { name: "Description" });
+    await act(async () => field.focus());
+    const list = acmeDevices();
+    for (const d of list.devices) if (d.id === MAC) d.description = "Runs the nightly builds";
+    devices.set(list);
+    await refetch(services);
+    expect(field.value).toBe("Runs the nightly builds");
+    await act(async () => field.blur());
+    expect(calls(state, "devices.updateComputer")).toEqual([]);
+  });
+
+  test("a description that failed to save keeps what was typed, and leaving the field sends it again", async () => {
+    const { state, devices } = await open(`/org/${ORG_ID}/settings/devices/${MAC}`);
+    const field = screen().getByRole<HTMLTextAreaElement>("textbox", { name: "Description" });
+    const save = devices.client.updateComputer;
+    devices.client.updateComputer = async () => {
+      throw new Error("no answer");
+    };
+    const typed = "The build Mac for the phone app";
+    await act(async () => fireEvent.change(field, { target: { value: typed } }));
+    await act(async () => fireEvent.blur(field));
+    await settle(4);
+    expect(field.value).toBe(typed);
+    devices.client.updateComputer = save;
+    await act(async () => fireEvent.blur(field));
+    await settle(4);
+    expect(calls(state, "devices.updateComputer").map((c) => c.args)).toEqual([[ORG_ID, MAC, { description: typed }]]);
+    expect(field.value).toBe(typed);
   });
 
   test("an admin turns every computer's help off for the workspace from the devices list", async () => {

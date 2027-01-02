@@ -1,4 +1,5 @@
 import type { AppLocale } from "@agenteschat/i18n/locale";
+import type { CodingMode } from "@agenteschat/providers/coding";
 import type { PlanModel } from "@agenteschat/providers/plans";
 import type { PackageCard, PackageChoices, PackageDetails } from "@agenteschat/tokens/agent-package";
 import type { DriveLinkMinutes } from "@agenteschat/tokens/files";
@@ -7,6 +8,7 @@ import type { CodeApi } from "../code/api";
 import type { DashboardsApi } from "../dashboards/api";
 import type { ChatPrefs } from "../lib/chat-look";
 import type { OnboardingStepId } from "../lib/onboarding";
+import type { PostedQuote } from "../lib/quotes";
 import type { LegacyPrefsPatch, LodiPrefs, LodiPrefsPatch } from "../lib/right-hand-prefs";
 import type { Seat } from "../lib/seat";
 import type {
@@ -102,6 +104,7 @@ import type {
   AgentSecret,
   AgentSetup,
   AgentSetupResult,
+  AgentSignature,
   AgentSkill,
   AgentStatus,
   AgentStyle,
@@ -110,6 +113,7 @@ import type {
   AiAccounts,
   AiStatus,
   ApiRule,
+  AppAudience,
   AppConsent,
   AppConsentDecision,
   AppNotification,
@@ -170,6 +174,9 @@ import type {
   ComputerSetup,
   ComputerTarget,
   Connection,
+  ConnectionAudience,
+  ConnectionLevelSaved,
+  ConnectionResources,
   ConnectLink,
   ConnectLinkState,
   ConnectOutcome,
@@ -181,9 +188,11 @@ import type {
   CustomConnectStart,
   CustomServer,
   DatabaseActionName,
+  DatabaseConnected,
   DatabaseConnection,
   DatabaseConnectionInput,
   DatabaseTable,
+  DeleteWorkspaceInput,
   DeletionProofInput,
   DesktopPictureView,
   DesktopRelease,
@@ -291,7 +300,9 @@ import type {
   Message,
   MessageCard,
   MessageCards,
+  MessageChanges,
   MessagePin,
+  MessageReportReason,
   MessageVersion,
   Mission,
   MissionBrain,
@@ -322,6 +333,8 @@ import type {
   NewAgentSetup,
   NotebookPage,
   NoticeCategory,
+  NoticeFrom,
+  NoticeLevel,
   NoticePrefs,
   NotificationCount,
   NotificationFilter,
@@ -355,9 +368,11 @@ import type {
   ReminderInput,
   RemovalPreview,
   RequestHeader,
+  ResourceChoice,
   RightHandApprovals,
   RightHandApprovalsInput,
   RightHandPlace,
+  RightHandToolServers,
   Role,
   RoleInput,
   RoleMailLoss,
@@ -392,10 +407,16 @@ import type {
   SidebarPlace,
   SidebarSection,
   SidebarView,
-  SignInMethod,
+  SignatureOf,
+  SignaturePictureInput,
+  SignatureShown,
   SignInOptions,
   SignInProvider,
+  SignIns,
   Skill,
+  SkillAccessPatch,
+  SkillChange,
+  SkillChangeDetail,
   SkillDetail,
   SkillDraft,
   SkillDraftInput,
@@ -406,6 +427,8 @@ import type {
   SkillSettings,
   SkillSourceUpdate,
   SkillSuggestion,
+  SkillText,
+  SkillVersion,
   SpeechKey,
   SpeechKeyInput,
   StartChoice,
@@ -437,6 +460,8 @@ import type {
   ThreadPatch,
   ToolDecision,
   TrashedArtifact,
+  TwoStep,
+  TwoStepPolicy,
   UndoAllResult,
   UnreadFile,
   UnreadTask,
@@ -452,14 +477,23 @@ import type {
   WikiBulkFailed,
   WikiBulkTarget,
   WikiFolderAudience,
+  WikiFolderState,
+  WikiFollow,
+  WikiGitBranches,
   WikiGitConflictDetail,
+  WikiGitFolder,
+  WikiGitPreview,
+  WikiGitRepository,
   WikiGitResolution,
+  WikiGitRuns,
   WikiGitSync,
   WikiGitSyncInput,
   WikiGitSyncResult,
+  WikiGitTarget,
   WikiGraph,
   WikiImportInput,
   WikiImportResult,
+  WikiMessageSource,
   WikiPage,
   WikiPageInput,
   WikiPageSummary,
@@ -560,6 +594,8 @@ export interface ApiClient {
         liveRef?: { artifactId: string; selection?: unknown };
         /** Sent from the thread panel ("Responder"): the server marks the thread opened by the reply, as for text. */
         openThread?: boolean;
+        /** The passages quoted in `text`, as `chat.post` takes them; an older server ignores them. */
+        quotes?: PostedQuote[];
       },
     ): Promise<{ clipId: string }>;
   };
@@ -599,6 +635,8 @@ export interface ApiClient {
     updateMe(input: { locale: AppLocale; auto?: boolean }): Promise<void>;
     /** My own area, asked once during the onboarding, or `skipped` (`PUT /me/work-area`). */
     setWorkArea(area: WorkAreaAnswer): Promise<void>;
+    /** What I send from a phone where agents are may go to AI companies (`PUT /me/ai-sharing`), on every phone. */
+    setAiSharing(on: boolean): Promise<void>;
     /** A one-time sign-in for the phone app, shown as a QR code. */
     phoneSignIn(): Promise<PhoneSignIn>;
     /**
@@ -606,8 +644,28 @@ export interface ApiClient {
      * `reauth.sign_in` (403) without a sign-in in the last 10 minutes.
      */
     addPassword(password: string): Promise<void>;
-    /** The providers I sign in with, and the ones I may link. */
-    signIns(): Promise<{ providers: SignInMethod[] }>;
+    /** My two-step sign-in (ADR 0352). */
+    twoStep(): Promise<TwoStep>;
+    /**
+     * A secret for my authenticator app. After 10 minutes signed in it asks for proof (403): `reauth.password`,
+     * `reauth.code` (`sendTwoStepCode` emails it) or `reauth.sign_in`.
+     */
+    startTwoStep(proof?: { password?: string; code?: string }): Promise<{ uri: string; secret: string }>;
+    sendTwoStepCode(): Promise<CodeSent>;
+    /** The app's first code turns it on and answers my recovery codes, this once. */
+    confirmTwoStep(code: string): Promise<{ codes: string[] }>;
+    newRecoveryCodes(code: string): Promise<{ codes: string[] }>;
+    turnTwoStepOff(code: string): Promise<void>;
+    /** It was about to go off (`offAt`): it stays. */
+    keepTwoStep(): Promise<void>;
+    /** Whether a workspace asks everybody for it (its owners). */
+    twoStepPolicy(orgId: string): Promise<TwoStepPolicy>;
+    /** `two_step.yours_first` (409) until mine is on. */
+    requireTwoStep(orgId: string, required: boolean): Promise<TwoStepPolicy>;
+    /** The providers I sign in with, the ones I may link, and my last sign-ins. */
+    signIns(): Promise<SignIns>;
+    /** Ends every session of mine but this one. */
+    signOutOthers(): Promise<void>;
     /** Unlinks one; `sign_in.last` (409) when nothing else would sign me in. */
     unlinkSignIn(provider: SignInProvider): Promise<void>;
     /** What deleting my account would close, leave and remove. */
@@ -759,6 +817,11 @@ export interface ApiClient {
     /** Stops the agents' Live Activity on this install (its switch turned off, or signing out). */
     liveActivityOff(installId: string): Promise<void>;
     /**
+     * What this phone's Home Screen widget reads its person's agents with, by itself (ADR 0307): it opens that alone and
+     * ends with this session, which always gets the same one.
+     */
+    homeWidgetKey(): Promise<string>;
+    /**
      * Of these notification ids (at most 100), the ones no longer open and unread for me (read, done, snoozed or
      * gone): a browser closes the notifications it still shows for them (clear on read, ADR 0071).
      */
@@ -780,11 +843,12 @@ export interface ApiClient {
     }): Promise<{ organization: Organization; generalChannelId: string } & OpenedWorkspace>;
     /**
      * Its owner's progress in setting it up: the furthest step reached (it only moves forward), or `finished`, whose
-     * answer says where it opens and carries `/me`. Null from a server that doesn't keep it.
+     * answer says where it opens and carries `/me` (`planByEmail`: a workspace waiting for its first plan has its
+     * owner emailed about it now). Null from a server that doesn't keep it.
      */
     saveOnboarding(
       orgId: string,
-      input: { step: OnboardingStepId } | { finished: true },
+      input: { step: OnboardingStepId } | { finished: true; planByEmail?: true },
     ): Promise<({ step: OnboardingStepId; finished: boolean } & OpenedWorkspace) | null>;
     /** Owners: emails me the code that deleting this workspace takes (as `account.deletionCode`). */
     deletionCode(orgId: string): Promise<CodeSent>;
@@ -792,7 +856,7 @@ export interface ApiClient {
      * Owners: closes the workspace for everyone now and deletes it for good 7 days later (`dueAt`); already being
      * deleted, its date. Proof as `account.delete`'s; 429 after 3 deletions of it in a day.
      */
-    deleteWorkspace(orgId: string, input?: DeletionProofInput): Promise<{ dueAt: string }>;
+    deleteWorkspace(orgId: string, input?: DeleteWorkspaceInput): Promise<{ dueAt: string }>;
     /** Owners, before its date: it opens again. `org.not_restorable` (409) once the date passed. */
     restore(orgId: string): Promise<void>;
     /** Owners: emails me the code that resetting this workspace takes (a deletion's code doesn't). */
@@ -1062,6 +1126,8 @@ export interface ApiClient {
     denyTeam(orgId: string, messageId: string): Promise<{ card: TeamProposalCard }>;
     /** "Desfazer" on the team's receipt, within a day. */
     undoTeam(orgId: string, messageId: string): Promise<{ card: TeamProposalCard }>;
+    /** "Depois" on the first tasks under a team I created: they don't come back. */
+    putOffTeamTasks(orgId: string, messageId: string): Promise<{ card: TeamProposalCard }>;
     /** "Ajustar": one agent's draft on the open card. */
     adjustTeamAgent(
       orgId: string,
@@ -1349,6 +1415,8 @@ export interface ApiClient {
         limit?: number;
         /** Also what the page's cards show (`include=cards`), handed here before the messages return. */
         onCards?: (cards: MessageCards) => void;
+        /** Also what changed here in the last two minutes (`include=changes`); never called by an older server. */
+        onChanges?: (changes: MessageChanges) => void;
       },
     ): Promise<Message[]>;
     post(
@@ -1380,7 +1448,7 @@ export interface ApiClient {
          */
         liveRef?: LiveRefInput;
         /** "Citar": the passages quoted in `body`, in order, each with its message or file. Stored as `meta.quotes`. */
-        quotes?: { text: string; messageId?: string; artifactId?: string }[];
+        quotes?: PostedQuote[];
         /**
          * "Encaminhar" (ADR 0337): a message I can read, passed on here with `body` as my comment (may be empty). The
          * server stores `meta.forwarded` and brings its files. 404 `message.forward_not_found`, 403
@@ -1391,6 +1459,8 @@ export interface ApiClient {
         codingRefs?: { handle: string; connectionId: string; sessionId: string }[];
         /** An app or an agent worded `body`, even in part, and I sent it with a button (`UNTYPED`). */
         untyped?: true;
+        /** Said in my car, where a voice reads the reply to me (ADR 0354): stored as `meta.aloud`. */
+        aloud?: true;
       },
     ): Promise<Message>;
     /** Changes the words of a message I wrote. 409 `message.not_editable`: a voice message, a card's answer… */
@@ -1468,6 +1538,8 @@ export interface ApiClient {
     addRule(orgId: string, agentId: string, input: { connectionId: string; tool: string }): Promise<void>;
     /** The agent asks again for that kind (admins, the agent's owner, a personal connection's person). */
     removeRule(orgId: string, agentId: string, ruleId: string): Promise<void>;
+    /** Undo of `removeRule` by whoever took it off: the same rule again, under an id of its own. */
+    restoreRule(orgId: string, agentId: string, ruleId: string): Promise<void>;
     /** Who approves for me, and whom I approve for (ADR 0139). */
     covers(orgId: string): Promise<ApprovalCovers>;
     setCover(orgId: string, input: ApprovalCoverInput): Promise<ApprovalCovers>;
@@ -1545,8 +1617,16 @@ export interface ApiClient {
      * 409 `connector.label_taken`.
      */
     rename(orgId: string, connectionId: string, label: string): Promise<Connection>;
+    /** The team's connected apps with who each is for (who manages connectors). Absent on an older client. */
+    audiences?(orgId: string): Promise<AppAudience[]>;
+    /** Who a team connection is for: agents use it only in work for them, from now on. */
+    setAudience?(orgId: string, connectionId: string, audience: ConnectionAudience): Promise<ConnectionAudience>;
     /** Moves the person's own connection to the team (they must manage connectors). 409: the team already has it. */
     moveToTeam(orgId: string, connectionId: string): Promise<Connection>;
+    /** Meta Ads: the ad accounts and Pages its sign-in shares, read from Meta now, and which of them agents use. */
+    resources(orgId: string, connectionId: string): Promise<ConnectionResources>;
+    /** Null: all of a kind; one left out stays as it was. */
+    setResources(orgId: string, connectionId: string, choice: ResourceChoice): Promise<Required<ResourceChoice>>;
     /**
      * "Tirar de um agente": every grant the agent has on the connection goes (its person, who manages connectors or
      * agents, or the agent's owner). Any kind of connection, a mailbox aside.
@@ -1597,6 +1677,9 @@ export interface ApiClient {
     setTarget(orgId: string, agentId: string, machineId: string | null): Promise<ComputerTarget>;
     /** Adding takes whoever connected the agent's computer; removing, anyone who manages the agent. */
     setOwnMcp(orgId: string, agentId: string, change: AgentOwnMcpChange | boolean): Promise<AgentOwnMcp>;
+    /** The tool servers of the viewer's own right hand, where it thinks for them; null where it can have none. */
+    rightHandServers(orgId: string): Promise<RightHandToolServers | null>;
+    setRightHandServer(orgId: string, server: string, on: boolean): Promise<RightHandToolServers>;
   };
   /** Bring your own devices: computers people connect and the phones they reach, as agents' targets. */
   devices: {
@@ -1886,13 +1969,30 @@ export interface ApiClient {
       input: Omit<SkillDraft, "apps"> & { agentIds: string[]; personal?: boolean; defaultForNewAgents?: boolean },
     ): Promise<SkillDetail>;
     /** A change asked in words, written by Lodi and nothing saved: what to show as a diff before applying it. */
-    propose?(orgId: string, id: string, words: string): Promise<SkillProposal>;
+    propose?(orgId: string, id: string, words: string, text?: SkillText): Promise<SkillProposal>;
     /** New text as a new version, with undo; refused (`skill.changed_meanwhile`) when the skill moved past `version`. */
     saveText?(
       orgId: string,
       id: string,
       input: { description: string; body: string; version: number; words?: string },
     ): Promise<SkillDetail>;
+    /** Who sees and edits a team skill, and who answers for it (older servers: absent, as the rest below). */
+    setAccess?(orgId: string, id: string, patch: SkillAccessPatch): Promise<SkillDetail>;
+    /** A version it has or had, with what it changed. */
+    version?(orgId: string, id: string, version: number): Promise<SkillVersion>;
+    /** Brings a version back as a new one: at once by who answers for the skill, else a change (`change`). */
+    restoreVersion?(orgId: string, id: string, version: number): Promise<SkillDetail>;
+    /** One change to a team skill, with the text and files before and after. */
+    change?(orgId: string, changeId: string): Promise<SkillChangeDetail>;
+    /** Lets a waiting change in, read on the skill's `version`: as it is, or with `text` in its place. */
+    approveChange?(orgId: string, changeId: string, read: { version: number; text?: SkillText }): Promise<SkillChange>;
+    refuseChange?(orgId: string, changeId: string, note?: string): Promise<SkillChange>;
+    /** Takes back one's own change. */
+    withdrawChange?(orgId: string, changeId: string): Promise<SkillChange>;
+    /** Undo of a refusal, or of taking one's own back. */
+    reopenChange?(orgId: string, changeId: string): Promise<SkillChange>;
+    /** Asks an agent to read a waiting change and say whether it would approve it. */
+    askOpinion?(orgId: string, changeId: string, agentId: string): Promise<SkillChange>;
     /** The library's skills that would help an agent, from its last week. */
     suggestions?(orgId: string, agentId: string): Promise<SkillSuggestion[]>;
     /** Whether the agent learns skills on its own. */
@@ -1909,6 +2009,15 @@ export interface ApiClient {
     get(orgId: string, agentId: string, options?: { others?: boolean }): Promise<AgentAccess>;
     /** Someone else's personal connection keeps what the agent holds unless `connectors[id]` is `false`. */
     set(orgId: string, agentId: string, input: AccessInput, options?: { others?: boolean }): Promise<AgentAccess>;
+    /**
+     * One connection's level on many agents, up to 500, each keeping the rest of its access. The ones it is refused on
+     * come in `failed`; refused on all of them, it throws. 404 on a server from before it (`saveConnectionLevels`).
+     */
+    setConnection(
+      orgId: string,
+      connectionId: string,
+      agents: { agentId: string; level: "none" | "read" | "write" }[],
+    ): Promise<{ agents: ConnectionLevelSaved[]; failed: { agentId: string; code: string; message: string }[] }>;
   };
   /** The GitHub repositories an agent may use, in order (`owner/name` or `owner/*`); empty = every repository. */
   repositories: {
@@ -2002,6 +2111,8 @@ export interface ApiClient {
         useInstructions?: boolean;
       },
     ): Promise<CustomServer>;
+    /** How much a coding app does on its own in the sessions agents start through this connection. */
+    setCodingMode(orgId: string, serverId: string, mode: CodingMode): Promise<CustomServer>;
     disconnect(orgId: string, serverId: string): Promise<void>;
     /**
      * The workspace's own OAuth client for the server at this address, and the redirect URI to register (who manages
@@ -2019,6 +2130,15 @@ export interface ApiClient {
     ): Promise<OwnOAuthClient>;
     /** Removes it; a 409 `connector.oauth_client_in_use` while accounts sign in with it. */
     removeOwnClient(orgId: string, issuer: string): Promise<void>;
+  };
+  /** Reporting a message and blocking a person (ADR 0347). */
+  moderation: {
+    /** To whoever runs the server: the server sends the words it keeps, never ones from here. */
+    report(orgId: string, messageId: string, reason: MessageReportReason): Promise<void>;
+    /** The people I blocked in this workspace, the latest first. Nobody else reads them. */
+    blocks(orgId: string): Promise<{ userIds: string[] }>;
+    block(orgId: string, userId: string): Promise<void>;
+    unblock(orgId: string, userId: string): Promise<void>;
   };
   dms: {
     /** My direct conversations, with unread counts. */
@@ -2338,6 +2458,17 @@ export interface ApiClient {
     graph(orgId: string): Promise<WikiGraph>;
     /** Moves a page to another folder ("" = the root). */
     move(orgId: string, slug: string, folder: string): Promise<WikiPage>;
+    /** The folders someone made and the ones with an access of their own; the pages say the rest. */
+    folders(orgId: string): Promise<WikiFolderState[]>;
+    /** A folder with no page yet (its whole path). */
+    createFolder(orgId: string, folder: string): Promise<{ folder: string }>;
+    /** Renames a folder or puts it in another, with what is in it. `kept`: pages this person may not change. */
+    moveFolder(orgId: string, from: string, to: string): Promise<{ folder: string; moved: number; kept: number }>;
+    moveMany(
+      orgId: string,
+      ids: string[],
+      folder: string,
+    ): Promise<{ moved: number; kept: number; failed: WikiBulkFailed }>;
     /** Admins: only admins edit a locked page. */
     lock(orgId: string, slug: string, locked: boolean): Promise<WikiPage>;
     /** "Fixadas": at the top of the wiki for everyone. */
@@ -2347,8 +2478,14 @@ export interface ApiClient {
     audience(
       orgId: string,
       slug: string,
-      access: Partial<WikiAccess> & Pick<WikiAccess, "audience">,
+      access: (Partial<WikiAccess> & Pick<WikiAccess, "audience">) | WikiFollow,
     ): Promise<WikiPage>;
+    /** One access for many pages, or each one's folder's. */
+    setAudienceMany(
+      orgId: string,
+      ids: string[],
+      access: WikiAccess | WikiFollow,
+    ): Promise<{ changed: number; kept: number; failed: WikiBulkFailed }>;
     /** A folder's audience, the closest limited folder above it and the agent that wrote most of its pages. */
     folderAudience(
       orgId: string,
@@ -2379,11 +2516,17 @@ export interface ApiClient {
     import(orgId: string, input: WikiImportInput): Promise<WikiImportResult>;
     /** The Markdown notes behind a GitHub link and the files they may embed, as a zip (nothing is saved). */
     githubNotes(orgId: string, url: string): Promise<Blob>;
-    gitSync(orgId: string): Promise<WikiGitSync | null>;
+    /** The folders with a repository that the person sees, the whole wiki's first. */
+    gitSyncs(orgId: string): Promise<WikiGitSync[]>;
+    gitBranches(orgId: string, repository: WikiGitRepository): Promise<WikiGitBranches>;
+    gitFolders(orgId: string, repository: WikiGitRepository, branch: string): Promise<WikiGitFolder[]>;
+    /** What a sync to there would do. It writes nothing on either side. */
+    previewGitSync(orgId: string, target: WikiGitTarget): Promise<WikiGitPreview>;
+    gitActivity(orgId: string, syncId: string, options?: { failed?: boolean; cursor?: string }): Promise<WikiGitRuns>;
     configureGitSync(orgId: string, input: WikiGitSyncInput): Promise<WikiGitSync>;
-    runGitSync(orgId: string): Promise<WikiGitSyncResult>;
-    setGitSyncEnabled(orgId: string, enabled: boolean): Promise<WikiGitSync | null>;
-    removeGitSync(orgId: string): Promise<void>;
+    runGitSync(orgId: string, syncId: string): Promise<WikiGitSyncResult>;
+    setGitSyncEnabled(orgId: string, syncId: string, enabled: boolean): Promise<WikiGitSync | null>;
+    removeGitSync(orgId: string, syncId: string): Promise<void>;
     gitConflict(orgId: string, conflictId: string): Promise<WikiGitConflictDetail>;
     resolveGitConflict(orgId: string, conflictId: string, resolution: WikiGitResolution): Promise<WikiGitSync | null>;
     /** Appends a block (e.g. a chat message) with a link back to where it came from. */
@@ -2392,9 +2535,15 @@ export interface ApiClient {
       slug: string,
       input: {
         text: string;
-        source: { kind: "message"; channelId: string; messageId: string };
+        source: WikiMessageSource;
+        /** From a private channel, into a page that people outside it read: they may read this too. */
+        wider?: boolean;
       },
     ): Promise<WikiPage>;
+    /** A new page from a message. One from a private channel is seen by its people only. */
+    save(orgId: string, input: { title: string; text: string; source: WikiMessageSource }): Promise<WikiPage>;
+    /** The page, or a part of it, gives way to the one that holds. `by` null: it holds again. */
+    replaced(orgId: string, slug: string, input: { by: string | null; part?: string }): Promise<WikiPage>;
   };
   /** My inbox in this organization: mentions, replies, what waits on me. */
   notifications: {
@@ -2420,6 +2569,8 @@ export interface ApiClient {
     /** What reaches my devices as a notification in this workspace (ADR 0071 §8). */
     prefs(orgId: string): Promise<NoticePrefs>;
     setPref(orgId: string, category: NoticeCategory, on: boolean): Promise<NoticePrefs>;
+    setPrefLevel(orgId: string, level: NoticeLevel): Promise<NoticePrefs>;
+    setPrefFrom(orgId: string, from: NoticeFrom): Promise<NoticePrefs>;
     /** "Pedir a um admin": an inbox row for whoever may do it (`admin_ask`); how many it reached. */
     askAdmins(orgId: string, ask: AdminAsk): Promise<{ sent: number }>;
     /** "Pedir para falar" in a conversation: my own asks and the waiting ones I may decide. */
@@ -2715,6 +2866,11 @@ export interface ApiClient {
     /** The live files whose conversation has a reply I haven't read, with the ones that mention me (ADR 0199). */
     unreadFiles?(orgId: string): Promise<UnreadFile[]>;
   };
+  /** My car (ADR 0354), of a server that knows of it. */
+  car?: {
+    /** I heard this notice there, up to that message: it is read that far, and what came after it is pushed now. */
+    heard(orgId: string, notificationId: string, messageId: string): Promise<void>;
+  };
   /** Where I was, on any device (`GET …/recents`): "Continuar de onde parou" and ⌘K's first rows. */
   recents?: {
     list(orgId: string, limit?: number): Promise<RecentPlace[]>;
@@ -2774,7 +2930,7 @@ export interface ApiClient {
   databases: {
     list(orgId: string): Promise<DatabaseConnection[]>;
     /** Tested first; a `422` carries `DatabaseConnectError` as its code. */
-    connect(orgId: string, input: DatabaseConnectionInput): Promise<DatabaseConnection>;
+    connect(orgId: string, input: DatabaseConnectionInput): Promise<DatabaseConnected>;
     /** A new name, tools on or off, or a new address or password (tested first). */
     update(
       orgId: string,
@@ -2875,11 +3031,20 @@ export interface ApiClient {
      */
     release(orgId: string, agentId: string, threadId: string, itemId: string): Promise<AgentEmailConversation>;
     settings(orgId: string, agentId: string): Promise<AgentEmailSettings>;
-    /** 422 `agent_mail.rule` (`params.entry`: the one that is neither an address nor a domain); nothing is saved. */
+    /**
+     * 422 `agent_mail.rule` (`params.entry`: the one that is neither an address nor a domain); nothing is saved. Of a
+     * signature: 422 `agent_mail.signature_refused` (`params.reason`: `money`, `poses`, `link`, `unsafe`), 503
+     * `agent_mail.signature_unchecked` (nothing could check it).
+     */
     update(orgId: string, agentId: string, input: AgentEmailInput): Promise<AgentEmailSettings>;
     /** The workspace's, for who may `configure`. */
     workspace(orgId: string): Promise<WorkspaceEmail>;
+    /** As `update`'s, of its `signature`. */
     updateWorkspace(orgId: string, input: WorkspaceEmailInput): Promise<WorkspaceEmail>;
+    /** A signature as it would leave under an agent's first email. Saves nothing. */
+    signaturePreview(orgId: string, of: SignatureOf, signature: AgentSignature): Promise<SignatureShown>;
+    /** Keeps a picture for a signature that then names it. Refused as `update` refuses a signature. */
+    signaturePicture(orgId: string, of: SignatureOf, input: SignaturePictureInput): Promise<{ id: string }>;
   };
   /**
    * Proxies for agents (ADR 0262): the workspace's and each computer's own, never with their user or password. A

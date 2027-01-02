@@ -759,7 +759,7 @@ describe("Settings › This computer › Server on this computer", () => {
       async (el) => {
         // What keeps people from it and its fix, in the head; choosing the way again stays beside it.
         expect(head(el)).toEqual({
-          title: "Running, but nobody outside reaches it",
+          title: "Running, but unreachable from outside",
           address: "agentes.example.com",
           line: "Your address doesn't lead here now. Change",
           actions: ["Check again"],
@@ -785,7 +785,7 @@ describe("Settings › This computer › Server on this computer", () => {
       <Settings section="server" />,
       (el) => warning(el),
       async (el) => {
-        expect(warning(el)).toBe("Tailscale waits for HTTPS to be turned on in your network.");
+        expect(warning(el)).toBe("Tailscale is waiting for HTTPS to be turned on in your network.");
         expect(head(el).actions).toEqual(["Open Tailscale's page"]);
         // Nothing that leads nowhere until then: no phone code, no invite.
         expect(cardUnder(el, "Use on another device")).toBeUndefined();
@@ -811,7 +811,7 @@ describe("Settings › This computer › Server on this computer", () => {
       (el) => warning(el),
       async (el) => {
         expect(head(el)).toEqual({
-          title: "Running, but nobody outside reaches it",
+          title: "Running, but unreachable from outside",
           address: "ana-mac.tail1234.ts.net",
           line: "Tailscale isn't connected on this Mac. Change",
           actions: ["Open Tailscale"],
@@ -1430,7 +1430,7 @@ describe("Settings › This computer › Folders and tools", () => {
           "About Claude accounts",
         );
         expect(describedBy(title?.querySelector(":scope > button.ac-hint"))).toBe(
-          "Each Acme agent picks its account on its own page. Accounts stay on this Mac only.",
+          "Each Acme agent picks their account on their own page. Accounts stay on this Mac only.",
         );
       },
     ));
@@ -1609,7 +1609,7 @@ describe("Settings › This computer › App settings", () => {
           },
           { title: "Let me know when an agent asks for a folder", hint: null, line: null },
           {
-            title: "Let me know when an agent needs me in its browser",
+            title: "Let me know when an agent needs me in their browser",
             hint: "The request already reaches your phone and the site. This tells you here too.",
             line: null,
           },
@@ -1751,21 +1751,17 @@ describe("App settings › Updates", () => {
   });
 
   test("the settings look for a newer version as they open: its button is there with nothing pressed", async () => {
-    const offline = globalThis.fetch;
-    globalThis.fetch = (async () => Response.json(latest)) as unknown as typeof fetch;
-    try {
-      await pane(
-        "selfhost",
-        <Settings section="app" />,
-        (el) => row(el, "Version 0.6.0")?.line === "Version 9.9.9 is available",
-        (el) =>
-          expect(rowEl(el, "Version 0.6.0")?.querySelector(".ac-setrow__end button")?.textContent).toBe(
-            "Update and reopen",
-          ),
-      );
-    } finally {
-      globalThis.fetch = offline;
-    }
+    // The fork looks through the host (the updater's latest.json on its own releases), not over the network.
+    await pane(
+      "selfhost",
+      <Settings section="app" />,
+      (el) => row(el, "Version 0.6.0")?.line?.startsWith("Version 9.9.9 is available"),
+      (el) =>
+        expect(rowEl(el, "Version 0.6.0")?.querySelector(".ac-setrow__end button")?.textContent).toBe(
+          "Update and reopen",
+        ),
+      { host: (host) => (host.checkUpdate = async () => ({ version: latest.version })) },
+    );
   });
 
   test("up to date: said in the ok colour on the version's row, with Check now at its end", () =>

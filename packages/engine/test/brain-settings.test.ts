@@ -4,12 +4,13 @@ import {
   ANTIGRAVITY_MAC_PROTOCOL,
   ANTIGRAVITY_WINDOWS_PROTOCOL,
   BRAIN_PROTOCOL,
-  CLI_COPIES_PROTOCOL,
   CODEX_UNELEVATED_PROTOCOL,
   CODEX_WINDOWS_PROTOCOL,
   CONTEXT_LIMIT_PROTOCOL,
+  CURSOR_WINDOWS_PROTOCOL,
   DEVIN_PROTOCOL,
   GROK_WINDOWS_PROTOCOL,
+  MACHINE_PROTOCOL_VERSION,
   MISSION_PROTOCOL,
   OPENCODE_ACP_PROTOCOL,
   SPEED_PROTOCOL,
@@ -471,6 +472,28 @@ describe("brain settings", () => {
     }
   });
 
+  test("options: Gemini on a Linux computer that blocks its own commands stays a choice, and says so", () => {
+    const gemini = (sandbox?: "none", chat = false, path?: string) =>
+      brainOptions(
+        mac({
+          os: "linux",
+          protocol: MACHINE_PROTOCOL_VERSION,
+          executors: {
+            antigravity: { version: "1.6.4", ...(sandbox ? { sandbox } : {}), ...(path ? { path } : {}) },
+            detectedAt: "x",
+          },
+          access: { folders: [], tools: { claude: true, codex: true, commands: true } },
+        }),
+        { chat },
+      ).find((o) => o.kind === "antigravity");
+    expect(gemini("none", false, "/opt/agy/agy")).toMatchObject({ available: true, sandbox: "held" });
+    // Nothing a command there would allow: the choice doesn't send anyone to look for one.
+    expect(gemini("none")).toMatchObject({ available: true, sandbox: "blocked" });
+    expect(gemini()).not.toHaveProperty("sandbox");
+    // The team's right hand runs no commands.
+    expect(gemini("none", true)).not.toHaveProperty("sandbox");
+  });
+
   test("options: on Windows OpenCode needs a runner that speaks ACP; a CLI that doesn't run on the computer's system says so", () => {
     const executors = {
       claude: { version: "2" },
@@ -487,7 +510,7 @@ describe("brain settings", () => {
           .map((o) => [o.kind, o.reason ?? null]),
       );
     // An older Windows runner refuses every OpenCode turn, and runs Grok Build from `GROK_WINDOWS_PROTOCOL`, the
-    // Antigravity CLI from `ANTIGRAVITY_WINDOWS_PROTOCOL` and Cursor from `CLI_COPIES_PROTOCOL` on (ADR 0228 §7); a Mac
+    // Antigravity CLI from `ANTIGRAVITY_WINDOWS_PROTOCOL` and Cursor from `CURSOR_WINDOWS_PROTOCOL` on (ADR 0228 §7); a Mac
     // runner before `ANTIGRAVITY_MAC_PROTOCOL` refuses Gemini.
     expect(reasons(mac({ os: "windows", protocol: OPENCODE_ACP_PROTOCOL - 1, executors }))).toEqual({
       cursor: "runner_old",
@@ -496,8 +519,8 @@ describe("brain settings", () => {
       antigravity: "runner_old",
       devin: "runner_old",
     });
-    expect(reasons(mac({ os: "windows", protocol: CLI_COPIES_PROTOCOL, executors }))).toEqual({
-      cursor: null,
+    expect(reasons(mac({ os: "windows", protocol: DEVIN_PROTOCOL - 1, executors }))).toEqual({
+      cursor: "runner_old",
       opencode: null,
       grok: null,
       antigravity: null,
@@ -507,7 +530,8 @@ describe("brain settings", () => {
     const withDevin = { ...executors, devin: { version: "devin 3000.15.14 (abc)" } };
     expect(reasons(mac({ os: "windows", protocol: DEVIN_PROTOCOL, executors: withDevin })).devin).toBe("system");
     expect(reasons(mac({ os: "linux", protocol: DEVIN_PROTOCOL, executors: withDevin })).devin).toBeNull();
-    expect(reasons(mac({ os: "windows", protocol: CLI_COPIES_PROTOCOL - 1, executors })).cursor).toBe("runner_old");
+    expect(reasons(mac({ os: "windows", protocol: CURSOR_WINDOWS_PROTOCOL - 1, executors })).cursor).toBe("runner_old");
+    expect(reasons(mac({ os: "windows", protocol: CURSOR_WINDOWS_PROTOCOL, executors })).cursor).toBeNull();
     expect(reasons(mac({ os: "windows", protocol: OPENCODE_ACP_PROTOCOL, executors })).opencode).toBeNull();
     expect(reasons(mac({ os: "windows", protocol: GROK_WINDOWS_PROTOCOL - 1, executors })).grok).toBe("runner_old");
     expect(reasons(mac({ os: "windows", protocol: GROK_WINDOWS_PROTOCOL, executors })).grok).toBeNull();

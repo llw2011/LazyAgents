@@ -2,7 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { type ApiClient, ApiError, useLeaveChannel } from "@agenteschat/client";
 import { useState } from "react";
 import { act, fireEvent } from "../../../../packages/ui/node_modules/@testing-library/react";
-import { meWithRole, withChatPrefs } from "../../../web/test/fake-api";
+import { LODI_ID, meWithRole, seedDm, withChatPrefs, withRightHand } from "../../../web/test/fake-api";
 import {
   above,
   Before,
@@ -18,7 +18,7 @@ import {
   sockets,
   toMe,
 } from "../chat";
-import { animate, chatList, given, keyboard, keys, now, resizeChatList, scroll, styleOf, tell } from "../native";
+import { animate, chatList, given, keys, now, resizeChatList, screenFirst, scroll, styleOf, tell } from "../native";
 import {
   asked,
   controls,
@@ -38,7 +38,7 @@ import {
 
 const { frameClock } = await import("../../src/agent/clock");
 const { ChatScreen } = await import("../../src/features/chat/ChatScreen");
-const { composerLift, listKeyboardRoom } = await import("../../src/features/chat/dock-height");
+const { listKeyboardRoom } = await import("../../src/features/chat/dock-height");
 const { RealtimeProvider } = await import("../../src/providers/realtime");
 const { useUserEvents } = await import("../../src/features/shared/userEvents");
 
@@ -51,8 +51,8 @@ function News() {
 /** Not yet placed: a trace of it, no more. */
 const HIDDEN = 0.05;
 /** How much of the conversation shows: next to nothing until it is placed. */
-const shown = (some = /newest|Achei a causa/) =>
-  Math.min(...[...above(on().getAllByText(some)[0] as Element)].map((at) => styleOf(at).opacity ?? 1));
+const showing = (el: Element) => Math.min(...[...above(el)].map((at) => styleOf(at).opacity ?? 1));
+const shown = (some = /newest|Achei a causa/) => showing(on().getAllByText(some)[0] as Element);
 /** Where the list was sent, and how much of it showed then. */
 const watchMoves = (then = () => {}) => {
   const { moves } = chatList;
@@ -459,6 +459,30 @@ describe("opening", () => {
     expect(chatList.moves).toHaveLength(taken);
   });
 
+  test.each([
+    ["as tall as the list was given room for, it shows and stays", 0, []],
+    [
+      "a pill taller, it shows at once, and is at its end once it has the pill's room",
+      52,
+      [{ to: "end", animated: false }],
+    ],
+  ])("with what stands over its field %s", async (_, pill, then) => {
+    await openChat({ over: <Before set={() => void Object.assign(chatList, { ready: false })} /> });
+    const tall = chatList.firstEnd + pill;
+    const field = on().getByLabelText(/^Message/, { selector: "textarea" });
+    chatList.moves.splice(0);
+    // The scroll view hears of the room late: until then it goes no further than it can.
+    const late = screenFirst();
+    for (const at of above(field)) if (given.get(at)?.collapsable === false) act(() => layOut(at, { height: tall }));
+    await act(async () => chatList.props.onReady());
+    await pass();
+    expect([shown(), chatList.moves]).toEqual([1, []]);
+    late();
+    await pass();
+    expect(chatList.props.contentInsetEndAdjustment.get()).toBe(tall);
+    expect(chatList.moves).toEqual(then);
+  });
+
   test("it waits a little for the rows read beside the messages, never long; and shows whatever the list says", async () => {
     const slow = {
       over: <Before set={holdTimers} />,
@@ -547,6 +571,15 @@ describe("opening", () => {
     expect(words()).toContain("Say hi in #eng");
     expect(held).toBe(0);
     holds.mockRestore();
+  });
+
+  test("where nobody wrote yet the right hand says hello once: no trace of it shows through from the list", async () => {
+    const state = withRightHand(seedState());
+    const channelId = seedDm(state, { type: "agent", id: LODI_ID });
+    state.messages = [];
+    await openChat({ state, channelId });
+    const hellos = on().getAllByText("Hi, I'm Lodi. I'll build the team with you.");
+    expect(hellos.map(showing).filter((much) => much > 0)).toEqual([1]);
   });
 });
 
@@ -765,12 +798,12 @@ describe("the conversation's end stays where the composer starts", () => {
   let room = 0;
   let open = 0;
   function places() {
-    const sticky = [...document.querySelectorAll("div")].map((at) => given.get(at)).find((at) => at?.offset?.opened);
-    const lift = sticky?.offset.opened;
-    expect(chatList.props.keyboardOffset).toBe(lift);
+    const field = on().getByLabelText(/^Message/, { selector: "textarea" });
+    const moved = [...above(field)].map((at) => styleOf(at).transform?.[0]?.translateY).find((y) => y !== undefined);
+    const lift = chatList.props.keyboardOffset;
     const end = chatList.props.contentInsetEndAdjustment.get();
     return {
-      dock: composerLift(Number(keyboard.height.get()), Number(keyboard.progress.get()), lift),
+      dock: -moved,
       list: listKeyboardRoom(room, open, lift) + end,
     };
   }
@@ -804,6 +837,12 @@ describe("the conversation's end stays where the composer starts", () => {
   test("from its first drawing, before anything is laid out", async () => {
     await openChat();
     expect(chatList.firstEnd).toBeGreaterThan(0);
+  });
+
+  test("a keyboard shorter than the room under the dock never pushes it down", async () => {
+    await rest();
+    await slide(1);
+    expect([chatList.props.keyboardOffset > 1, places().dock]).toEqual([true, 0]);
   });
 
   test("as the keyboard comes, loses its row of suggestions with no word from the system, and goes", async () => {

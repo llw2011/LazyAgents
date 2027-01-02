@@ -31,12 +31,12 @@ function HelpDialog({ first }: { first: HelpPlace }) {
         )
       }
     >
-      <HelpGoTo value={setPlace}>
-        {/* Keyed by the place: a page opens at its top. */}
-        <DialogBody key={at}>
+      {/* Keyed by the place: a page opens at its top. */}
+      <DialogBody key={at}>
+        <HelpGoTo value={setPlace}>
           <HelpPlaceBody place={place} />
-        </DialogBody>
-      </HelpGoTo>
+        </HelpGoTo>
+      </DialogBody>
     </Dialog>
   );
 }

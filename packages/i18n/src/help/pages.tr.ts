@@ -42,7 +42,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Oturum açılınca başlat** kurulumdan sonra kendiliğinden açılır.",
               "Mac'te **Sistem Ayarları\u00a0›\u00a0Kullanıcılar ve Gruplar** içinde **Otomatik oturum açma** seçeneğini açın, böylece uygulama yeniden başlatmadan sonra açılır. FileVault otomatik oturum açmayı kapatır.",
               "Mac'te **Sistem Ayarları\u00a0›\u00a0Enerji** içinde **Elektrik kesintisinden sonra otomatik olarak başlat** seçeneğini açın.",
-              "Sunucu çalışırken ve **Telefonunuzdan ve ekip arkadaşlarınızdan erişin** açıkken Mac uyku moduna geçmez. Windows ve Linux'ta uykuyu sistemin güç ayarlarından kapatın.",
+              "Sunucu çalışırken ve **Diğer cihazlardan erişim** açıkken Mac uyku moduna geçmez. Windows ve Linux'ta uykuyu sistemin güç ayarlarından kapatın.",
             ],
           },
         ],
@@ -67,7 +67,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "reach",
         heading: "Telefonunuzdan ve ekibinizden erişim",
         blocks: [
-          "**Telefonunuzdan ve ekip arkadaşlarınızdan erişin**, LazyAgents'i cihazlarınız için özel bir ağ olan Tailscale'e koyar: telefonunuz ve davet ettiğiniz kişiler bu ağa katılır, başka hiç kimse LazyAgents'e ulaşamaz. Tailscale ücretsizdir: https://tailscale.com/download. Bu seçenek kapalıyken LazyAgents yalnızca bu bilgisayarda çalışır.",
+          "**Diğer cihazlardan erişim**, LazyAgents'i cihazlarınız için özel bir ağ olan Tailscale'e koyar: telefonunuz ve davet ettiğiniz kişiler bu ağa katılır, başka hiç kimse LazyAgents'e ulaşamaz. Tailscale ücretsizdir: https://tailscale.com/download. Bu seçenek kapalıyken LazyAgents yalnızca bu bilgisayarda çalışır.",
           "Bu bilgisayar Tailscale'in 443 portunda zaten başka bir şey paylaşıyorsa LazyAgents 8443 portunu kullanır ve adresi `:8443` ile biter.",
         ],
       },
@@ -75,7 +75,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         id: "password",
         heading: "Diğer cihazlardan giriş",
         blocks: [
-          "Sahibin başta bir şifresi yoktur: uygulama bu bilgisayarda sizin yerinize oturum açar. Başka bir bilgisayardaki tarayıcıdan giriş yapmak için **Ayarlar\u00a0›\u00a0Hesabınız** bölümünden bir şifre ekleyin. Eklemediğiniz sürece **Ayarlar › Bu bilgisayar › Bu bilgisayar üzerindeki sunucu** bunu hatırlatır ve **Parola ekle** o sayfayı açar. Telefon uygulaması, **Ayarlar › Bu bilgisayar › Bu bilgisayar üzerindeki sunucu** içindeki **Telefonunuzda** altında bulunan QR kodunu tarayarak bağlanır. Bunun için **Telefonunuzdan ve ekip arkadaşlarınızdan erişin** açık olmalıdır.",
+          "Sahibin başta bir şifresi yoktur: uygulama bu bilgisayarda sizin yerinize oturum açar. Başka bir bilgisayardaki tarayıcıdan giriş yapmak için **Ayarlar\u00a0›\u00a0Hesabınız** bölümünden bir şifre ekleyin. Eklemediğiniz sürece **Ayarlar › Bu bilgisayar › Bu bilgisayar üzerindeki sunucu** bunu hatırlatır ve **Parola ekle** o sayfayı açar. Telefon uygulaması, **Ayarlar › Bu bilgisayar › Bu bilgisayar üzerindeki sunucu** içindeki **Telefonunuzda** altında bulunan QR kodunu tarayarak bağlanır. Bunun için **Diğer cihazlardan erişim** açık olmalıdır.",
           "Sahip, **Ayarlar\u00a0›\u00a0Hesabınız** bölümünden hesabını sildiğinde hesap 7 gün sonra tamamen silinir ve yalnızca onun bulunduğu çalışma alanları da onunla gider. O zamana kadar oturum açıp **Hesabı geri yükle** düğmesine basarak hesabı geri getirebilirsiniz. Hesap silindikten sonra hiç hesap kalmadıysa uygulama yeni bir sahip oluşturmak için karşılama penceresini açar. Başkalarının hâlâ hesabı varsa her biri kendi e-postasıyla giriş yapar.",
         ],
       },
@@ -411,7 +411,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "Kullanım, maliyetler ve etkinlik geçmişi",
             ],
           },
-          "Dosyayı kullanmak için diğer çalışma alanında **Ayarlar › İçe ve dışa aktarma** bölümünü açın ve .zip dosyasını bırakın. Wiki ve dosyalar dışında her şey gelir, onlar .zip içinde kalır. Telefon uygulamasının dosyası .json'dur, içinde wiki ve dosyalar yoktur.",
+          "Dosyayı kullanmak için diğer çalışma alanında **Ayarlar › İçe ve dışa aktarma** bölümünü açın ve .zip dosyasını bırakın. Wiki ve dosyalar dışında her şey gelir, onlar .zip içinde kalır.",
         ],
       },
     ],
@@ -484,7 +484,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         heading: "Bir kez ya da her zaman",
         blocks: [
           "Onaylamak, değerleriyle birlikte tek bir işlemi kapsar. Ajan herhangi bir şeyi değiştirirse yeniden sorar.",
-          "**Her zaman onayla**, ajanın bu tür bir işlemi bundan sonra her değerle, sormadan yapmasına izin verir. Bir rutinin isteğinde **Bu rutinde her zaman** aynısını yalnızca o rutin için yapar. **Her zaman onayla**, kartın kendisinde değil, isteğin **⋯** menüsündedir. Yalnızca ajan **Yalnızca riskli olanlar** düzeyindeyken, merge ve deploy dahil sunulur, ama bir posta kutusundan gönderimler (sahibi karar verir), ajanın birinden istemeyi seçtiği istekler ve bir rutinin webhook'u gibi dışarıdan başlayan çalıştırmalar için hiç sunulmaz. **Bu rutinde her zaman** merge, deploy, geri alma ve benzerleri için sunulmaz. Geri almak için ajanın sayfasındaki **Uygulamalar** bölümüne ya da rutinin ayarlarına gidin.",
+          "**Her zaman onayla**, ajanın bu tür bir işlemi bundan sonra her değerle, sormadan yapmasına izin verir. Bir rutinin isteğinde **Bu rutinde her zaman** aynısını yalnızca o rutin için yapar. **Her zaman onayla**, kartın kendisinde değil, isteğin **⋯** menüsündedir. Yalnızca ajan **Yalnızca riskli olanlar** düzeyindeyken, merge ve deploy dahil sunulur, ama bir posta kutusundan gönderimler (sahibi karar verir), ajanın birinden istemeyi seçtiği istekler ve bir rutinin webhook'u gibi dışarıdan başlayan çalıştırmalar için hiç sunulmaz. **Bu rutinde her zaman** merge, deploy, geri alma ve benzerleri için sunulmaz. Geri almak için ajanın sayfasındaki **Uygulamalar** içinde **Sormadan yapar** bölümüne ya da rutinin ayarlarına gidin.",
         ],
       },
       {
@@ -667,7 +667,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "Ajanlarınızın adları ve rolleri, talimatlarının başı ve kullanabildikleri araçlar",
               "Karşılaştırdığı bellek öğeleri",
               "Bir ajanın görevi ve araç sonuçlarının başı",
-              "Bir misyonun hedefi ve bir ajanın bunun için çalıştırmak istediği komutlar",
+              "Bir ajanın çalıştırmak istediği komutlar",
               "Bağlı bir uygulamanın sunduğu araçlar",
               "Bir ajanın kullandığı sayfa ya da ekran, ekran görüntüleri dahil",
             ],
@@ -922,7 +922,7 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Gelen kutusu**: Yanıtınızı bekleyen her şey. Nelerin neden değiştiğini görmek için **Ajan iyileştirmeleri** filtresini kullanın.",
               "**Ana sayfa**: Günün: seni bekleyenler ve ajanlarının şu an yaptıkları",
               "**Onaylar**: Ajanların sizden izin istedikleri",
-              "**İleti dizileri**: Ayrılan konuşmalar ve misyonlar",
+              "**İleti dizileri**: Takip ettiğiniz ya da sizden bahsedilen ileti dizileri",
               "**Görevler**: Kişiler ve ajanlar için ekibin işleri",
               "**Wiki**: Ekibin bildikleri, herkes için yazılmış",
               "**Drive**: Dosyalar, raporlar ve tablolar",
@@ -974,7 +974,6 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
               "**Ayarlar\u00a0›\u00a0Bildirimler**: Burada size bildirim olarak ulaşanlar. Gelen kutusu her şeyi saklar.",
               "**Ayarlar\u00a0›\u00a0LazyAgents uygulamaları**: Bilgisayarda ve telefonda aynı workspace, hesabınızla.",
               "**Ayarlar\u00a0›\u00a0Genel**: Ad, saat dilimi ve her ajanın çalışma alanı hakkında bildikleri.",
-              "**Ayarlar\u00a0›\u00a0Sağ kol**: Her kişiyle kendi DM'inde ekibi kuran asistan.",
               "**Ayarlar\u00a0›\u00a0Üyeler**: Çalışma alanında kimler var.",
               "**Ayarlar\u00a0›\u00a0Davetler**: Kimin girebileceği ve ne alacağı.",
               "**Ayarlar\u00a0›\u00a0Roller**: Her rol izin, kanal ve ajan ekler.",
@@ -1025,12 +1024,41 @@ export const helpTr: Partial<Record<HelpSlug, HelpDocument>> = {
         ],
       },
       {
+        id: "agents-email",
+        heading: "Ajanlarınızın e-postası",
+        blocks: [
+          "agentes.chat Cloud'da ve yöneten kişinin e-postayı ayarladığı sunucularda her ajanın kendi e-posta adresi vardır. Adres, ajanın sayfasında **E-posta** bölümündedir. Gelen e-postalar, ajanın gönderdikleri ve spam da oradadır.",
+          {
+            list: [
+              "**Dışarıdan gelen sorular**: ajan basit bir soruyu kendi başına yanıtlar. Yanıt çalışma alanının içinden bir bilgi kullanıyorsa önce bir kişi e-postanın tamamını okur ve e-posta ancak onun onayıyla gönderilir. Bu, **Hiç sorma** seviyesindeki bir ajan için de geçerlidir. **Her zaman sor** seviyesinde her e-posta onay bekler.",
+              "**Özel bir ajan** dışarıdaki kişilere yalnızca kendi başlattığı konuşmalarda yanıt verir. Diğer e-postalar **E-posta** bölümünde yanıtsız bekler. Ajan adına karar veren kişinin gelen kutusundaki bir satır bunu belirtir ama telefonuna bildirim gitmez.",
+              "**Kapatmak**: o sayfadaki **E-posta ayarları** ya da birkaç ajan için birden **Ayarlar\u00a0›\u00a0Ajanların e-postası**. Kapalıyken gönderilen e-postalar reddedilir ve yazan kişiye, e-postasının teslim edilmediğini kendi e-posta hizmeti bildirir. E-postaları okumayı sürdürmek istiyor ama ajanın dışarıdakileri yanıtlamasını istemiyorsanız e-postayı açık bırakın ve **Kimler yazabilir** ayarını değiştirin.",
+              "**Adres aynı kalır**, ajanın ya da çalışma alanının adı değişse de. Ajanlar yalnızca kendi alan adınızı kullanırsanız yeni adres alır (**Ayarlar\u00a0›\u00a0Ajanların e-postası**, yöneticiler için). Eski adresler de e-posta almaya devam eder.",
+            ],
+          },
+        ],
+      },
+      {
         id: "delete-workspace",
         heading: "Bir çalışma alanını silmek",
         blocks: [
           "Bir çalışma alanını yalnızca bir sahip silebilir: **Ayarlar\u00a0›\u00a0Genel**, **Sıfırla veya sil** altında. Çalışma alanının adı ve siz olduğunuzun kanıtı istenir, örneğin e-postanıza gönderilen bir kod.",
-          "O andan itibaren herkes yalnızca okuyabilir, ajanları ve rutinleri durur. 7 gün sonra kalıcı olarak silinir: konuşmaları, dosyaları, ajanları ve onların belleği. Uygulamaların ve posta kutularının bağlantısı da kesilir. Kendi depolamanızdaki dosyalar orada kalır. agentes.chat planı varsa plan yenilenmez ve para iadesi yapılmaz.",
+          "O andan itibaren herkes yalnızca okuyabilir, ajanları ve rutinleri durur. 7 gün sonra kalıcı olarak silinir: konuşmaları, dosyaları, ajanları ve onların belleği. Uygulamaların ve posta kutularının bağlantısı da kesilir. Kendi depolamanızdaki dosyalar orada kalır. agentes.chat planı varsa silmek planı iptal etmez: plan, ücretini ödeyen kişide kalır ve o kişi iptal edene kadar yenilenir. Yalnızca son ödemesi gerçekleşmeyen plan çalışma alanıyla birlikte sona erer. Para iadesi yapılmaz.",
           "O güne kadar herhangi bir sahip, uygulamanın üst kısmındaki **Çalışma alanını geri yükle** ile onu geri getirebilir. Sonrasında geri alınamaz. Ajanlarını saklamak için önce [çalışma alanını dışa aktarın](/help/import#export). Dışa aktarılan dosyada konuşmalar ile yalnızca bazı kişilerin gördüğü sayfalar ve dosyalar bulunmaz.",
+        ],
+      },
+      {
+        id: "paid-plan",
+        heading: "agentes.chat planını kullanmak veya iptal etmek",
+        blocks: [
+          {
+            list: [
+              "**Ücretini ödediğiniz bir planı kullanmak**: planı olan bir çalışma alanınız silindiyse yenisini oluşturun veya yönettiğiniz, planı olmayan bir çalışma alanını açın. Web'de plan istediği yerde ücretini ödediğiniz plan görünür: **Burada kullan**'ı seçin. O anda ücret alınmaz, planın ödenmiş tarihi ve yenilemesi aynı kalır.",
+              "**Bir planı iptal etmek**: ücretini ödeyen kişi **Ayarlar\u00a0›\u00a0Plan ve faturalandırma** bölümünden faturalandırma sayfasını açar ve orada iptal eder. Plan, ödenmiş dönemin sonuna kadar çalışır.",
+              "**Ödemelerinizi görmek veya çalışma alanınız kalmadıysa iptal etmek**: https://billing.agentes.chat/refund adresini açın, ödeme yaptığınız e-postayı ve oraya gönderilen kodu yazın. Sayfa, silinmiş bir çalışma alanınınki de dahil planlarınızı, yenilenen her planda **Yenilemeyi iptal et** düğmesini ve son 60 gündeki satın alımlarınızı gösterir.",
+              "**İadeler**: satın alımlar kesindir, yaşadığınız ülkenin yasasının tüketicilere cayma hakkı tanıdığı durumlar hariç. Aynı sayfa hangi satın alımdan ne zamana kadar cayabileceğinizi ve bunun planınızda neyi değiştirdiğini söyler.",
+            ],
+          },
         ],
       },
       {

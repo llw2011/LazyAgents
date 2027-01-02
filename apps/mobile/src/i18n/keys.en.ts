@@ -98,12 +98,6 @@ export const mobileEn = {
       checking: "Checking…",
       scan: "Scan QR code",
       backTo: "Back to {{host}}",
-      /** The quiet line under the sign-in: where it goes (the Cloud or a server), and the way to another. */
-      footCloud: "Signing in to LazyAgents Cloud",
-      footLanguage: "Language",
-      footServer: "Another server",
-      footChoose: "Server and language",
-      footChange: "Change",
       footOn: "Signing in on {{host}}",
       /** The first screen's bar button: where the sign-in goes (agentes.chat, or a server's address), its menu the others. */
       menuCloud: "agentes.chat",
@@ -202,7 +196,7 @@ export const mobileEn = {
       minutes: "{{n}} min",
       approval: { title: "{{name}} needs your ok", body: "Can I go ahead with what you asked?" },
       finished: { title: "{{name}} is done", body: "What you asked for is ready." },
-      mention: { title: "{{name}} called you", body: "Can you take a look when you have a minute?" },
+      mention: { title: "{{name}} mentioned you", body: "Can you take a look when you have a minute?" },
     },
   },
   a11y: {

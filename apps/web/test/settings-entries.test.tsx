@@ -1,16 +1,25 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { setupDom } from "@agenteschat/ui/testing/dom";
 
 setupDom();
 
 import { act, cleanup, fireEvent, within } from "@testing-library/react";
+import { fakeBillingService } from "./billing-service";
 import { createFakeApi, LODI_ID, ORG_ID, seedState, withRightHand } from "./fake-api";
 import { renderApp, screen, settle } from "./render";
 
 /* A team's settings: a short list of entries, each a page whose tabs are the sections it holds, the rest under
    Advanced. Every section keeps its address, which opens its entry on that tab. */
 
-afterEach(() => cleanup());
+let billingBack = () => {};
+beforeEach(() => {
+  billingBack = fakeBillingService();
+});
+afterEach(() => {
+  billingBack();
+  cleanup();
+  localStorage.clear();
+});
 
 type State = ReturnType<typeof seedState>;
 const go = async (path: string, state: State = seedState()) => {
@@ -50,26 +59,8 @@ describe("the list", () => {
       "Armazenamento",
       "Importar e exportar",
       "Auditoria",
-      "Sobre o agentes.chat",
+      "Sobre o LazyAgents",
     ]);
-  });
-
-  test("on agentes.chat Cloud Devices is the last entry, and Advanced holds the rest", async () => {
-    await go("settings", seedState({ authConfig: { cloud: true } }));
-    expect(rows()).toEqual([
-      "Sua conta",
-      "Aparência",
-      "Workspace",
-      "Pessoas",
-      "Cargos",
-      "IA e uso",
-      "Aplicativos",
-      "Cofre",
-      "Dispositivos",
-      "Avançado",
-    ]);
-    await act(async () => fireEvent.click(within(nav()).getByRole("button", { name: "Avançado" })));
-    expect(rows().slice(10)).toEqual(["Quem aprova por mim", "Armazenamento", "Importar e exportar", "Auditoria"]);
   });
 
   test("a member keeps the entries they open, each with only their tabs", async () => {
@@ -83,7 +74,7 @@ describe("the list", () => {
       "IA e uso",
       "Aplicativos",
       "Cofre",
-      "Dispositivos",
+      // This fork has no Cloud: Devices is under Advanced, even where the server says Cloud.
       "Avançado",
     ]);
     expect(tabs()).toEqual([]);
@@ -136,7 +127,7 @@ describe("every old address opens its new home", () => {
     ["storage", "Armazenamento", undefined],
     ["import", "Importar e exportar", undefined],
     ["audit", "Auditoria", undefined],
-    ["about", "Sobre o agentes.chat", undefined],
+    ["about", "Sobre o LazyAgents", undefined],
   ];
   for (const [section, entry, tab] of homes)
     test(`/settings/${section} → ${entry}${tab ? ` › ${tab}` : ""}`, async () => {
@@ -148,7 +139,7 @@ describe("every old address opens its new home", () => {
 
   test("the tabs of an entry are its sections, and a tab opens that section's address", async () => {
     const { router } = await go("settings/account");
-    expect(tabs()).toEqual(["Perfil", "Notificações", "Apps do agentes.chat", "Apps de IA"]);
+    expect(tabs()).toEqual(["Perfil", "Notificações", "Apps do LazyAgents", "Apps de IA"]);
     await act(async () => fireEvent.mouseDown(screen().getByRole("tab", { name: "Notificações" }), { button: 0 }));
     await settle(6);
     expect(router.state.location.pathname).toBe(`/org/${ORG_ID}/settings/notifications`);
@@ -158,28 +149,14 @@ describe("every old address opens its new home", () => {
     expect(screen().getByRole("tab", { name: "Notificações" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  test("billing stands under IA e uso: its own address opens that page, at it, and marks that entry", async () => {
+  test("Plano e cobrança is an entry of its own: its address opens it, and IA e uso no longer holds it", async () => {
     const state = seedState({ authConfig: { cloud: true, billingUrl: "https://billing.example.com" } });
     await go("settings/usage", state);
-    expect(screen().getByRole("heading", { level: 2, name: "Plano e cobrança" })).toBeTruthy();
+    expect(screen().queryByRole("button", { name: "Abrir página de cobrança" })).toBeNull();
     cleanup();
-    const scrolled: Element[] = [];
-    const native = Element.prototype.scrollIntoView;
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this);
-    };
-    try {
-      await go("settings/billing", state);
-      // The entry marked is the page shown: IA e uso's, its Plano e cobrança brought into view.
-      expect(marked()).toBe("IA e uso");
-      expect(screen().getByRole("heading", { level: 2, name: "IA e uso" })).toBeTruthy();
-      // The part: its card, named by the card's title.
-      const part = screen().getAllByRole("region", { name: "Plano e cobrança" })[0] as HTMLElement;
-      await settle(4);
-      expect(scrolled).toContain(part);
-    } finally {
-      Element.prototype.scrollIntoView = native;
-    }
+    await go("settings/billing", state);
+    expect(marked()).toBe("Plano e cobrança");
+    expect(screen().getByRole("heading", { level: 2, name: "Plano e cobrança" })).toBeTruthy();
   });
 
   test("AI accounts and Computers still open where they moved", async () => {

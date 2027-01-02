@@ -25,6 +25,7 @@ const noLocationService = require("../plugins/with-android-no-location-service")
   SERVICES: string[];
   withoutLocationServices: (manifest: ManifestXml) => ManifestXml;
 };
+const androidAuto = require("../plugins/with-android-auto") as { withCarApp: (manifest: ManifestXml) => ManifestXml };
 const preconnect = require("../plugins/with-native-preconnect") as {
   IOS_KEY: string;
   ANDROID_META_NAME: string;
@@ -35,9 +36,16 @@ type Property = { type: "property"; key: string; value: string } | { type: "comm
 /** An Android styles.xml as the config plugins read it (xml2js). */
 type StyleGroup = { $: { name: string; parent?: string }; item?: { $: { name: string }; _: string }[] };
 type StylesXml = { resources: { style?: StyleGroup[] } };
-/** An AndroidManifest.xml as the config plugins read it (xml2js), only what the location plugin touches. */
+/** An AndroidManifest.xml as the config plugins read it (xml2js), only what these plugins touch. */
 type ManifestXml = {
-  manifest: { $: Record<string, string>; application?: { service?: { $: Record<string, string> }[] }[] };
+  manifest: {
+    $: Record<string, string>;
+    application?: {
+      $?: Record<string, string>;
+      service?: { $: Record<string, string> }[];
+      "meta-data"?: { $: Record<string, string> }[];
+    }[];
+  };
 };
 
 const ROOT = join(import.meta.dir, "..");
@@ -141,6 +149,18 @@ describe("Android without a location service", () => {
   });
 });
 
+test("Android Auto finds what the app has for it, once however often the project is made", () => {
+  const manifest: ManifestXml = {
+    manifest: { $: {}, application: [{ $: { "android:name": ".MainApplication" }, "meta-data": [] }] },
+  };
+  const out = androidAuto.withCarApp(androidAuto.withCarApp(manifest));
+  const [said, ...more] = out.manifest.application?.[0]?.["meta-data"] ?? [];
+  expect(more).toEqual([]);
+  // The file it names is one the build has: naming none, the build fails.
+  const file = said?.$["android:resource"]?.replace("@xml/", "");
+  expect(existsSync(join(ROOT, `modules/push-faces/android/src/main/res/xml/${file}.xml`))).toBe(true);
+});
+
 describe("Android's own controls in the app's ink", () => {
   test("a transparent navigation bar uses the DayNight theme for the contrast of the system buttons", () => {
     const template: StylesXml = {
@@ -234,23 +254,26 @@ describe("the native build's config", () => {
     for (const file of font[1].fonts) expect(existsSync(join(ROOT, file))).toBe(true);
   });
 
-  test("only the preview app asks for full screen over the lock screen, which Google Play wants declared first", async () => {
+  test("asks for full screen over the lock screen, unless whoever builds the app says no", async () => {
     const FULL_SCREEN = "android.permission.USE_FULL_SCREEN_INTENT";
-    const of = async (variant: string) => {
-      const was = process.env.APP_VARIANT;
-      process.env.APP_VARIANT = variant;
+    const of = async (said?: string) => {
+      const was = process.env.RINGS_FULL_SCREEN;
+      if (said === undefined) delete process.env.RINGS_FULL_SCREEN;
+      else process.env.RINGS_FULL_SCREEN = said;
       try {
-        const built = (await import(`../app.config.ts?${variant}`)) as { default: typeof config };
+        const built = (await import(`../app.config.ts?${said}`)) as { default: typeof config };
         const { permissions = [], blockedPermissions = [] } = built.default({ config: {} } as never).android ?? {};
         return { asks: permissions, kept: blockedPermissions.includes(FULL_SCREEN) ? "out" : "in" };
       } finally {
-        if (was === undefined) delete process.env.APP_VARIANT;
-        else process.env.APP_VARIANT = was;
+        if (was === undefined) delete process.env.RINGS_FULL_SCREEN;
+        else process.env.RINGS_FULL_SCREEN = was;
       }
     };
-    expect(await of("preview")).toEqual({ asks: [FULL_SCREEN], kept: "in" });
+    expect(await of()).toEqual({ asks: [FULL_SCREEN], kept: "in" });
+    // As the workflow passes a repository variable that isn't set.
+    expect(await of("")).toEqual({ asks: [FULL_SCREEN], kept: "in" });
     // Whatever a library's own manifest asks for.
-    expect(await of("production")).toEqual({ asks: [], kept: "out" });
+    expect(await of("0")).toEqual({ asks: [], kept: "out" });
   });
 
   test("calls: the call library's plugin, and Android's call service module", () => {

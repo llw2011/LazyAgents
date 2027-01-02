@@ -1,5 +1,6 @@
 import type { AppNotification, Channel, DirectMessage, Message } from "@agenteschat/client";
 import {
+  useBlockedPeople,
   useChannels,
   useDms,
   useMarkChannelRead,
@@ -31,6 +32,7 @@ import { useOrg } from "@/components/org-context";
 import { useDirectory } from "@/hooks/useDirectory";
 import { useRightHandLook } from "@/hooks/useRightHandLook";
 import { usePageTitle } from "@/lib/page-title";
+import { sealed } from "@/lib/sealed";
 import { InboxItemRow } from "./NotificationsPage";
 import "./unreads.css";
 
@@ -178,6 +180,7 @@ export function UnreadsPage() {
 function UnreadConversation({ c, onRead }: { c: Unread; onRead: () => void }) {
   const { t, i18n } = useTranslation();
   const { org, me } = useOrg();
+  const blocked = useBlockedPeople(org.id);
   const navigate = useNavigate();
   const dir = useDirectory(org.id);
   // A phone keeps both buttons on the name's row: Mark as read as its mark alone.
@@ -250,7 +253,11 @@ function UnreadConversation({ c, onRead }: { c: Unread; onRead: () => void }) {
               )}
               <span className="unreads__msg-text">
                 <b>{nameOf(m)}</b> <time dateTime={m.createdAt}>{formatTime(i18n.language, m.createdAt)}</time>
-                <span className="unreads__msg-body">{previewBody(t, m.body, m.meta ?? null)}</span>
+                <span className="unreads__msg-body" {...sealed(m.meta)}>
+                  {!c.dm && m.author.type === "person" && blocked.has(m.author.id ?? "")
+                    ? t("moderation.block.foldedLine")
+                    : previewBody(t, m.body, m.meta ?? null)}
+                </span>
               </span>
             </li>
           ))}

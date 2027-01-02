@@ -10,7 +10,6 @@ import {
   createComposioClient,
   createComposioMailConnector,
   createDiskBlobStore,
-  createDomainDns,
   createErrorReporter,
   createImapConnectionTester,
   createImapMailConnector,
@@ -83,6 +82,9 @@ import {
   type GifKey,
   hasFontFiles,
   isBlockedAddress,
+  isDeadlock,
+  isLockTimeout,
+  keepAccessRecords,
   laneLimits,
   listHosts,
   loadManagedCaptchaPolicy,
@@ -91,6 +93,7 @@ import {
   moveIssueComments,
   noticeLendingComputers,
   poolNeededFor,
+  postCardsHeldHere,
   publicHostAddress,
   publicHttpsFetch,
   queueEmbeddingBackfill,
@@ -101,7 +104,6 @@ import {
   STARTUP_RAMP_MS,
   SURFACE_PREFIX,
   serverLending,
-  setAgentMailServer,
   setApprovalWording,
   setFontsDir,
   setMessageLinkBase,
@@ -119,6 +121,7 @@ import {
   vapidKeys,
   vapidSubject,
   widenDmHowTos,
+  writeAccess,
   yogaReady,
 } from "@agenteschat/engine";
 import { type AgentesModule, type Edition, type ModuleContext, resolveAdapters } from "@agenteschat/modules";
@@ -129,6 +132,7 @@ import {
   enableOpenRouterModels,
 } from "@agenteschat/providers";
 import { DRIVE_FILE_BYTES } from "@agenteschat/tokens/files";
+import { startAgentMail } from "./agent-mail";
 import { createApp } from "./app";
 import { approvalWording } from "./approval-words";
 import { createAuth } from "./auth";
@@ -199,6 +203,7 @@ export function applyBootSwitches(config: Config, log?: Logger) {
   setMessageLinkBase(config.PUBLIC_URL);
   // The operator API's events feed records only while that API is on (ADR 0056).
   enableOperatorEvents(Boolean(config.OPERATOR_API_TOKEN));
+  keepAccessRecords(config.ACCESS_RECORDS_DAYS, config.AGENTES_SECRET, config.COUNTRY_FROM_CLOUDFLARE);
   setSurfaces(surfacesFromConfig(config).map((s) => s.surface));
   // What the server itself says of an approval (a push, an outside chat surface) reads as the apps' cards do.
   setApprovalWording(approvalWording);
@@ -283,8 +288,10 @@ async function boot(
 
   const database = createDatabase({
     url: config.DATABASE_URL,
+    ...(config.DATABASE_DIRECT_URL && { directUrl: config.DATABASE_DIRECT_URL }),
     poolMax: config.DATABASE_POOL_MAX,
     applicationName: `agentes:${config.SERVER_ROLE}:${hostname()}`,
+    idleTimeoutMs: config.DATABASE_IDLE_TIMEOUT_MS,
     timeouts: {
       statementMs: config.DATABASE_STATEMENT_TIMEOUT_MS,
       lockMs: config.DATABASE_LOCK_TIMEOUT_MS,
@@ -389,9 +396,12 @@ async function boot(
       ]),
     ),
     // Calls with agents (ADR 0298), only with `VOICE_SERVICE_URL` and its token.
-    voice: createVoiceService({ url: config.VOICE_SERVICE_URL, token: config.VOICE_SERVICE_TOKEN }),
+    voice: createVoiceService({
+      url: config.VOICE_SERVICE_URL,
+      token: config.VOICE_SERVICE_TOKEN,
+      onFailure: (failure) => log.warn("voice service didn't answer", failure),
+    }),
   };
-  // Product analytics is optional (ADR 0274 §5): a value it can't use is named here, never a refusal to start.
   log.info("platform file storage", { kind: defaults.platformBlobs.kind });
   log.info("transactional email", { sender: defaults.email.id });
   log.info("mail for agents", {
@@ -474,12 +484,7 @@ async function boot(
   // Each workspace key's own model list (openai, anthropic, gemini, deepseek, moonshot), read at most hourly per key.
   enableModelListing({ keyWrappers: () => [adapters.keyWrapper], fetch, endpointFetch });
   applyBootSwitches(config, log);
-  const ownDomains = {
-    orgs: agentMail?.ownDomainOrgs ?? [],
-    appHost: new URL(config.PUBLIC_URL).hostname,
-    dns: createDomainDns(isBlockedAddress),
-  };
-  setAgentMailServer(adapters.agentMail ?? null, agentMail?.onlyOrgs, ownDomains, agentMail?.newAddresses);
+  startAgentMail(config, adapters);
   if (config.OPERATOR_API_TOKEN) {
     // Before the API serves a page: a caller restarting after a restore must find these rows first.
     const adopted = await adoptRestoredOperatorEvents(database.db);
@@ -759,6 +764,7 @@ async function boot(
     outbox,
     builtInDatabase: !database.client,
     role: config.SERVER_ROLE,
+    accessRecordsDays: config.ACCESS_RECORDS_DAYS,
     bootTasks,
     errors,
     liveActivityChannels: { push: adapters.push },
@@ -774,6 +780,12 @@ async function boot(
     humanCheck: adapters.humanCheck,
     pubsub: adapters.pubsub,
   });
+  // What the requests here noted of where accounts are used from (ADR 0353): one statement a minute, for all of them.
+  const accessNotes = setInterval(
+    () =>
+      void writeAccess(database.db).catch((error: unknown) => log.warn("access records not written yet", { error })),
+    60_000,
+  );
   let stopping = false;
   const load = worker
     ? null
@@ -781,8 +793,10 @@ async function boot(
         ping: database.ping,
         sockets: () => realtime.sockets(),
         limits: {
-          eventLoopMs: config.LOAD_SHED_EVENT_LOOP_MS,
-          dbWaitMs: config.LOAD_SHED_DB_WAIT_MS,
+          // The built-in desktop database (PGlite) runs on this same thread with a single local user: turning away
+          // reads and sockets during its own spikes only makes loading messages and switching accounts stall.
+          eventLoopMs: database.client ? config.LOAD_SHED_EVENT_LOOP_MS : 0,
+          dbWaitMs: database.client ? config.LOAD_SHED_DB_WAIT_MS : 0,
           sockets: config.LOAD_SHED_MAX_SOCKETS,
         },
         log,
@@ -804,6 +818,7 @@ async function boot(
       browserLive: engine.browserLive,
       streams: engine.streams,
       talker: engine.talker,
+      warmWhileTyping: engine.warmWhileTyping,
       router: engine.router,
       jevKey: engine.jevKey,
       gifKey: gifKey ?? undefined,
@@ -812,7 +827,7 @@ async function boot(
       speechLocal: engine.speechLocal,
       voice: engine.voice,
       calls: engine.calls,
-      gitProxy: engine.gitProxy,
+        gitProxy: engine.gitProxy,
       live: engine.live,
       liveDeps: engine.liveDeps,
       images: engine.images,
@@ -983,8 +998,8 @@ async function boot(
     const drainMs =
       config.SHUTDOWN_RUN_DRAIN_MS ?? (config.INSTALL_MODE === "desktop" ? DESKTOP_RUN_DRAIN_MS : RUN_DRAIN_MS);
     // One by one, so no computer is away for more than its own dial. The runs go on meanwhile, so this comes out of
-    // their time to finish below. People's apps go one by one too, over all of that time: each reads what is on its
-    // screen again, and all of them at once would fill the next process's database pool.
+    // their time to finish below. People's apps go one by one too, over all of that time: an older one reads what is on
+    // its screen again, and all of them at once would fill the next process's database pool.
     const handingFrom = Date.now();
     const appsGone = handOverMs > 0 ? realtime.leaveOneByOne(drainMs) : undefined;
     if (handOverMs > 0) {
@@ -1016,6 +1031,8 @@ async function boot(
       engine.machineHub.drain(MCP_DRAIN_MS),
       appsGone,
     ]);
+    // After the last run and call that could hold one, and after the turns that ended here posted theirs.
+    await postCardsHeldHere();
     if (interrupted.length > 0) log.info("runs handed back for the next instance", { runs: interrupted });
     if (handed > 0) log.info("jobs handed back for the next instance", { jobs: handed });
     // What live files hold that isn't stored yet is stored, now that no run here changes them (ADR 0196 §4).
@@ -1024,6 +1041,10 @@ async function boot(
     // Their close frames get a moment to leave before the forced stop cuts the sockets.
     if (realtime.closeForRestart() > 0) await Bun.sleep(100);
     await server?.stop(true);
+    clearInterval(accessNotes);
+    await writeAccess(database.db, Date.now(), true).catch((error: unknown) =>
+      log.warn("the last access records were lost", { error }),
+    );
     for (const module of modules) await module.onStop?.();
     await adapters.pubsub.close?.();
     await database.close();
@@ -1066,7 +1087,11 @@ export async function prepareDatabase(database: DatabaseHandle, log: Logger, mig
   if (migrate) {
     log.info("applying database migrations");
     try {
-      await database.migrate();
+      await database.migrate((blockedBy, deadlock) =>
+        deadlock
+          ? log.warn("a migration lost a deadlock with another query: rolled back, tried again shortly")
+          : log.warn("a migration waited too long for a lock: rolled back, tried again shortly", { blockedBy }),
+      );
     } catch (error) {
       if (error instanceof MigrationMismatchError) {
         // Never re-run or skip a changed migration against a real database.
@@ -1077,6 +1102,10 @@ export async function prepareDatabase(database: DatabaseHandle, log: Logger, mig
         await log.flush(EXIT_FLUSH_MS);
         process.exit(MIGRATION_MISMATCH_EXIT);
       }
+      if (isLockTimeout(error) || isDeadlock(error))
+        log.error(
+          "gave up waiting for a lock on the database: nothing was lost, run it again once what holds it has ended",
+        );
       throw error;
     }
   }

@@ -38,7 +38,7 @@ describe("back from a provider's sign-in that didn't connect", () => {
         other_workspace:
           "Essa conta do GitHub já está ligada a outro workspace. Remova o app de lá antes de instalar aqui.",
         installed_outside:
-          "O app foi instalado nessa conta do GitHub fora do agentes.chat. Remova o app no GitHub e instale de novo em Aplicativos › GitHub.",
+          "O app foi instalado nessa conta do GitHub fora do LazyAgents. Remova o app no GitHub e instale de novo em Aplicativos › GitHub.",
         owner_required:
           "Só o dono da conta do GitHub pode instalar o app. Peça para essa pessoa instalar em Aplicativos › GitHub neste workspace.",
         owner_unknown:
@@ -57,7 +57,7 @@ describe("back from a provider's sign-in that didn't connect", () => {
         other_workspace:
           "That GitHub account is already linked to another workspace. Remove the app there before installing it here.",
         installed_outside:
-          "The app was installed on that GitHub account outside agentes.chat. Remove it on GitHub and install it again from Apps › GitHub.",
+          "The app was installed on that GitHub account outside LazyAgents. Remove it on GitHub and install it again from Apps › GitHub.",
         owner_required:
           "Only the GitHub account's owner can install the app. Ask them to install it from Apps › GitHub in this workspace.",
         owner_unknown:
@@ -152,7 +152,7 @@ describe("back from a provider's sign-in that didn't connect", () => {
 
   test("GitHub's return that worked: the app installed, or the server's own app made, on whatever page it lands", () => {
     expect(open(`${CONNECTORS}?github_app=installed&tab=apps`)).toEqual({
-      shown: [["App agentes.chat instalado.", undefined]],
+      shown: [["App LazyAgents instalado.", undefined]],
       left: `${CONNECTORS}?tab=apps`,
     });
     expect(open(`/org/${ORG_ID}/settings/skills?github_app=created`, "en")).toEqual({
@@ -222,5 +222,18 @@ describe("back from a provider's sign-in that didn't connect", () => {
       "A conexão com GitHub está mal configurada no servidor, então ela não conclui. Quem cuida do servidor precisa trocar a chave nas configurações do app.",
     );
     expect(document.body.textContent).not.toContain("refused this server");
+  });
+
+  test("in the desktop app's window: a long OAuth authorization code (over 2000 chars) is forwarded intact", async () => {
+    const longCode = "c".repeat(3000);
+    const seen: { state: string; code: string }[] = [];
+    const api = createFakeApi(seedState());
+    api.connectors.completeOAuth = async (_orgId, input) => {
+      seen.push({ state: input.state, code: input.code });
+      return { connectionId: "conn-1", connector: "custom:conn-1", outcome: "connected" };
+    };
+    await renderApp(`/desktop/connector?org=${ORG_ID}&state=s1&code=${longCode}`, { api });
+    await settle(8);
+    expect(seen).toEqual([{ state: "s1", code: longCode }]);
   });
 });

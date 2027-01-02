@@ -23,8 +23,10 @@
       "turnOnAdd": "Zet LazyAgents aan. Niet in de lijst? Klik op + en kies LazyAgents in Apps.",
       "automation": "Zet onder LazyAgents de app aan die de agent wil bedienen.",
       "reopen": "Kies Stop en open opnieuw als macOS erom vraagt: LazyAgents opent hier weer en de agent gaat vanzelf verder.",
-      "back": "Kom hier terug en klik op Ik heb het toegestaan."
+      "back": "Kom hier terug en klik op Ik heb het toegestaan.",
+      "backOn": "Kom hier terug. De agent gaat vanzelf verder."
     },
+    "stillOff": "Staat het al aan? Misschien heeft macOS een eerdere versie van de app onthouden. Selecteer LazyAgents in de lijst en klik op −. Klik daarna op + en kies LazyAgents in Apps.",
     "panes": {
       "screen": "Schermopname",
       "screen15": "Scherm- en systeemaudio-opname",
@@ -455,7 +457,8 @@
     "fail": {
       "computer": "Deze {{device}} kon geen verbinding maken met LazyAgents.",
       "start": "LazyAgents is niet gestart op deze {{device}}.",
-      "database": "De database is niet voorbereid.",
+      "database": "De database is niet voorbereid. Probeer het opnieuw. Gebeurt het nog een keer, kijk dan of er schijfruimte vrij is op deze {{device}}.",
+      "databaseSlow": "Het voorbereiden van de database duurde langer dan 30 minuten, dus de installatie is gestopt. Sluit andere programma's op deze {{device}} en probeer het opnieuw.",
       "account": "Je account is niet aangemaakt."
     },
     "reason": {

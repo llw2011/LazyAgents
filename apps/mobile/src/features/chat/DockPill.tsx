@@ -1,9 +1,9 @@
 import { createContext, type ReactNode, useContext, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { cubicBezier } from "react-native-reanimated";
-import { CHROME_MAX_SCALE, Icon, motion, PressScale, TextCap, TOUCH, useTheme } from "@/ui";
+import Animated from "react-native-reanimated";
+import { CHROME_MAX_SCALE, Icon, PressScale, TextCap, TOUCH, useTheme } from "@/ui";
 import { SPACE } from "@/ui/rhythm";
-import { OnGlass, Rises, useFieldGlass, useFieldSurface } from "@/ui/useFieldSurface";
+import { LEAVES, OnGlass, Rises, useFieldGlass, useFieldSurface } from "@/ui/useFieldSurface";
 import { DOCK_PILL_END } from "./screen/constants";
 
 /** Whether the pill is here to stay, or on its way out (`DockPillRow`, the dock's): its glass goes by itself. */
@@ -31,8 +31,11 @@ export function DockPill({
   label: string;
   hint?: string;
   role?: "button" | "link";
-  /** Where it leads: on to what waits, or up, a card out of the pill (felt, as its folding was). */
-  toward?: "right" | "up";
+  /**
+   * Where it leads: on to what waits, or up, a card out of the pill (felt, as its folding was). Null leaves the room to
+   * its words: the only mark past them is what puts it away.
+   */
+  toward?: "right" | "up" | null;
   onPress: () => void;
   end?: ReactNode;
   /** Its words, on one line: the first gives way ("…"), the others stay whole. */
@@ -65,9 +68,11 @@ export function DockPill({
     <>
       <View style={styles.mark}>{mark}</View>
       <View style={styles.words}>{children}</View>
-      <View style={up ? styles.up : null}>
-        <Icon name={up ? "chev" : "right"} size={14} color={colors.muted} />
-      </View>
+      {toward ? (
+        <View style={up ? styles.up : null}>
+          <Icon name={up ? "chev" : "right"} size={14} color={colors.muted} />
+        </View>
+      ) : null}
     </>,
     styles.line,
   );
@@ -76,7 +81,7 @@ export function DockPill({
       {end ? (
         <View style={[styles.pill, styles.split, surface]}>
           {back}
-          <PressScale {...press} style={styles.shrink} contentStyle={styles.main}>
+          <PressScale {...press} style={styles.shrink} contentStyle={[styles.main, styles.before]}>
             {words}
           </PressScale>
           {over(
@@ -114,7 +119,7 @@ export function DockPillRow({ leaving, there, children }: { leaving: boolean; th
           style={[
             styles.row,
             leaving ? styles.going : null,
-            glass ? null : LEAVE,
+            glass ? null : LEAVES,
             glass ? null : { opacity: leaving ? 0 : 1 },
           ]}
         >
@@ -126,12 +131,6 @@ export function DockPillRow({ leaving, there, children }: { leaving: boolean; th
     </PillStays.Provider>
   );
 }
-
-const LEAVE = {
-  transitionProperty: "opacity" as const,
-  transitionDuration: motion.fast,
-  transitionTimingFunction: cubicBezier(0.23, 1, 0.32, 1),
-};
 
 /** What the pill leads with: as far from its left end as from its top. */
 export const PILL_MARK = 24;
@@ -146,6 +145,8 @@ const styles = StyleSheet.create({
   pill: { height: TOUCH, borderRadius: TOUCH / 2, borderCurve: "continuous" },
   split: { flexDirection: "row", alignItems: "center" },
   main: { height: TOUCH, borderRadius: TOUCH / 2, justifyContent: "center", paddingLeft: ROOM, paddingRight: SPACE[3] },
+  // The rule stands as far from the words as from what is past it.
+  before: { paddingRight: SPACE[2] },
   line: { flexDirection: "row", alignItems: "center", gap: SPACE[2] },
   end: { flexDirection: "row", alignItems: "center" },
   mark: { width: PILL_MARK, height: PILL_MARK, alignItems: "center", justifyContent: "center" },

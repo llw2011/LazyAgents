@@ -1,16 +1,17 @@
 import { useAuthConfig } from "@agenteschat/client";
 import { useTranslation } from "react-i18next";
-import type { RowMenuItem } from "@/ui";
+import type { IconName } from "@/ui";
 import { router } from "@/ui/navigation";
 import { type HelpRow, helpRows } from "../me/logic";
 import { SUPPORT_CHAT_ROUTE } from "../me/support-chat";
+import { chooseAction } from "../settings/parts";
 
-/** Help as the menu's button lists it: Você's own rows, with the words and icons they have there. */
-export function useHelpItems(): RowMenuItem[] {
+/** What helps, picked at the finger: who answers, the help center, what one has to say and what is new. */
+export function useHelp(): () => void {
   const { t } = useTranslation();
   const server = useAuthConfig().data;
-  // The Help center and What's new are pages of the app (as in Você); the support chat and the feedback form are sheets.
-  const items: Record<HelpRow, RowMenuItem> = {
+  // The Help center and What's new are pages of the app (this fork's own); the support chat and the feedback form are sheets.
+  const rows: Record<HelpRow, { label: string; icon: IconName; onPress: () => void }> = {
     contact: {
       label: t("supportChat.open"),
       icon: "comment",
@@ -20,5 +21,10 @@ export function useHelpItems(): RowMenuItem[] {
     feedback: { label: t("feedback.open"), icon: "message", onPress: () => router.push("/feedback") },
     news: { label: t("mobile.me.whatsNew"), icon: "sparkle", onPress: () => router.push("/me/whats-new" as never) },
   };
-  return helpRows(server).map((row) => items[row]);
+  return () =>
+    chooseAction(
+      t("mobile.me.help"),
+      helpRows(server).map((row) => rows[row]),
+      t("mobile.common.cancel"),
+    );
 }

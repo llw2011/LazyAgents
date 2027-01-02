@@ -292,7 +292,8 @@ export interface Host {
   /**
    * "Run LazyAgents on this computer": sets it up, starts it, makes the owner, makes this computer its agents'
    * computer, turns reach on when asked, and opens the main window there, signed in. Rejects with the step that
-   * failed, "foreign" or "otherApp" (whose data is in the folder), or "cancelled" after `cancelLocalSetup`; each step's progress arrives at `onSetupStep`.
+   * failed, "foreign" or "otherApp" (whose data is in the folder), "slowDatabase" (its database wasn't ready within its
+   * limit), or "cancelled" after `cancelLocalSetup`; each step's progress arrives at `onSetupStep`.
    */
   installLocalServer(choice: LocalChoice): Promise<void>;
   /** Cancel while it is set up: what it started stops and the database it made goes, then it rejects. */
@@ -372,6 +373,8 @@ export interface Host {
   /** macOS: whether the app has Full Disk Access (asks nothing, and no prompt can ask for it). True elsewhere. */
   diskAccess(): Promise<boolean>;
   accessibilityAccess(): Promise<boolean>;
+  /** macOS: asks for Accessibility as `requestScreenAccess` asks for Screen Recording. It takes effect at once. */
+  requestAccessibilityAccess(): Promise<boolean>;
   /** macOS: a short Bonjour browse, which raises the Local Network prompt the first time. Nothing says the answer. */
   askLocalNetwork(): Promise<void>;
   /** System Settings › Privacy & Security on the permission's own list (the microphone: for voice messages). */

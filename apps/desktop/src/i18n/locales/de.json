@@ -23,8 +23,10 @@
       "turnOnAdd": "Schalte LazyAgents ein. Nicht in der Liste? Klicke auf + und wähle LazyAgents unter Programme.",
       "automation": "Schalte unter LazyAgents die App ein, die der Agent steuern möchte.",
       "reopen": "Wenn macOS fragt, wähle Beenden & erneut öffnen: LazyAgents öffnet sich hier wieder und der Agent macht von selbst weiter.",
-      "back": "Komm hierher zurück und klicke auf Habe ich erlaubt."
+      "back": "Komm hierher zurück und klicke auf Habe ich erlaubt.",
+      "backOn": "Komm hierher zurück. Der Agent macht von selbst weiter."
     },
+    "stillOff": "Schon eingeschaltet? macOS hat sich vielleicht eine frühere Version der App gemerkt. Wähle LazyAgents in der Liste aus und klicke auf −. Klicke dann auf + und wähle LazyAgents unter Programme.",
     "panes": {
       "screen": "Bildschirmaufnahme",
       "screen15": "Bildschirm- & Systemaudioaufnahme",
@@ -455,7 +457,8 @@
     "fail": {
       "computer": "Dieser {{device}} konnte keine Verbindung zu LazyAgents herstellen.",
       "start": "LazyAgents ist auf diesem {{device}} nicht gestartet.",
-      "database": "Die Datenbank wurde nicht vorbereitet.",
+      "database": "Die Datenbank wurde nicht vorbereitet. Versuch es noch einmal. Wenn es wieder passiert, prüfe, ob auf diesem {{device}} Speicherplatz frei ist.",
+      "databaseSlow": "Die Vorbereitung der Datenbank hat länger als 30 Minuten gedauert, deshalb wurde die Einrichtung angehalten. Schließe andere Programme auf diesem {{device}} und versuch es noch einmal.",
       "account": "Dein Konto wurde nicht erstellt."
     },
     "reason": {

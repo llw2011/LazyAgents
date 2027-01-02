@@ -10,6 +10,7 @@ import { publishUserEvent } from "./events";
 import { can, getMembership, type Membership, requirePermission } from "./organizations";
 import { enqueue } from "./outbox";
 import { channelMaySql, maySql } from "./permissions";
+import { isRightHand } from "./right-hand";
 import { dropForeignMailGrants, type ForeignMailbox, foreignMailboxes } from "./tools/scopes";
 
 const { agents, users, organizationMembers, organizationMemberRoles, orgRoles } = schema;
@@ -17,6 +18,9 @@ const { agents, users, organizationMembers, organizationMemberRoles, orgRoles } 
 /** Who can talk to an agent. */
 export type AudienceMode = "everyone" | "people" | "owner";
 export const AUDIENCE_MODES: readonly AudienceMode[] = ["everyone", "people", "owner"];
+
+/** The most people one agent's audience names. */
+export const AUDIENCE_PEOPLE_MAX = 500;
 
 export interface AgentAudience {
   mode: AudienceMode;
@@ -173,7 +177,7 @@ async function audienceEditable(db: Database, actorId: string, orgId: string, ag
     .where(and(eq(agents.id, agentId), eq(agents.orgId, orgId), isNull(agents.deletedAt)));
   if (!agent || agent.archivedAt) throw new NotFoundError("Agent not found");
   if (!checked && !ownsOrManagesAgent(agent, actorId, membership)) {
-    throw new ForbiddenError("Only the agent's owner or an admin can change who talks to it");
+    throw new ForbiddenError("Only the agent's owner or an admin can change who talks to the agent");
   }
   return agent;
 }
@@ -372,6 +376,14 @@ export const editsAgent = (a: AgentAccessFields, userId: string, membership: Vie
     namedEditor(a, userId, membership));
 
 /**
+ * Who writes what the agent obeys: its instructions and which of the team's skills it has. Who edits it, but only an
+ * administrator for the right hand: its text is read in everyone's own conversation with it, where it acts with all
+ * the rights of whoever is talking (ADR 0137, addendum of 2026-12-29).
+ */
+export const writesAgent = (a: AgentAccessFields & Pick<Agent, "builtin">, userId: string, membership: Viewer) =>
+  isRightHand(a) ? can(membership ?? null, "administrator") : editsAgent(a, userId, membership);
+
+/**
  * Whether someone besides `userId` and who manages agents may have written the agent's instructions: another owner
  * or a "Quem pode editar" entry. Such text read into a run is others' words, never a reason to act at once.
  */
@@ -397,10 +409,11 @@ export const seesAgentDetails = (a: AgentAccessFields, userId: string, membershi
   editsAgent(a, userId, membership) || canTalkTo(a, userId, speakerOf(membership ?? null));
 
 /** What a person may do with an agent, as the apps read it beside `canTalk`. */
-export const agentRights = (a: AgentAccessFields, userId: string, membership: Viewer) => ({
+export const agentRights = (a: AgentAccessFields & Pick<Agent, "builtin">, userId: string, membership: Viewer) => ({
   owns: ownsAgent(a, userId, membership?.roleIds ?? []),
   canManage: managesAgent(a, userId, membership),
   canEdit: editsAgent(a, userId, membership),
+  canWrite: writesAgent(a, userId, membership),
   canManageRoutines: managesRoutinesOf(a, userId, membership),
 });
 
@@ -461,7 +474,7 @@ export async function requireAgentDetails(db: Database, userId: string, orgId: s
   const agent = await getAgent(db, orgId, agentId);
   if (!agent) throw new NotFoundError("Agent not found");
   if (!seesAgentDetails(agent, userId, membership)) {
-    throw new ForbiddenError(`Only who talks to ${agent.name} sees how it works`, "agent.details_hidden", {
+    throw new ForbiddenError(`Only who talks to ${agent.name} sees how ${agent.name} works`, "agent.details_hidden", {
       agentName: agent.name,
     });
   }
@@ -661,6 +674,15 @@ export async function agentEditorIds(db: Executor, orgId: string, agentId: strin
   return rows.map((r) => r.userId);
 }
 
+/** The workspace's administrators and owners, as member ids: who writes the right hand's text (`writesAgent`). */
+export async function administratorIds(db: Executor, orgId: string): Promise<string[]> {
+  const rows = await db
+    .select({ userId: organizationMembers.userId })
+    .from(organizationMembers)
+    .where(and(eq(organizationMembers.orgId, orgId), maySql(orgId, organizationMembers.userId, "administrator")));
+  return rows.map((r) => r.userId);
+}
+
 /**
  * Who looks after the agent, as member ids: its owner (`ownsAgent`) and the people its "Quem pode editar" names
  * (`namedEditor`), never who merely manages agents. They talk to it and know what it was told, so a change to its
@@ -726,8 +748,8 @@ export async function audienceDetail(db: Database, a: Agent, ask?: { userId: str
       code: "audience.plan_owner_only",
       params: { agentId: a.id, agentName: a.name, ...(owner ? { ownerUserId: owner.id, ownerName: owner.name } : {}) },
       english: owner
-        ? `${a.name} answers only ${owner.name}: it uses ${owner.name}'s plan.`
-        : `${a.name} thinks with a plan that answers only its owner. Whoever looks after ${a.name} can turn on “Answers other people” on its page.`,
+        ? `${a.name} uses ${owner.name}'s plan, so ${a.name} answers only ${owner.name}.`
+        : `${a.name} thinks with a plan that answers only its owner. Whoever looks after ${a.name} can turn on “Answers other people” on the agent's page.`,
     };
   }
   const { roles, people } = await answered(db, a);
@@ -903,7 +925,7 @@ export async function setAgentAudience(
   const agent = await audienceEditable(db, actorId, orgId, agentId, options.checked);
   if (!AUDIENCE_MODES.includes(audience.mode)) throw new ValidationError("Unknown audience mode");
   const requested = audience.mode === "people" ? [...new Set(audience.userIds)] : [];
-  if (requested.length > 500) throw new ValidationError("At most 500 people");
+  if (requested.length > AUDIENCE_PEOPLE_MAX) throw new ValidationError(`At most ${AUDIENCE_PEOPLE_MAX} people`);
   // Older apps don't send roles: adding a person there keeps the roles picked.
   const requestedRoles = audience.mode === "people" ? [...new Set(audience.roleIds ?? agent.audienceRoleIds)] : [];
   if (requestedRoles.length > 100) throw new ValidationError("At most 100 roles");
@@ -941,7 +963,7 @@ export async function setAgentAudience(
     }
     // With no owner it would answer nobody. One already there (its owner left) keeps it through a save of the rest.
     if (audience.mode === "owner" && agent.audienceMode !== "owner" && !hasOwner(agent)) {
-      throw new ValidationError("Only an agent with an owner can answer only its owner");
+      throw new ValidationError("Only an agent with an owner can answer only their owner");
     }
     // Under "owner" the lists are who a plan kept out (ADR 0059 §5), back once it is let out: staying "owner" keeps them.
     if (audience.mode === "owner" && agent.audienceMode === "owner") {
@@ -964,7 +986,7 @@ export async function setAgentAudience(
       if (mailLossSeen && widensReach(audienceOf(agent), audienceOf(updated), agent.ownerUserId)) {
         const lost = await foreignMailboxes(tx, orgId, agentId, actorId);
         if (lost.some((m) => !mailLossSeen.includes(m.accountId))) {
-          throw new ConflictError("It holds a mailbox you weren't asked about", "agent.mail_loss_changed");
+          throw new ConflictError("The agent holds a mailbox you weren't asked about", "agent.mail_loss_changed");
         }
       }
       await dropMailIfWidened(tx, orgId, agentId, agent.ownerUserId, audienceOf(agent), audienceOf(updated), actorId);

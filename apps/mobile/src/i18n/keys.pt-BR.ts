@@ -101,12 +101,6 @@ export const mobilePtBR = {
       checking: "Conferindo…",
       scan: "Escanear QR code",
       backTo: "Voltar para {{host}}",
-      /** A linha quieta do login: onde ele vai (o Cloud ou um servidor), e o jeito de trocar. */
-      footCloud: "Entrando no LazyAgents Cloud",
-      footLanguage: "Idioma",
-      footServer: "Outro servidor",
-      footChoose: "Servidor e idioma",
-      footChange: "Mudar",
       footOn: "Entrando em {{host}}",
       /** O botão da barra na primeira tela: onde o login vai (o agentes.chat, ou o endereço de um servidor), com o menu dos outros lugares. */
       menuCloud: "agentes.chat",

@@ -1,4 +1,10 @@
-import { type PlanDiscount, type PlanOffer, planLine } from "@agenteschat/client/lib/billing";
+import {
+  type PlanDiscount,
+  type PlanOffer,
+  planLine,
+  type SparePlan,
+  sparePlanText,
+} from "@agenteschat/client/lib/billing";
 import { type FirstArea, nextAreas } from "@agenteschat/client/lib/first-areas";
 import { agentGrammar } from "@agenteschat/client/lib/grammar";
 import { Button, Chip, Dialog, DialogFooter, Icon, PixelSky, Spinner, teamGround, teamSky } from "@agenteschat/ui";
@@ -20,7 +26,7 @@ import "./hire-step.css";
  * Checkout applies it, as the site and the billing service's own pages show it), what it includes, and the way to every
  * plan. "Not now" asks first (without a plan the agent
  * doesn't start), then leaves the plan for later; the button, there and on the step, opens the plan's Checkout. Back
- * from paying (`confirming`), the payment said as received until the hold lifts. The plan's facts are the billing
+ * from paying, or once a plan already paid for is used here, that is said until the hold lifts (`confirming`). The plan's facts are the billing
  * service's list, never this server's.
  */
 
@@ -74,8 +80,10 @@ export function HireTeam({
   area,
   offer,
   discount,
+  spare,
   personal,
   confirming,
+  used,
   skipping,
   onSkip,
   eyebrow,
@@ -90,23 +98,34 @@ export function HireTeam({
   offer: PlanOffer | null;
   /** What the billing service takes off that plan for this workspace: its price then follows the plan's own, struck. */
   discount: PlanDiscount | null;
+  /** A plan they already paid for, theirs to use here: it takes the offer's place. */
+  spare: (SparePlan & { name: string }) | null;
   personal: boolean;
-  /** Back from paying: the payment is being confirmed. */
-  confirming: boolean;
+  /** What is said in the buttons' place while the hold lifts: a payment being confirmed, or a plan already in force. */
+  confirming?: string;
+  /** A plan is in force without a payment here: none is offered. */
+  used: boolean;
   /** "Not now" is opening the workspace. */
   skipping: boolean;
   onSkip: () => void;
   eyebrow?: ReactNode;
 }) {
-  const { t } = useTranslation();
-  const hire = useOpenBilling(orgId, "onboarding", offer?.key, offer?.period);
+  const { t, i18n } = useTranslation();
+  // A plan already paid for is picked on the billing page, which offers it first.
+  const toBuy = spare ? null : offer;
+  const hire = useOpenBilling(orgId, "onboarding", toBuy?.key, { period: toBuy?.period });
   const allPlans = useOpenBilling(orgId, "onboarding");
   const checkout = () => {
     hire.mutate();
   };
   // "Not now" asks first: without a plan the agent doesn't start, and its first delivery waits.
   const [skipAsk, setSkipAsk] = useState(false);
-  const subscribe = offer ? t("onboarding.hire.subscribe", { name: offer.name }) : t("onboarding.hire.subscribeAny");
+  const subscribe = spare
+    ? t("sparePlan.use")
+    : offer
+      ? t("onboarding.hire.subscribe", { name: offer.name })
+      : t("onboarding.hire.subscribeAny");
+  const paid = spare && sparePlanText(t, i18n.language, spare);
   const who = agentGrammar(agent.name);
   const the = t("onboarding.hire.the", who);
   const next = nextAreas(personal, area);
@@ -122,111 +141,122 @@ export function HireTeam({
   // Only beside the plan's own price, which it strikes.
   const cut = offer?.price ? discount : null;
 
-  return (
-    <Box
-      cover={<HireBand who={agent} next={next} />}
-      eyebrow={eyebrow}
-      title={title}
-      note={
-        confirming ? (
-          // Back from paying: the billing service lifts the hold on its next pass, and the next step opens then.
-          <span className="onbx__note ac-iconline" role="status">
-            <Spinner size={14} />
-            <span>{t("standing.billing.paid")}</span>
-          </span>
-        ) : undefined
-      }
-      wayOut={
-        confirming ? undefined : <WayOut disabled={skipping || hire.isPending} onClick={() => setSkipAsk(true)} />
-      }
-      acts={
-        !confirming && (
-          <Button
-            variant="primary"
-            kbd={["↵"]}
-            data-enter=""
-            loading={hire.isPending}
-            disabled={skipping}
-            onClick={checkout}
-          >
-            {subscribe}
-          </Button>
-        )
-      }
+  const skip = (
+    <Dialog
+      open={skipAsk}
+      onOpenChange={setSkipAsk}
+      title={t("onboarding.flow.plan.skipTitle")}
+      description={t(spare ? "sparePlan.skip" : "onboarding.flow.plan.skipText", { agent: the })}
+      closeLabel={t("common.close")}
+      size="sm"
     >
-      <Dialog
-        open={skipAsk}
-        onOpenChange={setSkipAsk}
-        title={t("onboarding.flow.plan.skipTitle")}
-        description={t("onboarding.flow.plan.skipText", { agent: the })}
-        closeLabel={t("common.close")}
-        size="sm"
-      >
-        <DialogFooter>
-          <Button
-            loading={skipping}
-            disabled={skipping || hire.isPending}
-            onClick={() => {
-              setSkipAsk(false);
-              onSkip();
-            }}
-          >
-            {t("onboarding.flow.plan.skipGo")}
-          </Button>
-          <Button variant="primary" loading={hire.isPending} disabled={skipping} onClick={checkout}>
-            {subscribe}
-          </Button>
-        </DialogFooter>
-      </Dialog>
-      <div className="onb-offer">
-        <div className="onb-offer__head">
-          <span className="onb-offer__name">
-            <b>
-              {offer?.period
-                ? planLine(t, offer.name, offer.period)
-                : offer
-                  ? t("onboarding.hire.plan", { name: offer.name })
-                  : t("onboarding.flow.plan.generic")}
-            </b>
-            {cut && (
-              <Chip tone="saving">{t("onboarding.hire.discount", { percent: cut.percent, count: cut.months })}</Chip>
-            )}
-          </span>
-          {offer?.price && (
-            <span className="onb-offer__price">
-              {cut && (
-                <s>
-                  <span className="ac-visually-hidden">{t("onboarding.hire.discountWas")} </span>
-                  {offer.price}
-                </s>
-              )}
-              <span className="onb-offer__now">
-                <b>{cut?.price ?? offer.price}</b>
-                <span>{t("onboarding.hire.perMonth")}</span>
-              </span>
+      <DialogFooter>
+        <Button
+          loading={skipping}
+          disabled={skipping || hire.isPending}
+          onClick={() => {
+            setSkipAsk(false);
+            onSkip();
+          }}
+        >
+          {t("onboarding.flow.plan.skipGo")}
+        </Button>
+        <Button variant="primary" loading={hire.isPending} disabled={skipping} onClick={checkout}>
+          {subscribe}
+        </Button>
+      </DialogFooter>
+    </Dialog>
+  );
+
+  return (
+    <>
+      <Box
+        cover={<HireBand who={agent} next={next} />}
+        eyebrow={eyebrow}
+        title={paid?.title ?? title}
+        lead={paid?.text}
+        note={
+          confirming ? (
+            // Back from paying: the billing service lifts the hold on its next pass, and the next step opens then.
+            <span className="onbx__note ac-iconline" role="status">
+              <Spinner size={14} />
+              <span>{confirming}</span>
             </span>
-          )}
-        </div>
-        {offer?.billed && <p className="onb-offer__fine">{offer.billed}</p>}
-        {/* In the fine line, not a row of its own: the step keeps its height on a phone. */}
-        <p className="onb-offer__fine">
-          {cut ? t("common.joinSentences", { a: fine, b: t("onboarding.hire.discountAtCheckout") }) : fine}
-        </p>
-        {/* The plan is not the AI: a key or an AI plan comes on the next step. */}
-        <p className="onb-offer__fine">{t("onboarding.hire.ai")}</p>
-        {offer && (
-          <button
-            type="button"
-            className="ac-link onb__link onb-offer__all"
-            disabled={allPlans.isPending || skipping}
-            onClick={() => {
-              allPlans.mutate();
-            }}
-          >
-            {t("onboarding.flow.plan.all")}
-          </button>
+          ) : undefined
+        }
+        wayOut={
+          confirming ? undefined : <WayOut disabled={skipping || hire.isPending} onClick={() => setSkipAsk(true)} />
+        }
+        acts={
+          !confirming && (
+            <Button
+              variant="primary"
+              kbd={["↵"]}
+              data-enter=""
+              loading={hire.isPending}
+              disabled={skipping}
+              onClick={checkout}
+            >
+              {subscribe}
+            </Button>
+          )
+        }
+      >
+        {!spare && !used && (
+          <div className="onb-offer">
+            <div className="onb-offer__head">
+              <span className="onb-offer__name">
+                <b>
+                  {offer?.period
+                    ? planLine(t, offer.name, offer.period)
+                    : offer
+                      ? t("onboarding.hire.plan", { name: offer.name })
+                      : t("onboarding.flow.plan.generic")}
+                </b>
+                {cut && (
+                  <Chip tone="saving">
+                    {t("onboarding.hire.discount", { percent: cut.percent, count: cut.months })}
+                  </Chip>
+                )}
+              </span>
+              {offer?.price && (
+                <span className="onb-offer__price">
+                  {cut && (
+                    <s>
+                      <span className="ac-visually-hidden">{t("onboarding.hire.discountWas")} </span>
+                      {offer.price}
+                    </s>
+                  )}
+                  <span className="onb-offer__now">
+                    <b>{cut?.price ?? offer.price}</b>
+                    <span>{t("onboarding.hire.perMonth")}</span>
+                  </span>
+                </span>
+              )}
+            </div>
+            {offer?.billed && <p className="onb-offer__fine">{offer.billed}</p>}
+            {/* In the fine line, not a row of its own: the step keeps its height on a phone. */}
+            <p className="onb-offer__fine">
+              {cut ? t("common.joinSentences", { a: fine, b: t("onboarding.hire.discountAtCheckout") }) : fine}
+            </p>
+            {/* The plan is not the AI: a key or an AI plan comes on the next step. */}
+            <p className="onb-offer__fine">{t("onboarding.hire.ai")}</p>
+            {offer && (
+              <button
+                type="button"
+                className="ac-link onb__link onb-offer__all"
+                disabled={allPlans.isPending || skipping}
+                onClick={() => {
+                  allPlans.mutate();
+                }}
+              >
+                {t("onboarding.flow.plan.all")}
+              </button>
+            )}
+          </div>
         )}
-      </div>
-    </Box>
+      </Box>
+      {skip}
+    </>
   );
 }

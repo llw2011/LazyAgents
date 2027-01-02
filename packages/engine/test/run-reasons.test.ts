@@ -212,6 +212,11 @@ test("a CLI's failure says who failed it: the provider as a key's failure reads,
   });
   expect(cliFailureText(cli("Codex stopped", { cause: "empty_answer" }, "codex_failed"))).toBe("cli_empty: Codex");
   expect(other("Claude Code ended with an error", "claude_failed")).toBe("cli_failed: Claude Code");
+  // Its model said no: said as that, in the person's language, and not as an error of the program's.
+  const stopped = cliFailureText(
+    cli("API Error: Sonnet 5.5's safeguards flagged this message (https://www.anthropic.com/legal/aup).\n\nLearn more"),
+  );
+  expect(runErrorDetail(stopped)).toEqual({ errorCode: "run.model_refused" });
   // A model the sign-in or its endpoint doesn't serve reads as a key's would: that model isn't available there.
   const noModel = cliFailureText(
     cli("There's an issue with the selected model (claude-x). It may not exist or you may not have access to it.", {
@@ -346,6 +351,19 @@ test("Grok Build's own sandbox that can't start (no Landlock or Seatbelt there) 
     expect(cliRefusedStart({ code: "grok_failed", message: said })).toBe(true);
     expect(cliFailureText({ code: "grok_failed", message: said })).toBe("cli_sandbox: Grok Build");
   }
+});
+
+test("Cursor's own sandbox that its computer doesn't have reads as its sandbox, at once", () => {
+  for (const said of [
+    "Cursor exited with code 1: Error: Sandbox is not available on this system. Run without it to continue.",
+    "Cursor exited with code 1: Sandbox requires macOS or Linux",
+  ]) {
+    expect(cliRefusedStart({ code: "cursor_failed", message: said })).toBe(true);
+    expect(cliFailureText({ code: "cursor_failed", message: said })).toBe("cli_sandbox: Cursor");
+  }
+  // An answer about sandboxes in general stays the program's words.
+  const other = "Cursor exited with code 1: the sandbox is not available";
+  expect(cliFailureText({ code: "cursor_failed", message: other })).toStartWith("cli_failed: Cursor: ");
 });
 
 test("a brain refused for its computer's system reads as that, in the person's words, never as not supported", () => {

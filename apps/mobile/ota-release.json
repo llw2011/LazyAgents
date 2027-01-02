@@ -1,4 +1,4 @@
 {
-  "revision": "0.1.12-ota.1",
-  "note": "A call that cannot connect says so after 15 s with Retry and Leave, and never hangs or crashes"
+  "revision": "0.1.13-base",
+  "note": "base"
 }

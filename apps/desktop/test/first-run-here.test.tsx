@@ -360,7 +360,7 @@ describe("A server by its address", () => {
         expect(el.querySelector(".dk-linksheet__question")?.textContent).toBe("Open the workspace you installed?");
         // The question first, then what it means: the owner made now.
         expect([...el.querySelectorAll(".dk-linksheet__body p")].map((p) => p.textContent)).toEqual([
-          "You create its owner account now.",
+          "Next, create its owner account.",
           "It's on a Tailscale network: it only opens on devices connected to Tailscale with the same account.",
         ]);
         expect([...el.querySelectorAll(".dk-sh__acts button")].map((b) => b.textContent)).toEqual([
@@ -757,7 +757,7 @@ describe("Local setup", () => {
           ]),
         ).toEqual([
           ["Through Tailscale", "true"],
-          ["Through an address of mine", "false"],
+          ["Through my own address", "false"],
         ]);
         expect(el.querySelector(".dk-way__now")?.textContent).toBe("Waiting for Tailscale…");
         expect(foot()).toEqual(["Back", "Install only on this Mac", "Open Tailscale"]);
@@ -1133,7 +1133,60 @@ describe("Setting everything up", () => {
     );
   });
 
-  test("a failed step says where help is: Send a report shows the report over the window, GitHub its issues", async () => {
+  test("a database that fails or takes too long: what happened and what to do, then Cancel and Try again", async () => {
+    for (const [fail, says] of [
+      [
+        "database",
+        "The database wasn't prepared. Try again. If it happens again, check that this Mac has free disk space.",
+      ],
+      [
+        "slowDatabase",
+        "The database took more than 30 minutes to prepare, so setup stopped. Close other programs on this Mac and try again.",
+      ],
+    ] as const)
+      await firstRun(
+        "first",
+        async (screen) => {
+          const { el, button, foot, title } = screen;
+          await toSetup(screen);
+          await until(() => button("Try again"));
+          const failed = stepOf(el, "Preparing your data") as HTMLElement;
+          expect(failed.dataset.state).toBe("failed");
+          expect(failed.querySelector(".dk-honest")?.textContent).toBe(says);
+          expect(title()).toBe("Setup didn't finish");
+          expect(foot()).toEqual(["Cancel", "Try again"]);
+        },
+        { here: { fail, pace: 10 } },
+      );
+  });
+
+  test("a database still being created after 5 minutes: its time, the slow line, and Cancel stops it", () =>
+    firstRun(
+      "first",
+      async (screen) => {
+        const { el, foot, press, step } = screen;
+        await toSetup(screen);
+        await until(() => stepOf(el, "Preparing your data")?.dataset.state === "active");
+        setSystemTime(new Date(Date.now() + 5 * 60_000));
+        try {
+          await until(() => stepOf(el, "Preparing your data")?.querySelector(".dk-fr__steptime"));
+          const creating = stepOf(el, "Preparing your data") as HTMLElement;
+          expect(creating.dataset.state).toBe("active");
+          expect(creating.querySelector(".dk-fr__steptime")?.textContent).toMatch(/^5:0\d$/);
+          expect(creating.querySelector(".dk-fr__stepline")?.textContent).toBe(
+            "Taking a little longer than expected · Copy details",
+          );
+          expect(foot()).toEqual(["Cancel"]);
+        } finally {
+          setSystemTime();
+        }
+        await press("Cancel");
+        await until(() => step() === "net");
+      },
+      { here: { hold: "database", pace: 10 } },
+    ));
+
+  test("a failed step says where help is: Send a report copies the details (no report window in the fork), GitHub its issues", async () => {
     await firstRun(
       "first",
       async (screen) => {
@@ -1145,9 +1198,10 @@ describe("Setting everything up", () => {
           "Need help? Send a report or ask on GitHub.",
         );
         await press("ask on GitHub");
-        expect(opened).toEqual(["https://github.com/agentes-chat/agentes-chat/issues"]);
+        expect(opened).toEqual(["https://github.com/llw2011/LazyAgents/issues"]);
+        // The fork has no problem reports: the link only copies the details, and no report opens over the window.
         await press("Send a report");
-        await until(() => document.querySelector(".dk-report-scrim .dk-report"));
+        expect(document.querySelector(".dk-report-scrim")).toBeNull();
       },
       { here: { fail: "start", pace: 10 } },
     );
@@ -1165,11 +1219,11 @@ describe("Setting everything up", () => {
         const { dir } = await host.localServer();
         const failed = el.querySelector('.dk-first__steps > li[data-state="failed"]') as HTMLElement;
         expect(failed.querySelector(".dk-honest")?.textContent).toBe(
-          `${dir} holds a database another app made. agentes.chat leaves it as it is.`,
+          `${dir} holds a database another app made. LazyAgents leaves it as it is.`,
         );
         expect(title()).toBe("Setup didn't finish");
-        expect(foot()).toEqual(["Quit agentes.chat", "Start with a new database"]);
-        await press("Quit agentes.chat");
+        expect(foot()).toEqual(["Quit LazyAgents", "Start with a new database"]);
+        await press("Quit LazyAgents");
         expect(quits).toHaveLength(1);
         await press("Start with a new database");
         // The setup runs again at once, in the app's own folder, with the same owner and access.
@@ -1178,7 +1232,7 @@ describe("Setting everything up", () => {
         expect(choices[1]).toEqual(choices[0] as LocalChoice);
         const moved = (await host.localServer()).dir;
         expect(moved).not.toBe(dir);
-        expect(moved).toEndWith("/chat.agentes.desktop/server");
+        expect(moved).toEndWith("/com.llw.lazyagents/server");
       },
       {
         here: { fail: "foreign", pace: 10 },
@@ -1237,7 +1291,7 @@ describe("Setting everything up", () => {
         const { dir } = await host.localServer();
         const failed = el.querySelector('.dk-first__steps > li[data-state="failed"]') as HTMLElement;
         expect(failed.querySelector(".dk-honest")?.textContent).toBe(
-          `${dir} has data from another app. Use it in agentes.chat, or start with a new database.`,
+          `${dir} has data from another app. Use it in LazyAgents, or start with a new database.`,
         );
         expect(foot()).toEqual(["Use this data", "Start with a new database"]);
         expect(kept).toBe(0);
@@ -1541,7 +1595,7 @@ describe("Run here as it already is", () => {
         await until(() => step() === "net");
         await press("Start and turn on access");
         await until(() => foot().includes("Try again"));
-        expect(title()).toBe("LazyAgents already runs on this Mac");
+        expect(title()).toBe("LazyAgents is already running on this Mac");
         expect(foot()).toEqual(["Open LazyAgents", "Change the address", "Try again"]);
         await press("Change the address");
         await until(() => step() === "net");
@@ -1594,7 +1648,7 @@ describe("Run here as it already is", () => {
   test("running here already: one sentence, never its address, and Open LazyAgents", () =>
     firstRun("here", async ({ press, title, lead, button }) => {
       await press("Run free on this Mac");
-      await until(() => title() === "LazyAgents already runs on this Mac");
+      await until(() => title() === "LazyAgents is already running on this Mac");
       expect(lead()).toBe("This app runs it. Open it to sign in.");
       expect(button("Open LazyAgents")).toBeTruthy();
     }));

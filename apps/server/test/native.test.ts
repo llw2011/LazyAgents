@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   cpSync,
   existsSync,
@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { FOLDER_FILE, openPglite, PG_MAJOR, PGLITE_VERSION } from "@agenteschat/db";
 import { launchdPlistText, systemdUnitText } from "../runner/service";
 import { markManaged, serviceDefinition } from "../src/native";
+import { freePort } from "./free-port";
 
 /**
  * `lazyagents-server` as people run it: a real process on a folder of its own, its database built in.
@@ -34,51 +35,49 @@ beforeAll(() => {
   url = `http://127.0.0.1:${port}`;
 });
 const children: Bun.Subprocess[] = [];
-afterEach(async () => {
-  const started = children.splice(0);
-  for (const child of started) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-  await Promise.all(started.map((child) => child.exited));
+afterAll(async () => {
+  for (const child of children) child.kill("SIGKILL");
+  await Promise.all(children.map((child) => child.exited));
+  rmSync(root, { recursive: true, force: true });
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-function freePort(): number {
-  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-  const found = probe.port ?? 0;
-  void probe.stop(true);
-  return found;
+async function start(dir = data, env: Record<string, string> = {}, retryPort = true) {
+  const fresh = !existsSync(dir);
+  for (;;) {
+    url = `http://127.0.0.1:${port}`;
+    const child = Bun.spawn([process.execPath, NATIVE, "--data", dir], {
+      env: { ...process.env, PORT: String(port), WEB_DIR: join(root, "no-web"), ...env },
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    children.push(child);
+    const started = { child, stderr: () => new Response(child.stderr).text() };
+    if (!retryPort) return started;
+    for (
+      const until = Date.now() + 60_000;
+      child.exitCode === null && !existsSync(join(dir, "server.json"));
+      await Bun.sleep(25)
+    )
+      if (Date.now() > until) return started;
+    if (child.exitCode !== 5) return started;
+    if (fresh) rmSync(dir, { recursive: true, force: true });
+    port = freePort();
+  }
 }
 
-function start(dir = data, env: Record<string, string> = {}) {
-  const child = Bun.spawn([process.execPath, NATIVE, "--data", dir], {
-    env: { ...process.env, PORT: String(port), WEB_DIR: join(root, "no-web"), ...env },
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  children.push(child);
-  return { child, stderr: new Response(child.stderr).text() };
-}
-
-async function expectExit(server: ReturnType<typeof start>, expected: number) {
-  const [code, err] = await Promise.all([server.child.exited, server.stderr]);
-  expect(code, err).toBe(expected);
-  return err;
-}
-
-async function healthy(server: ReturnType<typeof start>, timeoutMs = 60_000) {
+async function healthy(base = url, timeoutMs = 60_000) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    if (server.child.exitCode !== null || server.child.signalCode !== null)
-      throw new Error(`Server exited before /api/health (${await server.child.exited}): ${await server.stderr}`);
-    const res = await fetch(`${url}/api/health`).catch(() => null);
+    const res = await fetch(`${base}/api/health`).catch(() => null);
     if (res?.ok) return (await res.json()) as { status: string; database: string };
     await Bun.sleep(250);
   }
   throw new Error("the server didn't answer /api/health");
 }
 
-async function stop(server: ReturnType<typeof start>) {
-  server.child.kill("SIGTERM");
-  await expectExit(server, 0);
+async function stop(child: Awaited<ReturnType<typeof start>>["child"]) {
+  child.kill("SIGTERM");
+  return child.exited;
 }
 
 /** The status and `Location` of a GET with this Host, over a plain socket (fetch sets its own Host). */
@@ -102,20 +101,19 @@ async function getWithHost(host: string, path = "/api/health", accept = "*/*") {
   return { status: Number(text.split(" ")[1]), location: /^location: (.*)$/im.exec(text)?.[1]?.trim() ?? null };
 }
 
-/** Stdout from `lazyagents-server <args> --data <dir>`, or its stderr when the exit code is unexpected. */
-async function command(args: string[], expected = 0, dir = data) {
+/** `lazyagents-server <args> --data <dir>` to its end. */
+async function command(args: string[], dir = data, env: Record<string, string> = {}) {
   const child = Bun.spawn([process.execPath, NATIVE, ...args, "--data", dir], {
+    env: { ...process.env, ...env },
     stdout: "pipe",
     stderr: "pipe",
   });
-  children.push(child);
   const [code, out, err] = await Promise.all([
     child.exited,
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
-  expect(code, err).toBe(expected);
-  return out;
+  return { code, out, err };
 }
 
 let cookie = "";
@@ -134,8 +132,8 @@ const call = async (path: string, init: { json?: unknown } = {}) => {
 };
 
 test("a new folder: it starts, migrates and answers only on its own loopback address", async () => {
-  const server = start();
-  const health = await healthy(server);
+  const server = await start();
+  const health = await healthy();
   expect(health).toMatchObject({ status: "ok", database: "ok" });
   // The folder it made: private, its settings generated once, and what wrote the database.
   expect(statSync(data).mode & 0o777).toBe(0o700);
@@ -193,10 +191,11 @@ test("a new folder: it starts, migrates and answers only on its own loopback add
   expect(org.status).toBe(201);
 
   // One server per folder: a second one says who holds it and exits 3.
-  const second = start();
-  expect(await expectExit(second, 3)).toContain(`pid ${server.child.pid}`);
+  const second = await start();
+  expect(await second.child.exited).toBe(3);
+  expect(await second.stderr()).toContain(`pid ${server.child.pid}`);
 
-  await stop(server);
+  expect(await stop(server.child)).toBe(0);
   expect(existsSync(join(data, "server.json"))).toBe(false);
   expect(existsSync(join(data, "server.lock"))).toBe(false);
 }, 120_000);
@@ -206,67 +205,70 @@ test("the data survives a restart, and a lock whose process is gone is taken ove
   const gone = Bun.spawn(["true"]);
   await gone.exited;
   writeFileSync(join(data, "server.lock"), JSON.stringify({ pid: gone.pid, mode: "server", startedAt: "" }));
-  expect(JSON.parse(await command(["db", "check"]))).toMatchObject({ ok: true });
+  expect(JSON.parse((await command(["db", "check"])).out)).toMatchObject({ ok: true });
   // A power cut leaves one whose pid another process has after the restart (here, the system's first).
   writeFileSync(
     join(data, "server.lock"),
     JSON.stringify({ pid: 1, mode: "server", startedAt: "2026-10-20T08:00:00.000Z", boot: "an-earlier-boot" }),
   );
-  const server = start();
-  await healthy(server);
+  const server = await start();
+  await healthy();
   const me = await call("/api/app/me");
   expect(me.status).toBe(200);
   const body = (await me.json()) as { user: { email: string }; organizations: { name: string }[] };
   expect(body.user.email).toBe("ana@example.com");
   expect(body.organizations.map((o) => o.name)).toEqual(["Acme"]);
-  await stop(server);
+  expect(await stop(server.child)).toBe(0);
 }, 120_000);
 
 test("a taken port exits 5, and a database of another Postgres major exits 4", async () => {
   const other = Bun.serve({ hostname: "127.0.0.1", port, fetch: () => new Response("not LazyAgents") });
   try {
-    const taken = start();
-    expect(await expectExit(taken, 5)).toContain(`Port ${port} is taken`);
+    const taken = await start(data, {}, false);
+    expect(await taken.child.exited).toBe(5);
+    expect(await taken.stderr()).toContain(`Port ${port} is taken`);
   } finally {
     await other.stop(true);
   }
   const old = join(root, "old");
   mkdirSync(join(old, "db"), { recursive: true });
   writeFileSync(join(old, "db", FOLDER_FILE), JSON.stringify({ pglite: "0.3.0", pgMajor: PG_MAJOR - 1 }));
-  const upgrade = start(old);
-  expect(await expectExit(upgrade, 4)).toContain(`Postgres ${PG_MAJOR - 1}`);
+  const upgrade = await start(old);
+  expect(await upgrade.child.exited).toBe(4);
+  expect(await upgrade.stderr()).toContain(`Postgres ${PG_MAJOR - 1}`);
   // As a launchd agent, which starts it again after anything but 0: 0, its reason in the log.
-  const asAgent = start(old, { AGENTES_SERVER_SERVICE: "launchd" });
-  await expectExit(asAgent, 0);
+  const asAgent = await start(old, { AGENTES_SERVER_SERVICE: "launchd" });
+  expect(await asAgent.child.exited).toBe(0);
   expect(readFileSync(join(old, "logs", "server.log"), "utf8")).toContain(`Postgres ${PG_MAJOR - 1}`);
 }, 60_000);
 
 test("db check, dump, and an upgrade's restore, which keeps the previous database aside", async () => {
-  expect(JSON.parse(await command(["db", "check"]))).toEqual({ ok: true, pgMajor: PG_MAJOR, pglite: PGLITE_VERSION });
+  const run = (...args: string[]) => command(args);
+  expect(JSON.parse((await run("db", "check")).out)).toEqual({ ok: true, pgMajor: PG_MAJOR, pglite: PGLITE_VERSION });
   const dumpFile = join(root, "dump.sql");
-  await command(["db", "dump", "--out", dumpFile]);
+  expect((await run("db", "dump", "--out", dumpFile)).code).toBe(0);
   expect(readFileSync(dumpFile, "utf8")).toContain("ana@example.com");
   // This version can open it: a restore never writes over it.
-  await command(["db", "restore", "--in", dumpFile], 1);
+  expect((await run("db", "restore", "--in", dumpFile)).code).toBe(1);
 
   // The folder as an older version left it (its Postgres major stubbed): it needs the upgrade.
   writeFileSync(join(data, "db", FOLDER_FILE), JSON.stringify({ pglite: "0.3.0", pgMajor: PG_MAJOR - 1 }));
-  await command(["db", "check"], 4);
-  await command(["db", "restore", "--in", dumpFile]);
-  await command(["db", "check"]);
+  expect((await run("db", "check")).code).toBe(4);
+  expect((await run("db", "restore", "--in", dumpFile)).code).toBe(0);
+  expect((await run("db", "check")).code).toBe(0);
   expect(readdirSync(join(data, "backups")).filter((name) => name.startsWith(`db-pg${PG_MAJOR - 1}-`))).toHaveLength(1);
   expect(readdirSync(data).filter((name) => name.startsWith("db."))).toEqual(["db.lock"]);
   // Stopped between moving the old database aside and putting the new one in its place: the next command
   // finishes it.
   renameSync(join(data, "db"), join(data, "db.restored"));
-  await command(["db", "check"]);
+  expect((await run("db", "check")).code).toBe(0);
   expect(existsSync(join(data, "db.restored"))).toBe(false);
 
-  const server = start();
-  await healthy(server);
+  const server = await start();
+  await healthy();
   const me = (await (await call("/api/app/me")).json()) as { organizations: { name: string }[] };
   expect(me.organizations.map((o) => o.name)).toEqual(["Acme"]);
-  await stop(server);
+  expect(await stop(server.child)).toBe(0);
 }, 120_000);
 
 test("a database another build migrated exits 6 on check and on start, and nothing in it changes", async () => {
@@ -283,10 +285,11 @@ test("a database another build migrated exits 6 on check and on start, and nothi
   const before = (await pg.query<{ n: number }>(counted)).rows[0]?.n;
   await pg.close();
 
-  const check = JSON.parse(await command(["db", "check"], 6, other));
-  expect(check).toMatchObject({ ok: false });
-  expect(check.mismatch).toContain("does not match");
-  const server = start(other);
+  const check = await command(["db", "check"], other);
+  expect(check.code).toBe(6);
+  expect(JSON.parse(check.out)).toMatchObject({ ok: false });
+  expect(JSON.parse(check.out).mismatch).toContain("does not match");
+  const server = await start(other);
   expect(await server.child.exited).toBe(6);
 
   const again = openPglite(join(other, "db"));
@@ -302,14 +305,20 @@ test("a database another build migrated exits 6 on check and on start, and nothi
 test("a restore that fails leaves no database behind", async () => {
   const fresh = join(root, "fresh");
   const bad = join(root, "bad.sql");
-  writeFileSync(bad, "create table t (id int);\nthis is not sql;\n");
-  await command(["db", "restore", "--in", bad], 1, fresh);
+  // It stops once the first block of rows is already in.
+  const rows = "COPY public.t (id) FROM stdin;\n1\n\\.\n";
+  writeFileSync(bad, `CREATE TABLE public.t (id integer);\n${rows}${rows.replace("1", "one")}`);
+  const failed = await command(["db", "restore", "--in", bad], fresh);
+  expect(failed.code).toBe(1);
+  expect(failed.err).toContain('Line 6 of the dump: invalid input syntax for type integer: "one"');
   expect(readdirSync(fresh).filter((name) => name.startsWith("db"))).toEqual([]);
-  await command(["db", "check"], 1, fresh);
+  expect((await command(["db", "check"], fresh)).code).toBe(1);
 }, 60_000);
 
 test("there is no telemetry command: it is an unknown command", async () => {
-  expect(await command(["telemetry"], 1)).not.toContain('"report"');
+  const unknown = await command(["telemetry"]);
+  expect(unknown.code).toBe(1);
+  expect(unknown.out).not.toContain('"report"');
 });
 
 test("as a service it isn't started again after an exit that retrying can't fix", () => {

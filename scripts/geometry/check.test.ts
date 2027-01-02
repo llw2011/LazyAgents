@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   bundleCss,
-  cleanup,
   compare,
   coverage,
   cssSheets,
@@ -12,8 +11,6 @@ import {
   keyOf,
   lasting,
   parseShard,
-  playwrightChromes,
-  readCapture,
   SELF_TESTED,
   sliceOf,
 } from "./check";
@@ -140,62 +137,6 @@ describe("geometry check", () => {
       expect(() => sizesAsked(bad)).toThrow();
   });
 
-  test("responsive branches retain their own coverage even when their DOM shapes match", () => {
-    const html = '<main class="screen"><span>hello</span></main>';
-    const capture = (matches: boolean) =>
-      `<!--${JSON.stringify({ screen: "screen", media: [{ query: "(max-width: 760px)", matches }] })}-->${html}`;
-    const captures = { desktop: capture(false), phone: capture(true), phoneCopy: capture(true) };
-    expect(coverage(Object.keys(captures), (name) => captures[name as keyof typeof captures])).toEqual([
-      "desktop",
-      "phone",
-    ]);
-    expect(readCapture(captures.phone)).toEqual({
-      screen: "screen",
-      media: [{ query: "(max-width: 760px)", matches: true }],
-      html,
-    });
-    expect(readCapture(`<!--{"screen":"old capture"}-->${html}`).media).toBeUndefined();
-  });
-
-  test("cleanup waits for every browser to release its profile before removing this run's directory", async () => {
-    const out = mkdtempSync(join(tmpdir(), "geometry-close-"));
-    const profile = join(out, "profile-lock");
-    writeFileSync(profile, "in use");
-    const released = Promise.withResolvers<void>();
-    const cleaning = cleanup(out, [{ close: () => released.promise }, { close: async () => {} }]);
-    await Bun.sleep(10);
-    expect(existsSync(profile)).toBe(true);
-    released.resolve();
-    await cleaning;
-    expect(existsSync(out)).toBe(false);
-  });
-
-  test("a shutdown failure still waits for the other browser and preserves its directory for diagnosis", async () => {
-    const out = mkdtempSync(join(tmpdir(), "geometry-close-"));
-    let otherClosed = false;
-    try {
-      await expect(
-        cleanup(out, [
-          {
-            close: async () => {
-              throw new Error("still running");
-            },
-          },
-          {
-            close: async () => {
-              await Bun.sleep(10);
-              otherClosed = true;
-            },
-          },
-        ]),
-      ).rejects.toThrow("Could not close geometry browsers");
-      expect(otherClosed).toBe(true);
-      expect(existsSync(out)).toBe(true);
-    } finally {
-      rmSync(out, { recursive: true, force: true });
-    }
-  });
-
   test("every rule the run checks has an offender and a sound twin in the fixture, the floating panes, cards' sides, icon gaps and square icon buttons too", () => {
     const fixture = readFileSync(join(import.meta.dir, "fixture.html"), "utf8");
     const rules = readFileSync(join(import.meta.dir, "rules.js"), "utf8");
@@ -286,6 +227,8 @@ describe("geometry check", () => {
     expect(fixture).toContain("good-fieldwidth--grown");
     // A field that grows with its words is no measure of the others.
     expect(fixture).toContain("good-fieldwidth--grows");
+    // A picture picker's tiles have their pictures' shape, in a form's stack and with an icon in one's place.
+    for (const twin of ["good-fieldwidth--tiles", "good-square--tile"]) expect(fixture).toContain(twin);
     for (const rule of SELF_TESTED) {
       expect(fixture).toContain(`bad-${rule}`);
       expect(fixture).toContain(`good-${rule}`);

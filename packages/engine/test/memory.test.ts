@@ -216,6 +216,24 @@ describe("consolidation", () => {
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
+  test("a new number in the same sentence replaces the old one, and two facts apart by a number both stay", async () => {
+    f = await setup();
+    const port = (n: number, was: number) =>
+      `O servidor de testes azul fica na porta ${n} (corrige o valor anterior, ${was}).`;
+    const save = (subject: string, content: string) => consolidateItem(f.db, { ...base(f), subject, content });
+    const first = await save("blue port", port(8230, 8841));
+    const second = await save("blue port", port(8286, 8230));
+    expect([second.action, second.previous?.id]).toEqual(["superseded", first.item.id]);
+    // In a long memory too, whatever letters the number is written with.
+    const words = Array.from({ length: 45 }, (_, i) => `palavra${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${"xyz"[i % 3]}`);
+    const long = (version: string) => `A API roda na ${version}: ${words.join(" ")}.`;
+    await save("api", long("v2"));
+    expect((await save("api", long("v3"))).action).toBe("superseded");
+    await save("store 3", "A loja 3 abre de segunda a sábado das nove às dezoito, sem pausa.");
+    await save("store 4", "A loja 4 abre de segunda a sábado das nove às dezoito, sem pausa.");
+    expect((await consolidateOrg(f.context, f.org.id)).merged).toBe(0);
+  });
+
   test("periodic consolidation dedupes, decays unused items and archives stale ones (pinned never)", async () => {
     f = await setup();
     const a = await consolidateItem(f.db, { ...base(f), subject: "a", content: "Customers pay yearly" });
@@ -897,7 +915,7 @@ describe("context tools through the Tool Gateway", () => {
     expect(results[2]?.content).toContain("credential");
     expect(results[3]?.content).toContain("Ana prefers short status updates");
     // Expanded, it names the person whose words it is (ADR 0167).
-    expect(results[4]?.content).toContain(`[fact · ana, ${new Date().toISOString().slice(0, 10)}]`);
+    expect(results[4]?.content).toContain(`[fact · "ana", ${new Date().toISOString().slice(0, 10)}]`);
     const [note] = await f.db.select().from(schema.contextItems).where(eq(schema.contextItems.id, rememberedId));
     // Asked by a person: human evidence, attributed to them, with the message as source.
     expect(note).toMatchObject({

@@ -35,7 +35,10 @@ export const desktopPtBR = {
       reopen:
         "Quando o macOS perguntar, escolha Encerrar e Reabrir: o LazyAgents abre de novo aqui e o agente continua sozinho.",
       back: "Volte aqui e clique em Já permiti.",
+      backOn: "Volte aqui. O agente continua sozinho.",
     },
+    stillOff:
+      "Já está ativado? O macOS pode ter guardado uma versão anterior do app. Na lista, selecione o LazyAgents e clique em −. Depois clique em + e escolha o LazyAgents em Aplicativos.",
     panes: {
       screen: "Gravação de Tela",
       screen15: "Gravação de Tela e Áudio do Sistema",
@@ -257,11 +260,11 @@ export const desktopPtBR = {
     addTitle: "Adicionar um workspace",
     companyFlow: "Em um servidor",
     welcome: {
-      lead: "O seu time de agentes de IA, trabalhando com você no chat.",
-      hereText: "Seus dados ficam aqui. Sem conta na nuvem.",
-      companyText: "Um seu ou da sua equipe, pelo endereço.",
-      install: "Vai instalar num servidor?",
       installLink: "Ver como",
+      install: "Vai instalar num servidor?",
+      companyText: "Um seu ou da sua equipe, pelo endereço.",
+      hereText: "Seus dados ficam aqui. Sem conta na nuvem.",
+      lead: "O seu time de agentes de IA, trabalhando com você no chat.",
       title: "Boas-vindas ao LazyAgents",
       google: "Continuar com o Google",
       apple: "Continuar com a Apple",
@@ -368,8 +371,8 @@ export const desktopPtBR = {
     goConnect: "Conectar",
   },
   install: {
-    lead: "É feito uma vez. Depois ele fica rodando sozinho, mesmo com este app fechado.",
     noLink: "Sem o link?",
+    lead: "É feito uma vez. Depois ele fica rodando sozinho, mesmo com este app fechado.",
     title: "Instalar num computador sempre ligado",
     step1: "No computador que vai ficar ligado, abra o Terminal e cole isto",
     step2: "No fim aparece um link. Abra ele aqui e pronto.",
@@ -377,10 +380,10 @@ export const desktopPtBR = {
     copy: "Copiar as instruções",
     copied: "Instruções copiadas",
     text: "Para instalar o LazyAgents num computador que fica sempre ligado (um Mac mini, um computador do escritório ou um servidor):\n\n1. Nesse computador, abra o Terminal e cole isto:\n{{command}}\n\n2. No fim aparece um link. Me mande ele: ele abre o workspace no app.",
-    guide: "Guia de instalação",
-    guideLead: "Siga o guia e conecte-se pelo endereço ou link da sua instalação.",
-    releases: "Ver versões",
     releaseLead: "Baixe uma versão beta.",
+    releases: "Ver versões",
+    guideLead: "Siga o guia e conecte-se pelo endereço ou link da sua instalação.",
+    guide: "Guia de instalação",
   },
   connect: {
     addressHint: "Um endereço com https, ou o do Tailscale, que termina em .ts.net.",
@@ -465,7 +468,10 @@ export const desktopPtBR = {
     fail: {
       computer: "Este {{device}} não conseguiu se conectar ao LazyAgents.",
       start: "O LazyAgents não iniciou neste {{device}}.",
-      database: "O banco de dados não foi preparado.",
+      database:
+        "O banco de dados não foi preparado. Tente de novo. Se acontecer outra vez, veja se este {{device}} tem espaço livre em disco.",
+      databaseSlow:
+        "O banco de dados levou mais de 30 minutos para ficar pronto, e a preparação parou. Feche outros programas neste {{device}} e tente de novo.",
       account: "A sua conta não foi criada.",
     },
     reason: {
@@ -483,7 +489,8 @@ export const desktopPtBR = {
     operatorRun: "Dê essa permissão uma vez, no terminal:",
     turnOn: "Ligar",
     copyDetails: "Copiar os detalhes",
-    otherApp: "{{folder}} tem dados de outro app. Use esses dados no LazyAgents ou comece com um banco de dados novo.",
+    otherApp:
+      "{{folder}} tem dados de outro app. Use esses dados no LazyAgents ou comece com um banco de dados novo.",
     keepData: "Usar esses dados",
     foreign: "{{folder}} tem um banco de dados criado por outro app. O LazyAgents não mexe nele.",
     newDatabase: "Começar com um banco de dados novo",
@@ -549,10 +556,10 @@ export const desktopPtBR = {
   },
   /** The server here ("Rodar o agentes.chat neste computador"): Preferências › Servidores, the popover, the tray. */
   server: {
-    stopNote: "Parar tira o acesso de todo mundo, inclusive pelo celular.",
-    failingWhy: "Os detalhes dizem o porquê: copie e mande para quem ajuda você, ou veja os registros.",
-    installedVersion: "Versão do pacote instalado",
     internalVersion: "Versão interna do servidor",
+    installedVersion: "Versão do pacote instalado",
+    failingWhy: "Os detalhes dizem o porquê: copie e mande para quem ajuda você, ou veja os registros.",
+    stopNote: "Parar tira o acesso de todo mundo, inclusive pelo celular.",
     title: "O LazyAgents neste {{device}}",
     running: "Rodando",
     starting: "Iniciando",
@@ -1020,8 +1027,8 @@ export const desktopPtBR = {
       loadFailed: "Não deu para carregar as contas.",
     },
     updates: {
-      lastCheck: "Última busca: {{time}}",
       keepNote: "Seus servidores e configurações continuam guardados.",
+      lastCheck: "Última busca: {{time}}",
       title: "Atualizações",
       upToDate: "Em dia",
       newer: "Versão {{version}} disponível",

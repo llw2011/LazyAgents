@@ -391,6 +391,57 @@ test("catalog on a self-hosted server (the fork has no Cloud): Intercom's server
   ]);
 });
 
+test("Meta Ads: which ad accounts and Pages agents use, read by any member, chosen by who manages connectors", async () => {
+  const http = (async (url: string | URL) => {
+    const { pathname } = new URL(String(url));
+    if (pathname.endsWith("/oauth/access_token")) return Response.json({ access_token: "fake-meta-token" });
+    if (pathname.endsWith("/me")) return Response.json({ id: "88", name: "Acme Ltd" });
+    if (pathname.endsWith("/me/adaccounts"))
+      return Response.json({ data: [{ id: "act_1", name: "Acme Coffee", business: { id: "9", name: "Acme Ltd" } }] });
+    return Response.json({ data: [{ id: "55", name: "Acme Coffee", access_token: "fake-page-token" }] });
+  }) as unknown as typeof fetch;
+  t = await createTestServer({
+    http,
+    env: {
+      CONNECTOR_META_ADS_APP_ID: "fake-app",
+      CONNECTOR_META_ADS_APP_SECRET: "fake-secret",
+      CONNECTOR_META_ADS_CONFIG_ID: "fake-config",
+    },
+  });
+  const owner = browser(t);
+  const { id: userId } = await signUp(owner, "owner@example.com").then(
+    async () => ((await (await owner("/api/auth/get-session")).json()) as { user: { id: string } }).user,
+  );
+  const { orgId } = await seedOrg(owner);
+  t.config.CONNECTOR_REVIEW_USER_IDS.push(userId);
+  const org = `/api/app/organizations/${orgId}/connectors`;
+  const { authorizeUrl } = (await (await owner(`${org}/meta-ads/oauth/start`, { json: {} })).json()) as {
+    authorizeUrl: string;
+  };
+  const state = new URL(authorizeUrl).searchParams.get("state") ?? "";
+  await owner(`/api/app/connectors/oauth/callback?state=${encodeURIComponent(state)}&code=c`);
+  const { connections } = (await (await owner(org)).json()) as { connections: { id: string }[] };
+  const path = `${org}/${connections[0]?.id}/resources`;
+  const member = await joinByInvitation(t, owner, orgId, "ada@example.com", { role: "member" });
+  const read = await (await member(path)).text();
+  expect(JSON.parse(read)).toEqual({
+    adAccounts: { items: [{ id: "act_1", name: "Acme Coffee", owner: "Acme Ltd" }], chosen: null },
+    pages: { items: [{ id: "55", name: "Acme Coffee", owner: null }], chosen: null },
+  });
+  // A Page's token is nobody's to read.
+  expect(read).not.toContain("fake-page-token");
+  const save = (who: typeof owner, json: unknown) => who(path, { method: "PUT", json });
+  expect((await save(member, { pages: [] })).status).toBe(403);
+  expect((await save(owner, { adAccounts: ["1"] })).status).toBe(400);
+  expect(await (await save(owner, { pages: [] })).json()).toEqual({ adAccounts: null, pages: [] });
+  expect(await (await member(path)).json()).toMatchObject({ adAccounts: { chosen: null }, pages: { chosen: [] } });
+  // Any other service has nothing to choose.
+  const sentry = (await (
+    await owner(org, { json: { connector: "sentry", apiKey: "sntrys_secret_value" } })
+  ).json()) as { id: string };
+  expect((await owner(`${org}/${sentry.id}/resources`)).status).toBe(404);
+});
+
 test("one-click servers that haven't approved agentes.chat: `soon`, refused by id; by address, they say why", async () => {
   const asked: string[] = [];
   // Asana's MCP OAuth, as it answered on 2026-10-31: its registration refuses our redirect URI.
@@ -809,6 +860,46 @@ test("connector accounts: another Stripe account, the outcome back from OAuth, R
   const taken = await rename("stripe (loja b)");
   expect(taken.status).toBe(409);
   expect(((await taken.json()) as { error: { code: string } }).error.code).toBe("connector.label_taken");
+});
+
+test("who a team app is for (ADR 0350): set by who manages apps, gone from everyone else's list, an unknown role refused", async () => {
+  t = await createTestServer();
+  const owner = browser(t);
+  await signUp(owner, "owner@example.com");
+  const { orgId } = await seedOrg(owner);
+  const ana = await joinByInvitation(t, owner, orgId, "ana@example.com");
+  const org = `/api/app/organizations/${orgId}`;
+  const connect = async (connector: string) =>
+    (
+      (await (await owner(`${org}/connectors`, { json: { connector, apiKey: "example-key" } })).json()) as {
+        id: string;
+      }
+    ).id;
+  const sentry = await connect("sentry");
+  const linear = await connect("linear");
+  const audiences = async () =>
+    (
+      (await (await owner(`${org}/connectors/audiences`)).json()) as {
+        apps: { id: string; audience: { everyone: boolean } }[];
+      }
+    ).apps.map((a) => [a.id, a.audience.everyone]);
+  expect((await audiences()).toSorted()).toEqual(
+    [
+      [sentry, true],
+      [linear, true],
+    ].toSorted(),
+  );
+  const set = (as: typeof owner, audience: object) =>
+    as(`${org}/connectors/${sentry}/audience`, { method: "PUT", json: audience });
+  expect((await ana(`${org}/connectors/audiences`)).status).toBe(403);
+  expect((await set(ana, { everyone: true, roleIds: [], userIds: [] })).status).toBe(403);
+  expect((await set(owner, { everyone: false, roleIds: [crypto.randomUUID()], userIds: [] })).status).toBe(400);
+  const saved = await set(owner, { everyone: false, roleIds: [], userIds: [] });
+  expect(await saved.json()).toEqual({ everyone: false, roleIds: [], userIds: [] });
+  const seen = async (as: typeof owner) =>
+    ((await (await as(`${org}/connectors`)).json()) as { connections: { id: string }[] }).connections.map((c) => c.id);
+  expect(await seen(ana)).toEqual([linear]);
+  expect((await seen(owner)).toSorted()).toEqual([linear, sentry].toSorted());
 });
 
 test("the agents picked before connecting: a sign-in, a server by address and a one-click one reach only them", async () => {

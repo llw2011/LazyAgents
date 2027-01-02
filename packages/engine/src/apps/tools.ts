@@ -22,6 +22,7 @@ import { waitsOnPerson } from "../app-answers";
 import type { ArtifactDeps } from "../artifacts";
 import { audienceError, canTalkTo, listsAgentTo, speakerOf } from "../audience";
 import { recordAudit } from "../audit";
+import { recapText } from "../calls/recap-text";
 import { listArchivedChannels, listChannels, requireChannelAccess } from "../channels";
 import { visibleCodingTask } from "../coding/visibility";
 import { stubOf, threadIsConfidential } from "../confidential";
@@ -391,7 +392,8 @@ async function taskState(
             and(
               eq(codingTasks.orgId, p.orgId),
               eq(codingTasks.channelId, message.channelId),
-              eq(codingTasks.runId, run.id),
+              // Its own, or the one of an agent it passed the request on to.
+              or(eq(codingTasks.runId, run.id), eq(codingTasks.askedRunId, run.id)),
               visibleCodingTask,
             ),
           )
@@ -787,7 +789,7 @@ export function buildAppsMcpServer(deps: AppsToolDeps, p: AppPrincipal, version:
     {
       scope: "write",
       title: "Send a task to an agent",
-      description: `Sends a message from ${person} to an LazyAgents agent, marked as sent through this app, and returns the reply when it arrives within wait_seconds. It goes to the direct conversation with the agent, or with channel_id to that channel with the agent mentioned. While the agent works, the result is still_running with a task_id for wait_for_reply.`,
+      description: `Sends a message from ${person} to a LazyAgents agent, marked as sent through this app, and returns the reply when it arrives within wait_seconds. It goes to the direct conversation with the agent, or with channel_id to that channel with the agent mentioned. While the agent works, the result is still_running with a task_id for wait_for_reply.`,
       input: sendInput,
       readOnly: false,
       destructive: true,
@@ -1041,7 +1043,7 @@ export function buildAppsMcpServer(deps: AppsToolDeps, p: AppPrincipal, version:
       const names = await namesOf(deps.db, p.orgId, list);
       let budget = CONVERSATION_BUDGET;
       const out = [...list].reverse().map((m, i) => {
-        const words = missedCallText(m.meta) ?? withForwarded(m);
+        const words = missedCallText(m.meta) ?? recapText(m.meta) ?? withForwarded(m);
         const cap = i === 0 ? Math.min(REPLY_CHARS * 6, budget) : Math.min(OLDER_MESSAGE_CHARS, budget);
         const { text, truncated } = cleanUntrusted(words, Math.max(cap, 0));
         budget -= text.length;

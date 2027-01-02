@@ -18,6 +18,7 @@ import {
   type HumanCheck,
   type MailAdapters,
   noPlatformCredentials,
+  type PlatformCredentials,
   type S3Fetch,
   TURNSTILE_SCRIPT_URL,
   type VoiceService,
@@ -40,6 +41,7 @@ import {
   type McpConnect,
   type ResolveHost,
   type ToolSource,
+  type WikiGitSyncDeps,
 } from "@agenteschat/engine";
 import { PROVIDER_IDS } from "@agenteschat/providers";
 import { createFakeEmbeddings, createFakeProvider } from "@agenteschat/providers/testing";
@@ -65,6 +67,13 @@ export const TEST_SCHEDULES: FakeScheduleAnswers = {
   },
 };
 
+/** Any server takes any key and has no tools: a connect tries its key before it stores it. */
+export const openMcp: McpConnect = async () => ({
+  listTools: async () => [],
+  callTool: async () => ({ content: "", isError: false }),
+  close: async () => {},
+});
+
 /**
  * The whole server wired like `start.ts`, but on PGlite, in-memory adapters
  * and the fake model provider. No `.env`, no network.
@@ -74,7 +83,7 @@ export async function createTestServer(
     env?: Record<string, string>;
     reply?: Parameters<typeof createFakeProvider>[0];
     toolSources?: ToolSource[];
-    /** In-process MCP servers for the connector tool source. */
+    /** In-process MCP servers for the connector tool source; any key and no tools when absent. */
     mcpConnect?: McpConnect;
     /** Fake outbound HTTP (OAuth token endpoints). */
     http?: typeof fetch;
@@ -83,6 +92,9 @@ export async function createTestServer(
     /** Fake S3 server and DNS for org buckets. */
     s3Fetch?: S3Fetch;
     resolveHost?: ResolveHost;
+    /** A fake Git host for the wiki's sync settings. */
+    wikiGitRemote?: WikiGitSyncDeps["remote"];
+    wikiGitRepository?: WikiGitSyncDeps["withRepository"];
     /** Fake GitHub (git smart HTTP and REST) for the git proxy. */
     github?: { gitUrl: string; apiUrl: string; fetch: typeof fetch };
     /** The working line's first words at a run's start (`intent-line.ts`). Default: none. */
@@ -145,10 +157,10 @@ export async function createTestServer(
     overloaded?: () => string | null;
     /** The apps' reads worked on at once (`readsInLine`); absent: no line. */
     readsAtOnce?: number;
-    /** Product analytics' collector (`ANALYTICS_API_URL` in `env`): a fake fetch; absent = every call fails. */
-    analyticsFetch?: typeof fetch;
     /** The voice service for calls (ADR 0298), as `createFakeVoiceService`; absent = no calls. */
     voice?: VoiceService;
+    /** The AI keys in the server's environment (`PLATFORM_*_API_KEY`); absent = none. */
+    platformCredentials?: PlatformCredentials;
   } = {},
 ) {
   const { db, close } = await createTestDatabase();
@@ -183,7 +195,7 @@ export async function createTestServer(
     presence: createMemoryPresence(),
     rateLimiter: createMemoryRateLimiter(),
     keyWrapper,
-    platformCredentials: noPlatformCredentials,
+    platformCredentials: options.platformCredentials ?? noPlatformCredentials,
     email,
     platformBlobs,
     push,
@@ -203,7 +215,7 @@ export async function createTestServer(
     modelProviders: Object.fromEntries(PROVIDER_IDS.map((id) => [id, provider])),
     toolSources: options.toolSources,
     appleRevoke: options.appleRevoke,
-    mcpConnect: options.mcpConnect,
+    mcpConnect: options.mcpConnect ?? openMcp,
     http: options.http,
     embeddings: options.embeddings ? { provider: embeddings, apiKey: "test" } : undefined,
     s3Fetch: options.s3Fetch,
@@ -239,8 +251,10 @@ export async function createTestServer(
     adapters,
     extras: {
       http: options.http,
-      mcpConnect: options.mcpConnect,
+      mcpConnect: options.mcpConnect ?? openMcp,
       resolveHost: options.resolveHost,
+      wikiGitRemote: options.wikiGitRemote,
+      wikiGitRepository: options.wikiGitRepository,
       embed: engine.gateway.embed,
       storage: engine.storage,
       artifacts: engine.artifacts,
@@ -249,6 +263,8 @@ export async function createTestServer(
       gitProxy: engine.gitProxy,
       desktopFetch: options.desktopFetch,
       browserLive: engine.browserLive,
+      // Read at each call, so a test can spy on it.
+      warmWhileTyping: (where) => engine.warmWhileTyping(where),
       router: engine.router,
       streams: engine.streams,
       jevKey: engine.jevKey,
@@ -258,7 +274,7 @@ export async function createTestServer(
       speechLocal: engine.speechLocal,
       voice: engine.voice,
       calls: engine.calls,
-      live: engine.live,
+        live: engine.live,
       liveDeps: engine.liveDeps,
     },
     log,
@@ -516,13 +532,14 @@ export const GOOGLE_BACK = {
 /**
  * A Google sign-in as `email`, started the way `app` starts it, back through its callback: where the browser lands, and
  * that browser. The web and the Mac app's browser page (apps/web better-auth.ts) name `/login` for a refusal; the phone
- * goes through the Expo plugin, then its system browser. `earlyAccess` rides in the state as every app sends it.
+ * goes through the Expo plugin, then its system browser. `linkFrom`: signed in there, it links Google to the account
+ * instead. `earlyAccess` rides in the state as every app sends it.
  */
 export async function googleSignIn(
   t: TestServer,
   app: keyof typeof GOOGLE_BACK,
   email: string,
-  options: { earlyAccess?: string; verified?: boolean } = {},
+  options: { earlyAccess?: string; verified?: boolean; linkFrom?: Browser } = {},
 ) {
   const body = {
     provider: "google",
@@ -530,9 +547,12 @@ export async function googleSignIn(
     ...(app === "phone" ? {} : { errorCallbackURL: "/login" }),
     ...(options.earlyAccess ? { additionalData: { earlyAccess: options.earlyAccess } } : {}),
   };
-  const starter = browser(t);
+  const starter = options.linkFrom ?? browser(t);
   const phone = { origin: null, headers: { "expo-origin": "lazyagents://", "x-agentes-client": "mobile" } };
-  const start = await starter("/api/auth/sign-in/social", { json: body, ...(app === "phone" ? phone : {}) });
+  const start = await starter(options.linkFrom ? "/api/auth/link-social" : "/api/auth/sign-in/social", {
+    json: body,
+    ...(app === "phone" ? phone : {}),
+  });
   if (start.status !== 200) throw new Error(`sign-in start: ${start.status} ${await start.text()}`);
   const authorizationURL = ((await start.json()) as { url: string }).url;
   const at = app === "phone" ? browser(t) : starter;
@@ -609,7 +629,7 @@ export async function joinByInvitation(
   admin: Browser,
   orgId: string,
   email: string,
-  options: { role?: "member" | "admin"; as?: Browser } = {},
+  options: { role?: "member" | "admin"; as?: Browser; origin?: string } = {},
 ) {
   // `admin`: invited with the workspace's role that holds `administrator` (its "Admin", ADR 0085).
   let roleIds: string[] = [];
@@ -626,7 +646,7 @@ export async function joinByInvitation(
   });
   if (invited.status !== 201) throw new Error(`invite failed: ${invited.status} ${await invited.text()}`);
   const token = ((await invited.json()) as { url: string }).url.split("/invite/")[1] ?? "";
-  const b = options.as ?? browser(t);
+  const b = options.as ?? browser(t, options.origin);
   if (!options.as) await signUp(b, email);
   const accepted = await b(`/api/app/invitations/${token}/accept`, { json: {} });
   if (accepted.status !== 200) throw new Error(`accept failed: ${accepted.status} ${await accepted.text()}`);

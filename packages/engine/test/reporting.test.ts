@@ -54,7 +54,7 @@ describe("the line's rules", () => {
 
   test("refuses itself, the right hand at either end, a loop and more than 3 agents deep", () => {
     const rows = new Map([row("a"), row("b", "a"), row("c", "b"), row("d"), row("lodi", null, "right_hand")]);
-    expect(lineRefusal(rows, "a", "a")).toContain("itself");
+    expect(lineRefusal(rows, "a", "a")).toContain("themselves");
     expect(lineRefusal(rows, "lodi", "a")).toContain("right hand");
     expect(lineRefusal(rows, "d", "lodi")).toContain("right hand");
     expect(lineRefusal(rows, "a", "c")).toContain("loop");
@@ -160,7 +160,7 @@ describe("what it changes", () => {
     expect(up).toContain("These agents report to you: @dev");
     expect(up).toContain("team_status");
     const down = linePrompt(team, f.agent.id);
-    expect(down).toContain("You report to @nina (Sales)");
+    expect(down).toContain('You report to @nina ("Sales")');
     expect(down).toContain("ask it with ask_agent");
     expect(down).toContain("approvals stay with people");
   });

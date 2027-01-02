@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { eq, schema } from "@agenteschat/db";
-import { deleteAccount } from "@agenteschat/engine";
+import { deleteAccount, keepAccessRecords } from "@agenteschat/engine";
 import { sessionIdleSeconds } from "../src/auth";
 import { type Browser, browser, createTestServer, joinByInvitation, signUp, type TestServer } from "./harness";
 
@@ -129,6 +129,25 @@ describe("the owner link (OWNER_CLAIM_SHA256)", () => {
 });
 
 describe("the desktop app's owner key (OWNER_KEY_SHA256)", () => {
+  test("its sign-in is on record as the owner's, and another device's as a device's", async () => {
+    t = await createTestServer({ env: { OWNER_KEY_SHA256: sha256(KEY) } });
+    keepAccessRecords(180, t.config.AGENTES_SECRET);
+    try {
+      const made = await ownerKey({ key: KEY, name: "Ana", email: "ana@example.com" });
+      const { window } = await trade(((await made.json()) as { token: string }).token);
+      const ways = async () => {
+        const res = await window("/api/app/me/sign-ins");
+        return ((await res.json()) as { recent: { way: string }[] }).recent.map((r) => r.way);
+      };
+      expect(await ways()).toEqual(["owner"]);
+      const handed = await window("/api/app/phone-sign-in", { json: {} });
+      expect((await trade(((await handed.json()) as { token: string }).token)).res.status).toBe(200);
+      expect((await ways()).sort()).toEqual(["device", "owner"]);
+    } finally {
+      keepAccessRecords(0, "");
+    }
+  });
+
   test("makes the owner with no password, then a one-time sign-in for them on every call", async () => {
     t = await createTestServer({ env: { OWNER_KEY_SHA256: sha256(KEY) } });
     expect((await ownerKey({ key: "y".repeat(43), name: "Ana", email: "ana@example.com" })).status).toBe(401);
@@ -320,10 +339,9 @@ describe("deleting with no password on the desktop app's own server (ADR 0088 §
   });
 });
 
-test("a sign-in lasts 90 days without use on the Cloud, 400 (the most a cookie lasts) on a self-hosted server, or SESSION_IDLE_DAYS", () => {
+test("a sign-in lasts 400 days (the most a cookie lasts) without use, or SESSION_IDLE_DAYS", () => {
   const day = 24 * 60 * 60;
-  expect(sessionIdleSeconds({ PUBLIC_URL: "https://app.agentes.chat" })).toBe(90 * day);
   expect(sessionIdleSeconds({ PUBLIC_URL: "http://localhost:3000" })).toBe(400 * day);
   expect(sessionIdleSeconds({ PUBLIC_URL: "https://chat.example.com", SESSION_IDLE_DAYS: 30 })).toBe(30 * day);
-  expect(sessionIdleSeconds({ PUBLIC_URL: "https://app.agentes.chat", SESSION_IDLE_DAYS: 0 })).toBe(400 * day);
+  expect(sessionIdleSeconds({ PUBLIC_URL: "https://chat.example.com", SESSION_IDLE_DAYS: 0 })).toBe(400 * day);
 });

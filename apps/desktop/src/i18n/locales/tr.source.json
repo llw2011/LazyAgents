@@ -1,4 +1,10 @@
 {
+  "permissionAsk.steps.backOn": {
+    "value": "Come back here. The agent continues on their own."
+  },
+  "permissionAsk.stillOff": {
+    "value": "Already on? macOS may have kept an earlier version of the app. In the list, select LazyAgents and click −, then click + and choose LazyAgents in Applications."
+  },
   "tray.appTooOldTitle": {
     "value": "Update this app to use {{host}}"
   },
@@ -13,6 +19,9 @@
   },
   "oldProcessor.agents": {
     "value": "Agents can't work on this {{device}}. If this is a virtual machine, set its processor type to host and restart it."
+  },
+  "here.fail.databaseSlow": {
+    "value": "The database took more than 30 minutes to prepare, so setup stopped. Close other programs on this {{device}} and try again."
   },
   "here.otherApp": {
     "value": "{{folder}} has data from another app. Use it in LazyAgents, or start with a new database."

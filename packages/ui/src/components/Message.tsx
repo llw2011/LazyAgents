@@ -13,6 +13,7 @@ import {
 import { createPortal } from "react-dom";
 import { cx } from "../cx";
 import { movesByKeys } from "../device";
+import { SolidBubble } from "../hooks/useDarkTheme";
 import { Icon, type IconName } from "../icons/Icon";
 import { MenuAt } from "./Menu";
 import { HOLD_SLOP, TIP_HOLD_MS, Tip } from "./Tip";
@@ -59,6 +60,7 @@ export interface MessageProps extends Omit<HTMLAttributes<HTMLElement>, "childre
   authorLabel?: string;
   /** Details that still matter in a DM, such as a reminder or who asked the agent. */
   tags?: ReactNode;
+  /** Empty: this row says no time, and keeps no room for one. */
   time: ReactNode;
   /**
    * The time as plain words ("8:39 PM"), for a time that is a clock and not a live count. In `bubbles` it puts the time
@@ -226,8 +228,9 @@ export function Message({
   // In a bubble with words the time is the bubble's, after them, with its receipt: always seen, as in a phone's chat.
   // Someone else's picture or file with no words holds it under itself (`timeUnder`), always seen too.
   const stamped = bubbles && (!bare || (Boolean(timeUnder) && !mine)) && !waiting && timeText !== undefined;
-  // Elsewhere in bubbles, a time without a visible byline sits off the words, on hover and keyboard focus.
-  const peekTime = bubbles && !waiting && !stamped && (mine || grouped || !named);
+  // Elsewhere in bubbles, a time without a visible byline sits off the words, on hover and keyboard focus. The bubble
+  // keeps clear of it, so a row with no time has none of that room to give up.
+  const peekTime = bubbles && !waiting && !stamped && (mine || grouped || !named) && !!time;
   const tipId = useId();
   const noteId = useId();
   const row = useRef<HTMLElement>(null);
@@ -304,7 +307,7 @@ export function Message({
     });
     return () => cancelAnimationFrame(frame);
   }, [menuOpen]);
-  const clock = meta ? (
+  const clock = !time ? null : meta ? (
     // Keep the full date, model and usage available even when there is no visible byline.
     <Tip
       className="ac-msg__time ac-msg__time--details"
@@ -366,7 +369,7 @@ export function Message({
     <div className={!showHead ? "ac-visually-hidden" : bubbles ? "ac-msg__head ac-msg__bubble-head" : "ac-msg__head"}>
       <span className={cx("ac-msg__author", showHead && !showName && "ac-visually-hidden")}>
         {showName ? speaker : (authorLabel ?? author)}
-        {showName && !tagsLast && tags}
+        {showName && !tagsLast && tags && <span className="ac-msg__tags">{tags}</span>}
       </span>
       {showHead && !showName && tags}
       {!bubbles && !grouped && !waiting && !mine && markNode}
@@ -515,30 +518,32 @@ export function Message({
         {head}
         {/* My own name stays off screen, but the app that sent these words must still be visible. */}
         {mine && !grouped && tags}
-        <BubbleQuote.Provider value={quoteInBubble ? quote : null}>
-          <BubbleEdge.Provider
-            value={{
-              text:
-                faceLane && inBubble ? (
-                  <>
-                    {!bubbleTail && endFace}
-                    {!stamped && asideNode}
-                  </>
-                ) : (
-                  <>
-                    {editedInWords && editedNode}
-                    {(cornerAside || wordsAside) && asideNode}
-                  </>
-                ),
-              card: bubbleTail && endFace,
-              stamp: stampNode,
-            }}
-          >
-            <BarTime.Provider value={barTime}>
-              <WorkPlace.Provider value={workOnName ? workPlace : null}>{children}</WorkPlace.Provider>
-            </BarTime.Provider>
-          </BubbleEdge.Provider>
-        </BubbleQuote.Provider>
+        <SolidBubble.Provider value={mine && bubbles && look?.tone !== "light" ? (look?.tone ?? null) : null}>
+          <BubbleQuote.Provider value={quoteInBubble ? quote : null}>
+            <BubbleEdge.Provider
+              value={{
+                text:
+                  faceLane && inBubble ? (
+                    <>
+                      {!bubbleTail && endFace}
+                      {!stamped && asideNode}
+                    </>
+                  ) : (
+                    <>
+                      {editedInWords && editedNode}
+                      {(cornerAside || wordsAside) && asideNode}
+                    </>
+                  ),
+                card: bubbleTail && endFace,
+                stamp: stampNode,
+              }}
+            >
+              <BarTime.Provider value={barTime}>
+                <WorkPlace.Provider value={workOnName ? workPlace : null}>{children}</WorkPlace.Provider>
+              </BarTime.Provider>
+            </BubbleEdge.Provider>
+          </BubbleQuote.Provider>
+        </SolidBubble.Provider>
         {bodyAside && asideNode}
         {stamp}
         {footed && (
